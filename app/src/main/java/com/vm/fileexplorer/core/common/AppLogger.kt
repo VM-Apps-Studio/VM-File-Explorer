@@ -8,17 +8,17 @@ object AppLogger {
 
     fun d(tag: String, message: String) {
         if (BuildConfig.DEBUG) {
-            Log.d("$PREFIX:$tag", message)
+            runCatching { Log.d("$PREFIX:$tag", message) }
         }
     }
 
     fun w(tag: String, message: String, throwable: Throwable? = null) {
         if (BuildConfig.DEBUG) {
-            Log.w("$PREFIX:$tag", message, throwable)
+            runCatching { Log.w("$PREFIX:$tag", message, throwable) }
         }
     }
 
     fun e(tag: String, message: String, throwable: Throwable? = null) {
-        Log.e("$PREFIX:$tag", message, throwable)
+        runCatching { Log.e("$PREFIX:$tag", message, throwable) }
     }
 }
