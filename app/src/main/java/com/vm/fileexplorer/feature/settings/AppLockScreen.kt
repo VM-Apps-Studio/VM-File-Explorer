@@ -34,7 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.vm.fileexplorer.R
-import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.local.ThemePreferencesDataStore
 
@@ -44,7 +44,7 @@ fun AppLockScreen(
     onUnlocked: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     var entered by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
 
@@ -78,14 +78,14 @@ fun AppLockScreen(
                 modifier = Modifier
                     .size(VmDimens.space12 * 1.5f)
                     .clip(CircleShape)
-                    .background(colors.primaryContainer),
+                    .background(colors.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Lock,
                     contentDescription = null,
                     tint = colors.primary,
-                    modifier = Modifier.size(VmDimens.iconLarge)
+                    modifier = Modifier.size(VmDimens.space8)
                 )
             }
             Spacer(modifier = Modifier.height(VmDimens.space4))
@@ -114,7 +114,7 @@ fun AppLockScreen(
                             .background(if (filled) colors.primary else colors.surface)
                             .border(
                                 width = VmDimens.borderWidth,
-                                color = if (showError) colors.danger else colors.outline,
+                                color = if (showError) colors.error else colors.outline,
                                 shape = CircleShape
                             )
                     )
@@ -126,7 +126,7 @@ fun AppLockScreen(
                 Text(
                     text = stringResource(R.string.applock_wrong_pin),
                     style = MaterialTheme.typography.labelMedium,
-                    color = colors.danger
+                    color = colors.error
                 )
             } else {
                 Spacer(modifier = Modifier.height(VmDimens.space4))
@@ -180,7 +180,7 @@ fun AppLockScreen(
 
 @Composable
 private fun PinDigitButton(digit: String, onClick: () -> Unit) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     FilledTonalButton(
         onClick = onClick,
         shape = CircleShape,

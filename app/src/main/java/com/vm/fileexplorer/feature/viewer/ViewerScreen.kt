@@ -94,7 +94,7 @@ import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
-import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.FileCategory
@@ -143,7 +143,7 @@ fun ViewerScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     val context = LocalContext.current
     val file = remember(filePath) { File(filePath) }
     var content by remember(filePath) { mutableStateOf<ViewerContent>(ViewerContent.Loading) }
@@ -527,7 +527,7 @@ private fun TextEditorViewerContent(
     onTextChange: (String) -> Unit,
     onToggleMdPreview: (Boolean) -> Unit
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     Column(modifier = Modifier.fillMaxSize()) {
         if (textData.truncated) {
             Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
@@ -633,8 +633,8 @@ private fun TextEditorViewerContent(
             }
         } else {
             val displayLines = remember(editedText) { editedText.lines() }
-            val highlighted = remember(editedText, findQuery, colors.primaryContainer) {
-                buildHighlightedText(editedText, findQuery, colors.primaryContainer)
+            val highlighted = remember(editedText, findQuery, colors.surfaceVariant) {
+                buildHighlightedText(editedText, findQuery, colors.surfaceVariant)
             }
             Row(
                 modifier = Modifier
@@ -662,14 +662,14 @@ private fun TextEditorViewerContent(
 
 @Composable
 private fun LineNumbersColumn(lineCount: Int) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     val numbers = remember(lineCount) {
         (1..lineCount.coerceAtLeast(1)).joinToString("\n")
     }
     Text(
         text = numbers,
         style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-        color = colors.textMuted
+        color = colors.textSecondary
     )
 }
 
@@ -699,7 +699,7 @@ private fun PdfPageCard(
     pageIndex: Int,
     totalPages: Int
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     val pageBitmap by produceState<ImageBitmap?>(initialValue = null, renderer, pageIndex) {
         value = withContext(Dispatchers.IO) {
             synchronized(lock) {
@@ -762,7 +762,7 @@ private fun ApkInspectorContent(
     onInstall: () -> Unit,
     onShare: () -> Unit
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -800,7 +800,7 @@ private fun ApkInspectorContent(
                             Icons.Outlined.Android,
                             contentDescription = null,
                             tint = colors.primary,
-                            modifier = Modifier.size(VmDimens.iconLarge)
+                            modifier = Modifier.size(VmDimens.space8)
                         )
                     }
                 }
@@ -827,7 +827,7 @@ private fun ApkInspectorContent(
                             stringResource(R.string.apk_not_installed)
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (apk.installedVersion != null) colors.success else colors.textMuted
+                        color = if (apk.installedVersion != null) colors.success else colors.textSecondary
                     )
                 }
             }
@@ -914,7 +914,7 @@ private fun ApkInspectorContent(
 
 @Composable
 private fun ApkMetaRow(label: String, value: String) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween

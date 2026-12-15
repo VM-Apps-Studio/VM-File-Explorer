@@ -66,7 +66,7 @@ import com.vm.fileexplorer.core.ui.components.EmptyStateView
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
-import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.FileShareHelper
@@ -80,7 +80,7 @@ fun AppsManagerScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -149,21 +149,19 @@ fun AppsManagerScreen(
                 when (val s = state.appsState) {
                     UiState.Loading -> LoadingStateView()
                     UiState.Empty -> EmptyStateView(
-                        icon = Icons.Outlined.Android,
-                        title = stringResource(R.string.apps_empty),
-                        subtitle = ""
+                        message = stringResource(R.string.apps_empty),
+                        icon = Icons.Outlined.Android
                     )
                     is UiState.Error -> ErrorStateView(
-                        message = s.detail ?: stringResource(R.string.error_generic),
+                        message = s.detail ?: stringResource(R.string.error_io),
                         onRetry = viewModel::loadApps
                     )
                     is UiState.Success -> {
                         val filtered = state.filteredApps()
                         if (filtered.isEmpty()) {
                             EmptyStateView(
-                                icon = Icons.Outlined.Android,
-                                title = stringResource(R.string.apps_empty),
-                                subtitle = ""
+                                message = stringResource(R.string.apps_empty),
+                                icon = Icons.Outlined.Android
                             )
                         } else {
                             LazyColumn(
@@ -227,7 +225,7 @@ private fun InstalledAppRow(
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     Card(
@@ -278,7 +276,7 @@ private fun InstalledAppRow(
                 Text(
                     text = app.packageName,
                     style = MaterialTheme.typography.labelSmall,
-                    color = colors.textMuted,
+                    color = colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -50,7 +50,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import com.vm.fileexplorer.R
-import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import kotlinx.coroutines.launch
@@ -63,7 +63,7 @@ fun WifiShareScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -111,14 +111,14 @@ fun WifiShareScreen(
                 modifier = Modifier
                     .size(VmDimens.space12 * 1.8f)
                     .clip(CircleShape)
-                    .background(if (isRunning) colors.primaryContainer else colors.surfaceVariant),
+                    .background(if (isRunning) colors.surfaceVariant else colors.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Wifi,
                     contentDescription = null,
                     tint = if (isRunning) colors.primary else colors.textSecondary,
-                    modifier = Modifier.size(VmDimens.iconLarge)
+                    modifier = Modifier.size(VmDimens.space8)
                 )
             }
 
@@ -189,7 +189,7 @@ fun WifiShareScreen(
                     }
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isRunning) colors.danger else colors.primary
+                    containerColor = if (isRunning) colors.error else colors.primary
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

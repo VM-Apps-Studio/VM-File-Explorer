@@ -54,7 +54,7 @@ import com.vm.fileexplorer.core.ui.components.EmptyStateView
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
-import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.DuplicateGroup
@@ -70,7 +70,7 @@ fun DuplicatesScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -109,12 +109,11 @@ fun DuplicatesScreen(
             when (val s = state.scanState) {
                 UiState.Loading -> LoadingStateView(message = stringResource(R.string.duplicates_scanning))
                 UiState.Empty -> EmptyStateView(
-                    icon = Icons.Outlined.FileCopy,
-                    title = stringResource(R.string.duplicates_none),
-                    subtitle = stringResource(R.string.duplicates_scan)
+                    message = stringResource(R.string.duplicates_none),
+                    icon = Icons.Outlined.FileCopy
                 )
                 is UiState.Error -> ErrorStateView(
-                    message = s.detail ?: stringResource(R.string.error_generic),
+                    message = s.detail ?: stringResource(R.string.error_io),
                     onRetry = viewModel::scan
                 )
                 is UiState.Success -> {
@@ -167,7 +166,7 @@ fun DuplicatesScreen(
                                             }
                                         },
                                         enabled = state.selectedPaths.isNotEmpty(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = colors.danger),
+                                        colors = ButtonDefaults.buttonColors(containerColor = colors.error),
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
@@ -214,7 +213,7 @@ private fun DuplicateGroupCard(
     onToggleSelect: (String) -> Unit,
     onOpenFile: (FileItem) -> Unit
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = VmShapes.medium,

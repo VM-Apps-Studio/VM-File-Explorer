@@ -28,8 +28,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import com.vm.fileexplorer.core.ui.theme.LocalVmColors
-import com.vm.fileexplorer.core.ui.theme.VmColors
+import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
+import com.vm.fileexplorer.core.ui.theme.VmColorTokens
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 
@@ -47,7 +47,7 @@ fun MarkdownRenderer(
     markdown: String,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     val blocks = remember(markdown) { parseMarkdownBlocks(markdown) }
 
     Column(
@@ -225,7 +225,7 @@ private fun parseMarkdownBlocks(raw: String): List<MdBlock> {
     return blocks
 }
 
-private fun renderInlineMarkdown(text: String, colors: VmColors): AnnotatedString = buildAnnotatedString {
+private fun renderInlineMarkdown(text: String, colors: VmColorTokens): AnnotatedString = buildAnnotatedString {
     var i = 0
     while (i < text.length) {
         when {

@@ -51,7 +51,7 @@ import java.io.FileInputStream
 import java.security.MessageDigest
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.FileFormatters
-import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.filesystem.BatchRenameEngine
 import com.vm.fileexplorer.data.filesystem.BatchRenameRule
@@ -73,7 +73,7 @@ fun SortAndViewBottomSheet(
     onShowHiddenChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.surface
@@ -284,7 +284,7 @@ fun FilePropertiesDialog(
     folderSize: Pair<Long, Int>?,
     onDismiss: () -> Unit
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var computingHashes by remember(item.path) { mutableStateOf(false) }
@@ -363,7 +363,7 @@ fun FilePropertiesDialog(
                             Text(
                                 text = stringResource(if (matched) R.string.hash_match else R.string.hash_mismatch),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (matched) colors.success else colors.danger
+                                color = if (matched) colors.success else colors.error
                             )
                         }
                     }
@@ -409,7 +409,7 @@ private suspend fun computeFileChecksums(file: File): FileChecksums? = withConte
 
 @Composable
 private fun HashRow(label: String, value: String, onCopy: () -> Unit) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -430,7 +430,7 @@ private fun HashRow(label: String, value: String, onCopy: () -> Unit) {
 
 @Composable
 private fun PropertyRow(label: String, value: String) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     Column {
         Text(text = label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
         Text(text = value, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
@@ -445,7 +445,7 @@ fun BatchRenameDialog(
     onConfirm: (BatchRenameRule) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     var findText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
     var prefix by remember { mutableStateOf("") }

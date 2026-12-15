@@ -51,7 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vm.fileexplorer.R
-import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import kotlinx.coroutines.delay
@@ -63,7 +63,7 @@ fun AudioPlayerView(
     file: File,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     var isPlaying by remember(file.absolutePath) { mutableStateOf(false) }
     var isLooping by remember(file.absolutePath) { mutableStateOf(false) }
     var durationMs by remember(file.absolutePath) { mutableIntStateOf(0) }
@@ -126,14 +126,14 @@ fun AudioPlayerView(
                     modifier = Modifier
                         .size(VmDimens.space12 * 2)
                         .clip(CircleShape)
-                        .background(colors.primaryContainer),
+                        .background(colors.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AudioFile,
                         contentDescription = null,
                         tint = colors.primary,
-                        modifier = Modifier.size(VmDimens.iconLarge)
+                        modifier = Modifier.size(VmDimens.space8)
                     )
                 }
 
@@ -241,7 +241,7 @@ fun VideoPlayerView(
     file: File,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalVmColors.current
+    val colors = LocalVmColorTokens.current
     var videoViewRef by remember(file.absolutePath) { mutableStateOf<VideoView?>(null) }
     var mediaPlayerRef by remember(file.absolutePath) { mutableStateOf<MediaPlayer?>(null) }
     var isPlaying by remember(file.absolutePath) { mutableStateOf(false) }
