@@ -45,6 +45,10 @@ class AppearanceViewModel(
         viewModelScope.launch { repository.setLanguage(language) }
     }
 
+    fun onSetAppLockPin(pin: String?) {
+        viewModelScope.launch { repository.setAppLockPin(pin) }
+    }
+
     fun onResetDefaults() {
         viewModelScope.launch { repository.resetToDefaults() }
     }

@@ -26,8 +26,11 @@ data class ThemePreferences(
     val accent: AccentTheme = AccentTheme.BLUE,
     val amoled: Boolean = false,
     val textSize: TextSizeOption = TextSizeOption.DEFAULT,
-    val language: AppLanguage = AppLanguage.SYSTEM
-)
+    val language: AppLanguage = AppLanguage.SYSTEM,
+    val appLockPinHash: String = ""
+) {
+    val isAppLockEnabled: Boolean get() = appLockPinHash.isNotEmpty()
+}
 
 val LocalVmColors = staticCompositionLocalOf { VmPalette.light(AccentTheme.BLUE) }
 

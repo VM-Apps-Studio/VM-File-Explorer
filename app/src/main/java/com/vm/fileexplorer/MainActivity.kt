@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vm.fileexplorer.core.navigation.VmNavHost
+import com.vm.fileexplorer.feature.settings.AppLockScreen
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmFileExplorerTheme
@@ -36,12 +40,21 @@ class MainActivity : AppCompatActivity() {
                 applyLocale(prefs.language)
             }
 
+            var unlocked by remember { mutableStateOf(!initialPrefs.isAppLockEnabled) }
+
             VmFileExplorerTheme(preferences = prefs) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = LocalVmColors.current.background
                 ) {
-                    VmNavHost(container = container)
+                    if (prefs.isAppLockEnabled && !unlocked) {
+                        AppLockScreen(
+                            expectedPinHash = prefs.appLockPinHash,
+                            onUnlocked = { unlocked = true }
+                        )
+                    } else {
+                        VmNavHost(container = container)
+                    }
                 }
             }
         }

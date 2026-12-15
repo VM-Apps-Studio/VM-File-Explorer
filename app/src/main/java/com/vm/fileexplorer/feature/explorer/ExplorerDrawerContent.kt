@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VideoFile
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +58,7 @@ fun ExplorerDrawerContent(
     onOpenAnalyzer: () -> Unit,
     onOpenDuplicates: () -> Unit,
     onOpenApps: () -> Unit,
+    onOpenWifiShare: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenGallery: (() -> Unit)?
 ) {
@@ -198,6 +200,13 @@ fun ExplorerDrawerContent(
                 onClick = onOpenApps,
                 icon = { Icon(Icons.Outlined.Apps, contentDescription = null) },
                 label = { Text(stringResource(R.string.action_open_apps)) },
+                modifier = Modifier.padding(horizontal = VmDimens.space3)
+            )
+            NavigationDrawerItem(
+                selected = false,
+                onClick = onOpenWifiShare,
+                icon = { Icon(Icons.Outlined.Wifi, contentDescription = null) },
+                label = { Text(stringResource(R.string.action_open_wifi_share)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
             NavigationDrawerItem(

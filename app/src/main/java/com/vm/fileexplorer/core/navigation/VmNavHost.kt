@@ -24,6 +24,7 @@ import com.vm.fileexplorer.feature.tools.AppsManagerScreen
 import com.vm.fileexplorer.feature.tools.AppsManagerViewModel
 import com.vm.fileexplorer.feature.tools.DuplicatesScreen
 import com.vm.fileexplorer.feature.tools.DuplicatesViewModel
+import com.vm.fileexplorer.feature.tools.WifiShareScreen
 import com.vm.fileexplorer.feature.viewer.ViewerScreen
 
 @Composable
@@ -53,6 +54,7 @@ fun VmNavHost(
                 onOpenAnalyzer = { navController.navigate(VmRoutes.ANALYZER) },
                 onOpenDuplicates = { navController.navigate(VmRoutes.DUPLICATES) },
                 onOpenApps = { navController.navigate(VmRoutes.APPS_MANAGER) },
+                onOpenWifiShare = { navController.navigate(VmRoutes.WIFI_SHARE) },
                 onOpenAppearance = { navController.navigate(VmRoutes.APPEARANCE) },
                 onOpenGallery = if (BuildConfig.DEBUG) {
                     { navController.navigate(VmRoutes.COMPONENT_GALLERY) }
@@ -103,6 +105,12 @@ fun VmNavHost(
             )
             AppsManagerScreen(
                 viewModel = viewModel,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(VmRoutes.WIFI_SHARE) {
+            WifiShareScreen(
+                rootPath = container.fileRepository.getPrimaryRootPath(),
                 onBack = { navController.popBackStack() }
             )
         }

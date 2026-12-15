@@ -29,6 +29,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileInputStream
+import java.security.MessageDigest
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
@@ -261,11 +277,25 @@ fun FilePropertiesDialog(
     folderSize: Pair<Long, Int>?,
     onDismiss: () -> Unit
 ) {
+    val colors = LocalVmColors.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    var computingHashes by remember(item.path) { mutableStateOf(false) }
+    var hashes by remember(item.path) { mutableStateOf<FileChecksums?>(null) }
+    var compareInput by remember(item.path) { mutableStateOf("") }
+
+    val canHash = !item.isDirectory &&
+        !item.path.startsWith("zip://") &&
+        !item.path.startsWith("trash://")
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(R.string.properties_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(VmDimens.space2)
+            ) {
                 PropertyRow(stringResource(R.string.properties_name), item.name)
                 PropertyRow(stringResource(R.string.properties_path), item.path)
                 PropertyRow(
@@ -283,6 +313,54 @@ fun FilePropertiesDialog(
                 }
                 PropertyRow(stringResource(R.string.properties_size), sizeText)
                 PropertyRow(stringResource(R.string.properties_modified), FileFormatters.formatDate(item.lastModifiedMs))
+
+                if (canHash) {
+                    Spacer(modifier = Modifier.height(VmDimens.space1))
+                    if (hashes == null) {
+                        OutlinedButton(
+                            onClick = {
+                                if (!computingHashes) {
+                                    computingHashes = true
+                                    scope.launch {
+                                        hashes = computeFileChecksums(File(item.path))
+                                        computingHashes = false
+                                    }
+                                }
+                            },
+                            enabled = !computingHashes,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (computingHashes) R.string.hash_computing else R.string.hash_compute_btn
+                                )
+                            )
+                        }
+                    } else {
+                        val h = hashes!!
+                        HashRow("MD5", h.md5) { clipboard.setText(AnnotatedString(h.md5)) }
+                        HashRow("SHA-1", h.sha1) { clipboard.setText(AnnotatedString(h.sha1)) }
+                        HashRow("SHA-256", h.sha256) { clipboard.setText(AnnotatedString(h.sha256)) }
+
+                        OutlinedTextField(
+                            value = compareInput,
+                            onValueChange = { compareInput = it.trim() },
+                            label = { Text(stringResource(R.string.hash_compare_label)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (compareInput.isNotEmpty()) {
+                            val matched = compareInput.equals(h.md5, ignoreCase = true) ||
+                                compareInput.equals(h.sha1, ignoreCase = true) ||
+                                compareInput.equals(h.sha256, ignoreCase = true)
+                            Text(
+                                text = stringResource(if (matched) R.string.hash_match else R.string.hash_mismatch),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (matched) colors.success else colors.danger
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -291,6 +369,56 @@ fun FilePropertiesDialog(
             }
         }
     )
+}
+
+private data class FileChecksums(
+    val md5: String,
+    val sha1: String,
+    val sha256: String
+)
+
+private suspend fun computeFileChecksums(file: File): FileChecksums? = withContext(Dispatchers.IO) {
+    runCatching {
+        val md5 = MessageDigest.getInstance("MD5")
+        val sha1 = MessageDigest.getInstance("SHA-1")
+        val sha256 = MessageDigest.getInstance("SHA-256")
+        val buf = ByteArray(32 * 1024)
+        FileInputStream(file).use { fis ->
+            var read = fis.read(buf)
+            while (read > 0) {
+                md5.update(buf, 0, read)
+                sha1.update(buf, 0, read)
+                sha256.update(buf, 0, read)
+                read = fis.read(buf)
+            }
+        }
+        FileChecksums(
+            md5 = md5.digest().joinToString("") { "%02x".format(it) },
+            sha1 = sha1.digest().joinToString("") { "%02x".format(it) },
+            sha256 = sha256.digest().joinToString("") { "%02x".format(it) }
+        )
+    }.getOrNull()
+}
+
+@Composable
+private fun HashRow(label: String, value: String, onCopy: () -> Unit) {
+    val colors = LocalVmColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                color = colors.textPrimary
+            )
+        }
+        IconButton(onClick = onCopy) {
+            Icon(Icons.Outlined.ContentCopy, contentDescription = null)
+        }
+    }
 }
 
 @Composable

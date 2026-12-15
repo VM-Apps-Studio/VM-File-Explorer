@@ -18,5 +18,6 @@ class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
     suspend fun setAmoled(enabled: Boolean) = dataStore.setAmoled(enabled)
     suspend fun setTextSize(option: TextSizeOption) = dataStore.setTextSize(option)
     suspend fun setLanguage(language: AppLanguage) = dataStore.setLanguage(language)
+    suspend fun setAppLockPin(pin: String?) = dataStore.setAppLockPin(pin)
     suspend fun resetToDefaults() = dataStore.resetToDefaults()
 }

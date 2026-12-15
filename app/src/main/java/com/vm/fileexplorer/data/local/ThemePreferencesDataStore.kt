@@ -15,6 +15,7 @@ import com.vm.fileexplorer.core.ui.theme.ThemePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.security.MessageDigest
 
 private val Context.themeDataStore: DataStore<Preferences> by preferencesDataStore(name = "vm_theme_prefs")
 
@@ -26,6 +27,7 @@ class ThemePreferencesDataStore(private val context: Context) {
         val AMOLED = booleanPreferencesKey("amoled_enabled")
         val TEXT_SIZE = stringPreferencesKey("text_size")
         val LANGUAGE = stringPreferencesKey("app_language")
+        val APP_LOCK_HASH = stringPreferencesKey("app_lock_pin_hash")
     }
 
     val preferencesFlow: Flow<ThemePreferences> = context.themeDataStore.data.map { prefs ->
@@ -54,6 +56,20 @@ class ThemePreferencesDataStore(private val context: Context) {
         context.themeDataStore.edit { it[Keys.LANGUAGE] = language.name }
     }
 
+    suspend fun setAppLockPin(pin: String?) {
+        context.themeDataStore.edit { prefs ->
+            if (pin.isNullOrEmpty()) prefs.remove(Keys.APP_LOCK_HASH)
+            else prefs[Keys.APP_LOCK_HASH] = hashPin(pin)
+        }
+    }
+
+    companion object {
+        fun hashPin(pin: String): String {
+            val md = MessageDigest.getInstance("SHA-256")
+            return md.digest(pin.toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+    }
+
     suspend fun resetToDefaults() {
         context.themeDataStore.edit { it.clear() }
     }
@@ -68,12 +84,14 @@ class ThemePreferencesDataStore(private val context: Context) {
             ?: TextSizeOption.DEFAULT
         val language = this[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
             ?: AppLanguage.SYSTEM
+        val appLockPinHash = this[Keys.APP_LOCK_HASH].orEmpty()
         return ThemePreferences(
             mode = mode,
             accent = accent,
             amoled = amoled,
             textSize = textSize,
-            language = language
+            language = language,
+            appLockPinHash = appLockPinHash
         )
     }
 }

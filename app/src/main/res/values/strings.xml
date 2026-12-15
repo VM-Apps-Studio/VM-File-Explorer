@@ -271,4 +271,29 @@
     <string name="apps_backup_failed">Failed to backup APK</string>
     <string name="apps_info">App Info</string>
     <string name="apps_uninstall">Uninstall</string>
+    <!-- Option 5: Security, Checksums & Local Wi-Fi File Server -->
+    <string name="hash_compute_btn">Compute Checksums</string>
+    <string name="hash_computing">Computing MD5 / SHA-1 / SHA-256…</string>
+    <string name="hash_compare_label">Verify / Compare Hash</string>
+    <string name="hash_match">Hash matches</string>
+    <string name="hash_mismatch">Hash does not match</string>
+    <string name="applock_title">App Lock (4-digit PIN)</string>
+    <string name="applock_subtitle_on">PIN protection is active</string>
+    <string name="applock_subtitle_off">Protect app launch with a 4-digit PIN</string>
+    <string name="applock_set_pin_title">Set 4-digit PIN</string>
+    <string name="applock_pin_hint">Enter 4 digits</string>
+    <string name="applock_pin_error">PIN must be 4 digits</string>
+    <string name="applock_unlock_title">VM File Explorer Locked</string>
+    <string name="applock_unlock_subtitle">Enter your 4-digit PIN to continue</string>
+    <string name="applock_wrong_pin">Incorrect PIN</string>
+    <string name="action_open_wifi_share">Wi-Fi File Share</string>
+    <string name="wifi_share_title">Wi-Fi File Server</string>
+    <string name="wifi_share_desc">Access and download files from any browser on the same Wi-Fi network.</string>
+    <string name="wifi_share_start">Start Server</string>
+    <string name="wifi_share_stop">Stop Server</string>
+    <string name="wifi_share_running">Server Running</string>
+    <string name="wifi_share_stopped">Server Stopped</string>
+    <string name="wifi_share_copy_url">Copy URL</string>
+    <string name="wifi_share_url_copied">Server URL copied</string>
+    <string name="wifi_share_no_ip">Connect to Wi-Fi or Hotspot to share</string>
 </resources>

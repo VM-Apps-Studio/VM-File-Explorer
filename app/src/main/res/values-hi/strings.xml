@@ -271,4 +271,29 @@
     <string name="apps_backup_failed">APK बैकअप विफल</string>
     <string name="apps_info">ऐप जानकारी</string>
     <string name="apps_uninstall">अनइंस्टॉल</string>
+    <!-- Option 5: सुरक्षा, चेकसम और लोकल वाई-फ़ाई फ़ाइल सर्वर -->
+    <string name="hash_compute_btn">चेकसम निकालें (MD5 / SHA)</string>
+    <string name="hash_computing">MD5 / SHA-1 / SHA-256 की गणना हो रही है…</string>
+    <string name="hash_compare_label">हैश मिलान जाँचें</string>
+    <string name="hash_match">हैश मेल खाता है</string>
+    <string name="hash_mismatch">हैश मेल नहीं खाता</string>
+    <string name="applock_title">ऐप लॉक (4-अंकीय पिन)</string>
+    <string name="applock_subtitle_on">पिन सुरक्षा चालू है</string>
+    <string name="applock_subtitle_off">ऐप खोलने पर 4-अंकीय पिन सुरक्षा लगाएँ</string>
+    <string name="applock_set_pin_title">4-अंकीय पिन सेट करें</string>
+    <string name="applock_pin_hint">4 अंक दर्ज करें</string>
+    <string name="applock_pin_error">पिन 4 अंकों का होना चाहिए</string>
+    <string name="applock_unlock_title">VM File Explorer लॉक है</string>
+    <string name="applock_unlock_subtitle">आगे बढ़ने के लिए 4-अंकीय पिन दर्ज करें</string>
+    <string name="applock_wrong_pin">गलत पिन</string>
+    <string name="action_open_wifi_share">वाई-फ़ाई फ़ाइल शेयर</string>
+    <string name="wifi_share_title">वाई-फ़ाई फ़ाइल सर्वर</string>
+    <string name="wifi_share_desc">एक ही वाई-फ़ाई नेटवर्क पर किसी भी ब्राउज़र से फ़ाइलें देखें और डाउनलोड करें।</string>
+    <string name="wifi_share_start">सर्वर शुरू करें</string>
+    <string name="wifi_share_stop">सर्वर रोकें</string>
+    <string name="wifi_share_running">सर्वर चालू है</string>
+    <string name="wifi_share_stopped">सर्वर बंद है</string>
+    <string name="wifi_share_copy_url">URL कॉपी करें</string>
+    <string name="wifi_share_url_copied">सर्वर URL कॉपी हो गया</string>
+    <string name="wifi_share_no_ip">शेयर करने के लिए वाई-फ़ाई या हॉटस्पॉट से जुड़ें</string>
 </resources>

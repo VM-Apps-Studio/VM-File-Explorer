@@ -53,6 +53,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
@@ -267,6 +276,99 @@ fun AppearanceScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                }
+
+                // 5b. App Lock (4-digit PIN)
+                var showPinDialog by remember { mutableStateOf(false) }
+                Surface(
+                    shape = VmShapes.medium,
+                    color = colors.surface,
+                    border = BorderStroke(VmDimens.borderWidth, colors.outline)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = VmDimens.space4, vertical = VmDimens.space3),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.applock_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (prefs.isAppLockEnabled) R.string.applock_subtitle_on
+                                    else R.string.applock_subtitle_off
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = prefs.isAppLockEnabled,
+                            onCheckedChange = { enable ->
+                                if (enable) {
+                                    showPinDialog = true
+                                } else {
+                                    viewModel.onSetAppLockPin(null)
+                                }
+                            }
+                        )
+                    }
+                }
+
+                if (showPinDialog) {
+                    var pinInput by remember { mutableStateOf("") }
+                    var pinError by remember { mutableStateOf(false) }
+                    AlertDialog(
+                        onDismissRequest = { showPinDialog = false },
+                        title = { Text(stringResource(R.string.applock_set_pin_title)) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+                                OutlinedTextField(
+                                    value = pinInput,
+                                    onValueChange = { v ->
+                                        if (v.length <= 4 && v.all { it.isDigit() }) {
+                                            pinInput = v
+                                            pinError = false
+                                        }
+                                    },
+                                    label = { Text(stringResource(R.string.applock_pin_hint)) },
+                                    singleLine = true,
+                                    isError = pinError,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                                )
+                                if (pinError) {
+                                    Text(
+                                        text = stringResource(R.string.applock_pin_error),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.danger
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                if (pinInput.length == 4) {
+                                    viewModel.onSetAppLockPin(pinInput)
+                                    showPinDialog = false
+                                } else {
+                                    pinError = true
+                                }
+                            }) {
+                                Text(stringResource(R.string.action_save))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showPinDialog = false }) {
+                                Text(stringResource(R.string.action_cancel))
+                            }
+                        }
+                    )
                 }
 
                 // 6. Reset to default

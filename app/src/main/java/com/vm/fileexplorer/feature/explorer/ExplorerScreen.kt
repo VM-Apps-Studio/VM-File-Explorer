@@ -127,6 +127,7 @@ fun ExplorerScreen(
     onOpenAnalyzer: () -> Unit,
     onOpenDuplicates: () -> Unit,
     onOpenApps: () -> Unit,
+    onOpenWifiShare: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenGallery: (() -> Unit)?,
     modifier: Modifier = Modifier
@@ -225,6 +226,10 @@ fun ExplorerScreen(
                 onOpenApps = {
                     scope.launch { drawerState.close() }
                     onOpenApps()
+                },
+                onOpenWifiShare = {
+                    scope.launch { drawerState.close() }
+                    onOpenWifiShare()
                 },
                 onOpenAppearance = {
                     scope.launch { drawerState.close() }
