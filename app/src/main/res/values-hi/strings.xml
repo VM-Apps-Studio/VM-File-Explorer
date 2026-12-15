@@ -322,4 +322,9 @@
     <string name="settings_version_label">वर्ज़न %1$s</string>
     <string name="explorer_tab_menu_cd">टैब विकल्प</string>
     <string name="explorer_tools_cd">टूल्स और सेटिंग्स</string>
+    <string name="dialog_archive_title">आर्काइव बनाएं</string>
+    <string name="dialog_archive_format">फ़ॉर्मेट</string>
+    <string name="dialog_archive_result_preview">फ़ाइल: %1$s</string>
+    <string name="explorer_paste_count">पेस्ट (%1$d)</string>
+    <string name="explorer_clear_clipboard">क्लिपबोर्ड साफ करें</string>
 </resources>

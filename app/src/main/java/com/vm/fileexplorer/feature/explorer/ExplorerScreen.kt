@@ -156,6 +156,7 @@ fun ExplorerScreen(
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showTabMenu by remember { mutableStateOf(false) }
     var showToolsMenu by remember { mutableStateOf(false) }
+    var showPasteMenu by remember { mutableStateOf(false) }
 
     val shareTitle = stringResource(R.string.explorer_action_share)
     val openWithTitle = stringResource(R.string.explorer_action_open_with)
@@ -385,6 +386,44 @@ fun ExplorerScreen(
                                 }
                             },
                             actions = {
+                                state.clipboard?.let { clip ->
+                                    if (!isVirtual || isRealZipArchive) {
+                                        Box {
+                                            IconButton(onClick = { showPasteMenu = true }) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.ContentPaste,
+                                                    contentDescription = stringResource(R.string.explorer_action_paste),
+                                                    tint = colors.primary
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = showPasteMenu,
+                                                onDismissRequest = { showPasteMenu = false }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.explorer_paste_count, clip.paths.size)) },
+                                                    leadingIcon = { Icon(Icons.Outlined.ContentPaste, null) },
+                                                    onClick = {
+                                                        showPasteMenu = false
+                                                        if (isRealZipArchive) viewModel.addClipboardIntoCurrentZip()
+                                                        else viewModel.pasteClipboard()
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.explorer_clear_clipboard)) },
+                                                    leadingIcon = { Icon(Icons.Outlined.Close, null) },
+                                                    onClick = {
+                                                        showPasteMenu = false
+                                                        viewModel.clearClipboard()
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                IconButton(onClick = { viewModel.toggleSearch(true) }) {
+                                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.explorer_search_cd))
+                                }
                                 IconButton(onClick = viewModel::toggleDualPane) {
                                     Icon(
                                         imageVector = Icons.Outlined.ViewAgenda,
@@ -528,7 +567,27 @@ fun ExplorerScreen(
                             }
                         }
                         if (!isTrash && !isFilter) {
-                            BreadcrumbBar(path = currentPath, onNavigateTo = viewModel::navigateTo)
+                            val activeRoot = state.storageRoots.firstOrNull { currentPath.startsWith(it.path) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(colors.surface),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    BreadcrumbBar(path = currentPath, onNavigateTo = viewModel::navigateTo)
+                                }
+                                if (activeRoot != null && activeRoot.totalBytes > 0L) {
+                                    val usedPct = (((activeRoot.totalBytes - activeRoot.freeBytes) * 100L) / activeRoot.totalBytes).toInt().coerceIn(0, 100)
+                                    Text(
+                                        text = "${FileFormatters.formatBytes(activeRoot.freeBytes)} free • $usedPct%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(end = VmDimens.space3)
+                                    )
+                                }
+                            }
                         }
                         HorizontalDivider(color = colors.outline)
                     }
@@ -612,9 +671,6 @@ fun ExplorerScreen(
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(onClick = { viewModel.toggleSearch(true) }) {
-                                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.explorer_search_cd))
-                            }
                             IconButton(onClick = { viewModel.showDialog(ExplorerDialog.SortAndView) }) {
                                 Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.explorer_sort_view_cd))
                             }
@@ -735,59 +791,7 @@ fun ExplorerScreen(
                         }
                     )
                 } else {
-                    if (isRealZipArchive) {
-                        state.clipboard?.let { clip ->
-                            Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = VmDimens.space4, vertical = VmDimens.space2),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.explorer_zip_paste_into, clip.paths.size),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.textPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    TextButton(onClick = viewModel::addClipboardIntoCurrentZip) {
-                                        Text(stringResource(R.string.explorer_action_paste))
-                                    }
-                                    IconButton(onClick = viewModel::clearClipboard) {
-                                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_cancel))
-                                    }
-                                }
-                            }
-                        }
-                    } else if (!isVirtual) {
-                        state.clipboard?.let { clip ->
-                            Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = VmDimens.space4, vertical = VmDimens.space2),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.explorer_clipboard_ready, clip.paths.size),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.textPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    TextButton(onClick = viewModel::pasteClipboard) {
-                                        Icon(Icons.Outlined.ContentPaste, contentDescription = null)
-                                        Spacer(modifier = Modifier.padding(start = VmDimens.space1))
-                                        Text(stringResource(R.string.explorer_action_paste))
-                                    }
-                                    IconButton(onClick = viewModel::clearClipboard) {
-                                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_cancel))
-                                    }
-                                }
-                            }
-                        }
-                    }
+
 
                     PullToRefreshBox(
                         isRefreshing = state.isRefreshing,

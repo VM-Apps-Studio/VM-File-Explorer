@@ -18,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -179,52 +180,99 @@ fun SortAndViewBottomSheet(
     }
 }
 
+private enum class ArchiveFormatOption(val label: String, val ext: String, val supportsPassword: Boolean) {
+    ZIP("ZIP", ".zip", true),
+    TAR_GZ("TAR.GZ", ".tar.gz", false),
+    TAR("TAR", ".tar", false)
+}
+
 @Composable
 fun ZipCreateDialog(
     onConfirm: (name: String, password: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by remember { mutableStateOf("archive.zip") }
+    var name by remember { mutableStateOf("archive") }
+    var selectedFormat by remember { mutableStateOf(ArchiveFormatOption.ZIP) }
     var password by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf(false) }
 
-    val trimmed = name.trim()
+    val cleanBase = name.trim()
+        .removeSuffix(".zip")
+        .removeSuffix(".tar.gz")
+        .removeSuffix(".tar")
+        .trim()
     val errorText = when {
-        submitted && trimmed.isEmpty() -> stringResource(R.string.dialog_name_empty_error)
-        trimmed.contains('/') || trimmed.contains('\\') -> stringResource(R.string.dialog_name_invalid_error)
+        submitted && cleanBase.isEmpty() -> stringResource(R.string.dialog_name_empty_error)
+        cleanBase.contains('/') || cleanBase.contains('\\') -> stringResource(R.string.dialog_name_invalid_error)
         else -> null
     }
+    val outputFileName = if (cleanBase.isNotEmpty()) "$cleanBase${selectedFormat.ext}" else "archive${selectedFormat.ext}"
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_zip_title), style = MaterialTheme.typography.titleSmall) },
+        title = { Text(stringResource(R.string.dialog_archive_title), style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
+                Text(
+                    text = stringResource(R.string.dialog_archive_format),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = LocalVmColors.current.textSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ArchiveFormatOption.entries.forEach { format ->
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { selectedFormat = format },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedFormat == format,
+                                onClick = { selectedFormat = format }
+                            )
+                            Text(
+                                text = format.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.dialog_name_label)) },
+                    suffix = { Text(selectedFormat.ext) },
                     isError = errorText != null,
-                    supportingText = errorText?.let { err -> { Text(err) } },
+                    supportingText = {
+                        Text(errorText ?: stringResource(R.string.dialog_archive_result_preview, outputFileName))
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.dialog_zip_password_label)) },
-                    placeholder = { Text(stringResource(R.string.dialog_zip_password_hint)) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (selectedFormat.supportsPassword) {
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(stringResource(R.string.dialog_zip_password_label)) },
+                        placeholder = { Text(stringResource(R.string.dialog_zip_password_hint)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         confirmButton = {
             Button(onClick = {
                 submitted = true
-                if (trimmed.isNotEmpty() && !trimmed.contains('/') && !trimmed.contains('\\')) {
-                    onConfirm(trimmed, password.ifEmpty { null })
+                if (cleanBase.isNotEmpty() && !cleanBase.contains('/') && !cleanBase.contains('\\')) {
+                    val finalPass = if (selectedFormat.supportsPassword) password.ifEmpty { null } else null
+                    onConfirm(outputFileName, finalPass)
                 }
             }) {
                 Text(stringResource(R.string.action_save))

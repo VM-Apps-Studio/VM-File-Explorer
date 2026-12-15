@@ -19,6 +19,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -90,28 +99,51 @@ fun FileListRow(
             horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
         ) {
             val thumbShape = if (thumbnail != null && !selected) VmShapes.small else CircleShape
+            val folderBadge = if (!selected && item.isDirectory) folderBadgeIcon(item.name) else null
             Box(
-                modifier = Modifier
-                    .size(if (compact) VmDimens.space8 else VmDimens.space10)
-                    .clip(thumbShape)
-                    .background(if (selected) colors.primary else colors.surfaceVariant),
+                modifier = Modifier.size(if (compact) VmDimens.space8 else VmDimens.space10),
                 contentAlignment = Alignment.Center
             ) {
-                val bmp = thumbnail
-                if (!selected && bmp != null) {
-                    Image(
-                        bitmap = bmp,
-                        contentDescription = null,
-                        contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Icon(
-                        imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
-                        contentDescription = null,
-                        tint = if (selected) colors.onPrimary else if (item.isDirectory) colors.primary else colors.textSecondary,
-                        modifier = Modifier.size(if (compact) VmDimens.iconCompact else VmDimens.iconDefault)
-                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(thumbShape)
+                        .background(if (selected) colors.primary else colors.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bmp = thumbnail
+                    if (!selected && bmp != null) {
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = null,
+                            contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
+                            contentDescription = null,
+                            tint = if (selected) colors.onPrimary else if (item.isDirectory) colors.primary else colors.textSecondary,
+                            modifier = Modifier.size(if (compact) VmDimens.iconCompact else VmDimens.iconDefault)
+                        )
+                    }
+                }
+                if (folderBadge != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(colors.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = folderBadge,
+                            contentDescription = null,
+                            tint = colors.onPrimary,
+                            modifier = Modifier.size(10.dp)
+                        )
+                    }
                 }
             }
 
@@ -124,12 +156,7 @@ fun FileListRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 val meta = if (item.isDirectory) {
-                    val countText = item.childCount?.let {
-                        stringResource(R.string.folder_items_count, FileFormatters.formatIndianCount(it))
-                    } ?: ""
-                    listOf(countText, FileFormatters.formatDate(item.lastModifiedMs))
-                        .filter { it.isNotEmpty() }
-                        .joinToString(" • ")
+                    FileFormatters.formatDate(item.lastModifiedMs)
                 } else {
                     "${FileFormatters.formatBytes(item.sizeBytes)} • ${FileFormatters.formatDate(item.lastModifiedMs)}"
                 }
@@ -139,6 +166,14 @@ fun FileListRow(
                     color = colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (item.isDirectory && item.childCount != null) {
+                Text(
+                    text = "(${FileFormatters.formatIndianCount(item.childCount)})",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary,
+                    maxLines = 1
                 )
             }
         }
@@ -251,5 +286,19 @@ private fun FileListRowPreview() {
                 onLongClick = {}
             )
         }
+    }
+}
+
+private fun folderBadgeIcon(name: String): ImageVector? {
+    val lower = name.lowercase()
+    return when {
+        "download" in lower -> Icons.Outlined.Download
+        lower == "dcim" || "picture" in lower || "photo" in lower || "image" in lower || "screenshot" in lower -> Icons.Outlined.Image
+        "music" in lower || "song" in lower || "audio" in lower || "ringtone" in lower -> Icons.Outlined.AudioFile
+        "movie" in lower || "video" in lower -> Icons.Outlined.Movie
+        "document" in lower || "doc" in lower || "pdf" in lower -> Icons.Outlined.Description
+        "bluetooth" in lower -> Icons.Outlined.Bluetooth
+        lower == "android" -> Icons.Outlined.Android
+        else -> null
     }
 }

@@ -322,4 +322,9 @@
     <string name="settings_version_label">Version %1$s</string>
     <string name="explorer_tab_menu_cd">Tab options</string>
     <string name="explorer_tools_cd">Tools &amp; Settings</string>
+    <string name="dialog_archive_title">Create Archive</string>
+    <string name="dialog_archive_format">Format</string>
+    <string name="dialog_archive_result_preview">File: %1$s</string>
+    <string name="explorer_paste_count">Paste (%1$d)</string>
+    <string name="explorer_clear_clipboard">Clear clipboard</string>
 </resources>

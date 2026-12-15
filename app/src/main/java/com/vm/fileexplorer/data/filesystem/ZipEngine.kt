@@ -12,6 +12,9 @@ import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
+import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream
+import java.io.BufferedOutputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import java.io.BufferedInputStream
 import java.io.File
@@ -262,6 +265,13 @@ class ZipEngine {
         onProgress: (FileOperationProgress) -> Unit = {}
     ): AppResult<File> = withContext(Dispatchers.IO) {
         val destFile = File(destZipPath)
+        val lower = destFile.name.lowercase(Locale.ROOT)
+        if (lower.endsWith(".tar.gz") || lower.endsWith(".tgz")) {
+            return@withContext createTarArchive(sourcePaths, destFile, gzip = true, onProgress = onProgress)
+        }
+        if (lower.endsWith(".tar")) {
+            return@withContext createTarArchive(sourcePaths, destFile, gzip = false, onProgress = onProgress)
+        }
         try {
             destFile.parentFile?.mkdirs()
             if (destFile.exists()) destFile.delete()
@@ -291,6 +301,54 @@ class ZipEngine {
             AppLogger.e("ZipEngine", "ZIP creation failed", e)
             destFile.delete()
             AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+        }
+    }
+
+    private suspend fun createTarArchive(
+        sourcePaths: List<String>,
+        destFile: File,
+        gzip: Boolean,
+        onProgress: (FileOperationProgress) -> Unit
+    ): AppResult<File> = withContext(Dispatchers.IO) {
+        try {
+            destFile.parentFile?.mkdirs()
+            if (destFile.exists()) destFile.delete()
+            val rawOut = BufferedOutputStream(FileOutputStream(destFile))
+            val outStream = if (gzip) GzipCompressorOutputStream(rawOut) else rawOut
+            TarArchiveOutputStream(outStream).use { tos ->
+                tos.setLongFileMode(TarArchiveOutputStream.LONGFILE_POSIX)
+                val total = sourcePaths.size.coerceAtLeast(1)
+                sourcePaths.forEachIndexed { index, path ->
+                    coroutineContext.ensureActive()
+                    val f = File(path)
+                    if (f.exists()) {
+                        onProgress(FileOperationProgress(f.name, index + 1, total))
+                        addFileToTar(tos, f, f.name)
+                    }
+                }
+                tos.finish()
+            }
+            AppResult.Success(destFile)
+        } catch (e: Exception) {
+            AppLogger.e("ZipEngine", "TAR creation failed", e)
+            destFile.delete()
+            AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+        }
+    }
+
+    private fun addFileToTar(tos: TarArchiveOutputStream, file: File, entryName: String) {
+        if (file.isDirectory) {
+            val dirEntry = TarArchiveEntry(file, "$entryName/")
+            tos.putArchiveEntry(dirEntry)
+            tos.closeArchiveEntry()
+            file.listFiles()?.forEach { child ->
+                addFileToTar(tos, child, "$entryName/${child.name}")
+            }
+        } else {
+            val entry = TarArchiveEntry(file, entryName)
+            tos.putArchiveEntry(entry)
+            FileInputStream(file).use { fis -> fis.copyTo(tos, 16 * 1024) }
+            tos.closeArchiveEntry()
         }
     }
 

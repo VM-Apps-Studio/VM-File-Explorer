@@ -605,7 +605,7 @@ class ExplorerViewModel(
     fun createZip(paths: List<String>, archiveName: String, password: String? = null) {
         val dir = currentActivePanePath() ?: return
         if (isVirtualLocation(dir)) return
-        val finalName = if (archiveName.endsWith(".zip", ignoreCase = true)) archiveName else "$archiveName.zip"
+        val finalName = if (archiveName.endsWith(".zip", true) || archiveName.endsWith(".tar.gz", true) || archiveName.endsWith(".tar", true)) archiveName else "$archiveName.zip"
         val destZipPath = File(dir, finalName).absolutePath
         viewModelScope.launch {
             dismissDialog()
