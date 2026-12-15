@@ -330,4 +330,19 @@
     <string name="explorer_moved_to_folder">%1$d आइटम %2$s में मूव हो गए</string>
     <string name="explorer_moving_items">%1$d आइटम मूव हो रहे हैं — फ़ोल्डर पर छोड़ें</string>
     <string name="explorer_drop_into">%1$s में छोड़ें</string>
+    <string name="settings_reset_confirm_title">डिफ़ॉल्ट पर रीसेट करें?</string>
+    <string name="settings_reset_confirm_body">इससे थीम, भाषा, व्यू और सॉर्ट, ऐप लॉक पिन और सभी अतिरिक्त टैब डिफ़ॉल्ट रूप में रीसेट हो जाएंगे।</string>
+    <string name="settings_reset_done">सभी सेटिंग्स और टैब्स डिफ़ॉल्ट पर रीसेट हो गए</string>
+    <string name="conflict_title">पहले से मौजूद है</string>
+    <string name="conflict_single_msg">"%1$s" इस फ़ोल्डर में पहले से मौजूद है।</string>
+    <string name="conflict_multi_msg">"%1$s" और %2$d अन्य आइटम पहले से मौजूद हैं।</string>
+    <string name="conflict_merge">मर्ज करें (Merge)</string>
+    <string name="conflict_merge_desc">मौजूदा फ़ोल्डर के साथ सामग्री मिलाएं</string>
+    <string name="conflict_replace">रिप्लेस करें (Replace)</string>
+    <string name="conflict_replace_desc">पुरानी फ़ाइल या फ़ोल्डर की जगह नया रखें</string>
+    <string name="conflict_keep_both">दोनों रखें (Keep both)</string>
+    <string name="conflict_keep_both_desc">नए नाम (1, 2) के साथ सेव करें</string>
+    <string name="conflict_skip">छोड़ें (Skip)</string>
+    <string name="conflict_skip_desc">मौजूदा आइटम को न बदलें</string>
+    <string name="explorer_pasted_count">%1$d आइटम पेस्ट हो गए</string>
 </resources>

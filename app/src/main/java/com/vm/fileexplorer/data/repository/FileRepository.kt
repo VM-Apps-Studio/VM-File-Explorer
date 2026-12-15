@@ -91,12 +91,16 @@ class FileRepository(
         onProgress: (FileOperationProgress) -> Unit = {}
     ): AppResult<Int> = localDataSource.deletePaths(paths, onProgress)
 
+    fun findConflicts(sourcePaths: List<String>, destDirPath: String): Pair<List<String>, Boolean> =
+        localDataSource.findConflicts(sourcePaths, destDirPath)
+
     suspend fun copyOrMovePaths(
         sourcePaths: List<String>,
         destDirPath: String,
         move: Boolean,
+        conflictResolution: ConflictResolution = ConflictResolution.KEEP_BOTH,
         onProgress: (FileOperationProgress) -> Unit = {}
-    ): AppResult<Int> = localDataSource.copyOrMovePaths(sourcePaths, destDirPath, move, onProgress)
+    ): AppResult<Int> = localDataSource.copyOrMovePaths(sourcePaths, destDirPath, move, conflictResolution, onProgress)
 
     suspend fun searchFiles(
         rootPath: String,

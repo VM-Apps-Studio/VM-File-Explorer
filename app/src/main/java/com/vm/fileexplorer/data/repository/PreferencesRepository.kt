@@ -11,9 +11,15 @@ import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.data.local.ExplorerViewPrefs
 import com.vm.fileexplorer.data.local.ThemePreferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
     val themePreferences: Flow<ThemePreferences> = dataStore.preferencesFlow
+
+    private val _resetEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val resetEvents: SharedFlow<Unit> = _resetEvents.asSharedFlow()
 
     suspend fun getInitialPreferences(): ThemePreferences = dataStore.getCurrent()
 
@@ -28,5 +34,8 @@ class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
         dataStore.saveExplorerViewSettings(viewMode, sortField, sortOrder, showHidden)
     suspend fun saveExplorerTabs(tabPaths: List<String>, activeTabIndex: Int) =
         dataStore.saveExplorerTabs(tabPaths, activeTabIndex)
-    suspend fun resetToDefaults() = dataStore.resetToDefaults()
+    suspend fun resetToDefaults() {
+        dataStore.resetToDefaults()
+        _resetEvents.tryEmit(Unit)
+    }
 }

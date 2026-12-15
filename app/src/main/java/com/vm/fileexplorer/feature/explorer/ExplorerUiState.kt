@@ -38,6 +38,14 @@ sealed interface ExplorerDialog {
     ) : ExplorerDialog
     data class Properties(val item: FileItem, val folderSize: Pair<Long, Int>? = null) : ExplorerDialog
     data object SortAndView : ExplorerDialog
+    data class PasteConflict(
+        val sourcePaths: List<String>,
+        val destDirPath: String,
+        val move: Boolean,
+        val conflictNames: List<String>,
+        val hasFolderConflict: Boolean,
+        val clearClipboardOnFinish: Boolean
+    ) : ExplorerDialog
 }
 
 data class ExplorerUiState(

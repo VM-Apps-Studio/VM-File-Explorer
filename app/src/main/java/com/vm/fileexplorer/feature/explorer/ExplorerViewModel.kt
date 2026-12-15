@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -74,6 +75,28 @@ class ExplorerViewModel(
         }
         observeBookmarks()
         refreshPermissionAndLoad()
+        viewModelScope.launch {
+            preferencesRepository.resetEvents.collect {
+                val root = fileRepository.getPrimaryRootPath()
+                _uiState.update { state ->
+                    state.copy(
+                        tabs = listOf(ExplorerTab(id = nextTabId++, title = tabTitleFor(root), currentPath = root)),
+                        activeTabIndex = 0,
+                        viewMode = ViewMode.LIST,
+                        sortField = SortField.DATE,
+                        sortOrder = SortOrder.DESCENDING,
+                        showHidden = false,
+                        isDualPane = false,
+                        isSearchActive = false,
+                        searchQuery = "",
+                        selectedPaths = emptySet(),
+                        selectionAnchorPath = null,
+                        clipboard = null
+                    )
+                }
+                loadActiveTab()
+            }
+        }
     }
 
     private fun observeBookmarks() {
@@ -480,34 +503,26 @@ class ExplorerViewModel(
     fun moveSelectedToFolder(targetFolderPath: String) {
         val paths = _uiState.value.selectedPaths.filter { it != targetFolderPath }
         if (paths.isEmpty() || isVirtualLocation(targetFolderPath)) return
-        viewModelScope.launch {
-            val res = fileRepository.copyOrMovePaths(
+        val (conflicts, hasFolder) = fileRepository.findConflicts(paths, targetFolderPath)
+        if (conflicts.isNotEmpty()) {
+            showDialog(
+                ExplorerDialog.PasteConflict(
+                    sourcePaths = paths,
+                    destDirPath = targetFolderPath,
+                    move = true,
+                    conflictNames = conflicts,
+                    hasFolderConflict = hasFolder,
+                    clearClipboardOnFinish = false
+                )
+            )
+        } else {
+            executeCopyOrMove(
                 sourcePaths = paths,
                 destDirPath = targetFolderPath,
-                move = true
-            ) { progress ->
-                _uiState.update { it.copy(activeProgress = progress) }
-            }
-            _uiState.update {
-                it.copy(
-                    activeProgress = null,
-                    selectedPaths = emptySet(),
-                    selectionAnchorPath = null
-                )
-            }
-            when (res) {
-                is AppResult.Success -> {
-                    refreshAllPanes()
-                    _messages.emit(
-                        appContext.getString(
-                            R.string.explorer_moved_to_folder,
-                            paths.size,
-                            File(targetFolderPath).name
-                        )
-                    )
-                }
-                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
-            }
+                move = true,
+                resolution = ConflictResolution.KEEP_BOTH,
+                clearClipboardOnFinish = false
+            )
         }
     }
 
@@ -640,17 +655,84 @@ class ExplorerViewModel(
         val clip = state.clipboard ?: return
         val destDir = currentActivePanePath() ?: return
         if (isVirtualLocation(destDir)) return
-        viewModelScope.launch {
-            val res = fileRepository.copyOrMovePaths(
+        val (conflicts, hasFolder) = fileRepository.findConflicts(clip.paths, destDir)
+        if (conflicts.isNotEmpty()) {
+            showDialog(
+                ExplorerDialog.PasteConflict(
+                    sourcePaths = clip.paths,
+                    destDirPath = destDir,
+                    move = clip.isCut,
+                    conflictNames = conflicts,
+                    hasFolderConflict = hasFolder,
+                    clearClipboardOnFinish = clip.isCut
+                )
+            )
+        } else {
+            executeCopyOrMove(
                 sourcePaths = clip.paths,
                 destDirPath = destDir,
-                move = clip.isCut
-            ) { progress ->
-                _uiState.update { it.copy(activeProgress = progress) }
+                move = clip.isCut,
+                resolution = ConflictResolution.KEEP_BOTH,
+                clearClipboardOnFinish = clip.isCut
+            )
+        }
+    }
+
+    fun resolvePasteConflict(dialog: ExplorerDialog.PasteConflict, resolution: ConflictResolution) {
+        dismissDialog()
+        executeCopyOrMove(
+            sourcePaths = dialog.sourcePaths,
+            destDirPath = dialog.destDirPath,
+            move = dialog.move,
+            resolution = resolution,
+            clearClipboardOnFinish = dialog.clearClipboardOnFinish
+        )
+    }
+
+    private fun executeCopyOrMove(
+        sourcePaths: List<String>,
+        destDirPath: String,
+        move: Boolean,
+        resolution: ConflictResolution,
+        clearClipboardOnFinish: Boolean
+    ) {
+        viewModelScope.launch {
+            var latestProgress: FileOperationProgress? = null
+            var finished = false
+            val progressTimer = launch {
+                delay(350L)
+                if (!finished && latestProgress != null) {
+                    _uiState.update { it.copy(activeProgress = latestProgress) }
+                }
             }
-            _uiState.update { it.copy(activeProgress = null, clipboard = if (clip.isCut) null else it.clipboard) }
+            val res = fileRepository.copyOrMovePaths(
+                sourcePaths = sourcePaths,
+                destDirPath = destDirPath,
+                move = move,
+                conflictResolution = resolution
+            ) { progress ->
+                latestProgress = progress
+                if (_uiState.value.activeProgress != null) {
+                    _uiState.update { it.copy(activeProgress = progress) }
+                }
+            }
+            finished = true
+            progressTimer.cancel()
+            _uiState.update {
+                it.copy(
+                    activeProgress = null,
+                    clipboard = if (clearClipboardOnFinish) null else it.clipboard,
+                    selectedPaths = emptySet(),
+                    selectionAnchorPath = null
+                )
+            }
             when (res) {
-                is AppResult.Success -> refreshAllPanes()
+                is AppResult.Success -> {
+                    refreshAllPanes()
+                    if (res.data > 0) {
+                        _messages.emit(if (move) "${res.data} item(s) moved" else "${res.data} item(s) pasted")
+                    }
+                }
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
             }
         }

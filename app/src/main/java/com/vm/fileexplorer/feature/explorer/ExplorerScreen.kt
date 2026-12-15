@@ -69,6 +69,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -120,7 +121,6 @@ import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.FileGridTile
 import com.vm.fileexplorer.core.ui.components.FileListRow
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
-import com.vm.fileexplorer.core.ui.components.OperationProgressDialog
 import com.vm.fileexplorer.core.ui.components.PermissionRequiredView
 import com.vm.fileexplorer.core.ui.components.TextInputDialog
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
@@ -915,10 +915,53 @@ fun ExplorerScreen(
     }
 
     state.activeProgress?.let { progress ->
-        OperationProgressDialog(
-            title = stringResource(R.string.progress_working),
-            progress = progress
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 72.dp, start = VmDimens.space4, end = VmDimens.space4),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Surface(
+                shape = VmShapes.medium,
+                color = colors.surface,
+                border = BorderStroke(VmDimens.borderWidth, colors.outline),
+                shadowElevation = 4.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = VmDimens.space4, vertical = VmDimens.space3),
+                    verticalArrangement = Arrangement.spacedBy(VmDimens.space1)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = progress.currentItem,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "${progress.processed} / ${progress.total}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = {
+                            if (progress.total > 0) (progress.processed.toFloat() / progress.total).coerceIn(0f, 1f)
+                            else 0f
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = colors.primary
+                    )
+                }
+            }
+        }
     }
 
     when (val dlg = state.activeDialog) {
@@ -995,6 +1038,12 @@ fun ExplorerScreen(
             onShowHiddenChanged = viewModel::setShowHidden,
             onDismiss = viewModel::dismissDialog
         )
+        is ExplorerDialog.PasteConflict -> PasteConflictDialog(
+            conflictNames = dlg.conflictNames,
+            hasFolderConflict = dlg.hasFolderConflict,
+            onResolve = { resolution -> viewModel.resolvePasteConflict(dlg, resolution) },
+            onDismiss = viewModel::dismissDialog
+        )
     }
 }
 
@@ -1011,6 +1060,7 @@ private fun FilePaneBody(
 ) {
     val colors = LocalVmColors.current
     val folderBounds = remember { mutableStateMapOf<String, Rect>() }
+    val itemOrigins = remember { mutableStateMapOf<String, Offset>() }
     var dragActive by remember { mutableStateOf(false) }
     var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
     var hoveredFolderPath by remember { mutableStateOf<String?>(null) }
@@ -1041,11 +1091,10 @@ private fun FilePaneBody(
             Box(modifier = Modifier.fillMaxSize()) {
                 val buildItemModifier: (FileItem) -> Modifier = { item ->
                     val isSelected = item.path in selectedPaths
-                    var itemOrigin by remember(item.path) { mutableStateOf(Offset.Zero) }
                     Modifier
                         .onGloballyPositioned { coords ->
                             val bounds = coords.boundsInRoot()
-                            itemOrigin = bounds.topLeft
+                            itemOrigins[item.path] = bounds.topLeft
                             if (item.isDirectory && !isSelected) {
                                 folderBounds[item.path] = bounds
                             } else {
@@ -1058,7 +1107,7 @@ private fun FilePaneBody(
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = { localOffset ->
                                             dragActive = true
-                                            dragPointerRoot = itemOrigin + localOffset
+                                            dragPointerRoot = (itemOrigins[item.path] ?: Offset.Zero) + localOffset
                                             hoveredFolderPath = folderBounds.entries
                                                 .firstOrNull { it.value.contains(dragPointerRoot) }?.key
                                         },

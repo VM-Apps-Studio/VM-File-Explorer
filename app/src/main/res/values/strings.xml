@@ -330,4 +330,19 @@
     <string name="explorer_moved_to_folder">Moved %1$d item(s) to %2$s</string>
     <string name="explorer_moving_items">Moving %1$d item(s) — drop on a folder</string>
     <string name="explorer_drop_into">Drop into %1$s</string>
+    <string name="settings_reset_confirm_title">Reset to default?</string>
+    <string name="settings_reset_confirm_body">This will reset theme, language, view &amp; sort, App Lock PIN, and close extra tabs back to default.</string>
+    <string name="settings_reset_done">All settings and tabs reset to default</string>
+    <string name="conflict_title">Already exists</string>
+    <string name="conflict_single_msg">"%1$s" already exists in this folder.</string>
+    <string name="conflict_multi_msg">"%1$s" and %2$d more already exist in this folder.</string>
+    <string name="conflict_merge">Merge</string>
+    <string name="conflict_merge_desc">Combine contents into the existing folder</string>
+    <string name="conflict_replace">Replace</string>
+    <string name="conflict_replace_desc">Overwrite existing file or folder</string>
+    <string name="conflict_keep_both">Keep both</string>
+    <string name="conflict_keep_both_desc">Save with a numbered name</string>
+    <string name="conflict_skip">Skip</string>
+    <string name="conflict_skip_desc">Keep existing item untouched</string>
+    <string name="explorer_pasted_count">%1$d item(s) pasted</string>
 </resources>

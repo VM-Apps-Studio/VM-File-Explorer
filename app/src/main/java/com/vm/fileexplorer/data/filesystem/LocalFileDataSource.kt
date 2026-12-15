@@ -29,6 +29,13 @@ enum class QuickFilter {
     }
 }
 
+enum class ConflictResolution {
+    REPLACE,
+    MERGE,
+    KEEP_BOTH,
+    SKIP
+}
+
 class LocalFileDataSource(private val context: Context) {
 
     fun getPrimaryRootPath(): String =
@@ -238,10 +245,29 @@ class LocalFileDataSource(private val context: Context) {
         }
     }
 
+    fun findConflicts(sourcePaths: List<String>, destDirPath: String): Pair<List<String>, Boolean> {
+        val destDir = File(destDirPath)
+        if (!destDir.exists() || !destDir.isDirectory) return emptyList<String>() to false
+        val conflicts = mutableListOf<String>()
+        var hasFolder = false
+        sourcePaths.forEach { srcPath ->
+            val src = File(srcPath)
+            if (src.exists()) {
+                val target = File(destDir, src.name)
+                if (target.exists() && target.canonicalPath != src.canonicalPath) {
+                    conflicts.add(src.name)
+                    if (src.isDirectory && target.isDirectory) hasFolder = true
+                }
+            }
+        }
+        return conflicts to hasFolder
+    }
+
     suspend fun copyOrMovePaths(
         sourcePaths: List<String>,
         destDirPath: String,
         move: Boolean,
+        conflictResolution: ConflictResolution = ConflictResolution.KEEP_BOTH,
         onProgress: (FileOperationProgress) -> Unit = {}
     ): AppResult<Int> = withContext(Dispatchers.IO) {
         val destDir = File(destDirPath)
@@ -256,13 +282,59 @@ class LocalFileDataSource(private val context: Context) {
                 val src = File(srcPath)
                 if (!src.exists()) return@forEachIndexed
                 onProgress(FileOperationProgress(src.name, index + 1, total))
-                val target = resolveUniqueTarget(destDir, src.name)
-                if (move && src.renameTo(target)) {
-                    count++
+                val directTarget = File(destDir, src.name)
+                val sameLocation = runCatching { directTarget.canonicalPath == src.canonicalPath }.getOrDefault(false)
+
+                if (!directTarget.exists()) {
+                    if (move && src.renameTo(directTarget)) {
+                        count++
+                    } else {
+                        copyRecursive(src, directTarget)
+                        if (move) src.deleteRecursively()
+                        count++
+                    }
                 } else {
-                    copyRecursive(src, target)
-                    if (move) src.deleteRecursively()
-                    count++
+                    when (conflictResolution) {
+                        ConflictResolution.SKIP -> Unit
+                        ConflictResolution.KEEP_BOTH -> {
+                            val unique = resolveUniqueTarget(destDir, src.name)
+                            if (move && src.renameTo(unique)) {
+                                count++
+                            } else {
+                                copyRecursive(src, unique)
+                                if (move) src.deleteRecursively()
+                                count++
+                            }
+                        }
+                        ConflictResolution.REPLACE -> {
+                            if (!sameLocation) {
+                                directTarget.deleteRecursively()
+                                if (move && src.renameTo(directTarget)) {
+                                    count++
+                                } else {
+                                    copyRecursive(src, directTarget)
+                                    if (move) src.deleteRecursively()
+                                    count++
+                                }
+                            }
+                        }
+                        ConflictResolution.MERGE -> {
+                            if (sameLocation) return@forEachIndexed
+                            if (src.isDirectory && directTarget.isDirectory) {
+                                mergeFolders(src, directTarget, move)
+                                count++
+                            } else {
+                                directTarget.deleteRecursively()
+                                if (move && src.renameTo(directTarget)) {
+                                    count++
+                                } else {
+                                    copyRecursive(src, directTarget)
+                                    if (move) src.deleteRecursively()
+                                    count++
+                                }
+                            }
+                        }
+                    }
                 }
             }
             AppResult.Success(count)
@@ -270,6 +342,24 @@ class LocalFileDataSource(private val context: Context) {
             AppLogger.e("LocalFileDataSource", "Copy/Move failed", e)
             AppResult.Failure(ErrorReason.IO_ERROR, e.message)
         }
+    }
+
+    private fun mergeFolders(srcDir: File, destDir: File, move: Boolean) {
+        srcDir.listFiles()?.forEach { child ->
+            val target = File(destDir, child.name)
+            if (child.isDirectory && target.exists() && target.isDirectory) {
+                mergeFolders(child, target, move)
+            } else {
+                if (target.exists()) target.deleteRecursively()
+                if (move && child.renameTo(target)) {
+                    // moved directly
+                } else {
+                    copyRecursive(child, target)
+                    if (move) child.deleteRecursively()
+                }
+            }
+        }
+        if (move) srcDir.deleteRecursively()
     }
 
     suspend fun searchFiles(

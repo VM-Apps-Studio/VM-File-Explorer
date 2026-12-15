@@ -57,6 +57,7 @@ import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.filesystem.BatchRenameEngine
 import com.vm.fileexplorer.data.filesystem.BatchRenameRule
+import com.vm.fileexplorer.data.filesystem.ConflictResolution
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.RenameCaseMode
 import com.vm.fileexplorer.data.filesystem.SortField
@@ -597,6 +598,84 @@ fun BatchRenameDialog(
         confirmButton = {
             TextButton(onClick = { onConfirm(rule) }) {
                 Text(stringResource(R.string.batch_rename_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+fun PasteConflictDialog(
+    conflictNames: List<String>,
+    hasFolderConflict: Boolean,
+    onResolve: (ConflictResolution) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    val options = buildList {
+        if (hasFolderConflict) {
+            add(Triple(ConflictResolution.MERGE, R.string.conflict_merge, R.string.conflict_merge_desc))
+        }
+        add(Triple(ConflictResolution.REPLACE, R.string.conflict_replace, R.string.conflict_replace_desc))
+        add(Triple(ConflictResolution.KEEP_BOTH, R.string.conflict_keep_both, R.string.conflict_keep_both_desc))
+        add(Triple(ConflictResolution.SKIP, R.string.conflict_skip, R.string.conflict_skip_desc))
+    }
+    var selected by remember {
+        mutableStateOf(if (hasFolderConflict) ConflictResolution.MERGE else ConflictResolution.REPLACE)
+    }
+
+    val headerMsg = if (conflictNames.size <= 1) {
+        stringResource(R.string.conflict_single_msg, conflictNames.firstOrNull().orEmpty())
+    } else {
+        stringResource(R.string.conflict_multi_msg, conflictNames.first(), conflictNames.size - 1)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.conflict_title), style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+                Text(
+                    text = headerMsg,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
+                )
+                Spacer(modifier = Modifier.height(VmDimens.space1))
+                options.forEach { (res, titleRes, descRes) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selected = res }
+                            .padding(vertical = VmDimens.space1),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selected == res,
+                            onClick = { selected = res }
+                        )
+                        Column(modifier = Modifier.padding(start = VmDimens.space1)) {
+                            Text(
+                                text = stringResource(titleRes),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = stringResource(descRes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onResolve(selected) }) {
+                Text(stringResource(R.string.action_confirm))
             }
         },
         dismissButton = {

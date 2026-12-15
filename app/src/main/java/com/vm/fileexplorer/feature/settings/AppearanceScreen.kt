@@ -36,6 +36,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -85,10 +89,15 @@ fun AppearanceScreen(
 ) {
     val prefs by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalVmColors.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var showResetConfirm by remember { mutableStateOf(false) }
+    val resetDoneMsg = stringResource(R.string.settings_reset_done)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = colors.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -404,7 +413,7 @@ fun AppearanceScreen(
 
                 // 7. Reset to default
                 OutlinedButton(
-                    onClick = viewModel::onResetDefaults,
+                    onClick = { showResetConfirm = true },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(VmDimens.buttonHeight)
@@ -419,6 +428,27 @@ fun AppearanceScreen(
 
                 Spacer(modifier = Modifier.height(VmDimens.space4))
             }
+                if (showResetConfirm) {
+                    AlertDialog(
+                        onDismissRequest = { showResetConfirm = false },
+                        title = { Text(stringResource(R.string.settings_reset_confirm_title)) },
+                        text = { Text(stringResource(R.string.settings_reset_confirm_body)) },
+                        confirmButton = {
+                            Button(onClick = {
+                                showResetConfirm = false
+                                viewModel.onResetDefaults()
+                                scope.launch { snackbarHostState.showSnackbar(resetDoneMsg) }
+                            }) {
+                                Text(stringResource(R.string.action_confirm))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showResetConfirm = false }) {
+                                Text(stringResource(R.string.action_cancel))
+                            }
+                        }
+                    )
+                }
         }
     }
 }
