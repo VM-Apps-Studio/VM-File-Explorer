@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.common.UiState
 import com.vm.fileexplorer.core.ui.components.EmptyStateView
+import com.vm.fileexplorer.core.ui.components.FileTypeIconBadge
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
@@ -247,6 +248,13 @@ private fun DuplicateGroupCard(
                         checked = file.path in selectedPaths,
                         onCheckedChange = { onToggleSelect(file.path) }
                     )
+                    FileTypeIconBadge(
+                        fileName = file.name,
+                        extension = file.extension,
+                        category = file.category,
+                        size = VmDimens.space8
+                    )
+                    Spacer(modifier = Modifier.width(VmDimens.space2))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = file.name,

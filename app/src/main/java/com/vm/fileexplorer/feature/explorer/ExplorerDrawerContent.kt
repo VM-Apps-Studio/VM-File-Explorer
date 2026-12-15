@@ -37,6 +37,7 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.vm.fileexplorer.R
@@ -126,19 +127,19 @@ fun ExplorerDrawerContent(
             // Quick Access: Recent, Recycle Bin, Media Categories
             DrawerSectionTitle(stringResource(R.string.drawer_quick_section))
             val quickItems = listOf(
-                Triple(QuickFilter.toVirtualPath(QuickFilter.RECENT), R.string.filter_recent, Icons.Outlined.History),
-                Triple(TrashManager.TRASH_VIRTUAL_PATH, R.string.filter_trash, Icons.Outlined.DeleteOutline),
-                Triple(QuickFilter.toVirtualPath(QuickFilter.IMAGE), R.string.cat_images, Icons.Outlined.Image),
-                Triple(QuickFilter.toVirtualPath(QuickFilter.VIDEO), R.string.cat_videos, Icons.Outlined.VideoFile),
-                Triple(QuickFilter.toVirtualPath(QuickFilter.AUDIO), R.string.cat_audio, Icons.Outlined.AudioFile),
-                Triple(QuickFilter.toVirtualPath(QuickFilter.DOCUMENT), R.string.cat_documents, Icons.Outlined.Description),
-                Triple(QuickFilter.toVirtualPath(QuickFilter.APK), R.string.cat_apks, Icons.Outlined.Android)
+                Triple(QuickFilter.toVirtualPath(QuickFilter.RECENT), R.string.filter_recent, Icons.Outlined.History to Color(0xFF1976D2)),
+                Triple(TrashManager.TRASH_VIRTUAL_PATH, R.string.filter_trash, Icons.Outlined.DeleteOutline to Color(0xFFD32F2F)),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.IMAGE), R.string.cat_images, Icons.Outlined.Image to Color(0xFFD81B60)),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.VIDEO), R.string.cat_videos, Icons.Outlined.VideoFile to Color(0xFF8E24AA)),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.AUDIO), R.string.cat_audio, Icons.Outlined.AudioFile to Color(0xFFF4511E)),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.DOCUMENT), R.string.cat_documents, Icons.Outlined.Description to Color(0xFF1565C0)),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.APK), R.string.cat_apks, Icons.Outlined.Android to Color(0xFF2EBD6B))
             )
-            quickItems.forEach { (vPath, labelRes, icon) ->
+            quickItems.forEach { (vPath, labelRes, iconAndTint) ->
                 NavigationDrawerItem(
                     selected = currentPath == vPath,
                     onClick = { onSelectPath(vPath) },
-                    icon = { Icon(icon, contentDescription = null) },
+                    icon = { Icon(iconAndTint.first, contentDescription = null, tint = iconAndTint.second) },
                     label = { Text(stringResource(labelRes)) },
                     modifier = Modifier.padding(horizontal = VmDimens.space3)
                 )
@@ -177,28 +178,28 @@ fun ExplorerDrawerContent(
             NavigationDrawerItem(
                 selected = false,
                 onClick = onOpenAnalyzer,
-                icon = { Icon(Icons.Outlined.Analytics, contentDescription = null) },
+                icon = { Icon(Icons.Outlined.Analytics, contentDescription = null, tint = Color(0xFF00838F)) },
                 label = { Text(stringResource(R.string.action_open_analyzer)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
             NavigationDrawerItem(
                 selected = false,
                 onClick = onOpenDuplicates,
-                icon = { Icon(Icons.Outlined.FileCopy, contentDescription = null) },
+                icon = { Icon(Icons.Outlined.FileCopy, contentDescription = null, tint = Color(0xFFE09100)) },
                 label = { Text(stringResource(R.string.action_open_duplicates)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
             NavigationDrawerItem(
                 selected = false,
                 onClick = onOpenApps,
-                icon = { Icon(Icons.Outlined.Apps, contentDescription = null) },
+                icon = { Icon(Icons.Outlined.Apps, contentDescription = null, tint = Color(0xFF2E7D32)) },
                 label = { Text(stringResource(R.string.action_open_apps)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
             NavigationDrawerItem(
                 selected = false,
                 onClick = onOpenWifiShare,
-                icon = { Icon(Icons.Outlined.Wifi, contentDescription = null) },
+                icon = { Icon(Icons.Outlined.Wifi, contentDescription = null, tint = Color(0xFF3949AB)) },
                 label = { Text(stringResource(R.string.action_open_wifi_share)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
@@ -206,7 +207,7 @@ fun ExplorerDrawerContent(
             NavigationDrawerItem(
                 selected = false,
                 onClick = onOpenAppearance,
-                icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+                icon = { Icon(Icons.Outlined.Settings, contentDescription = null, tint = colors.primary) },
                 label = { Text(stringResource(R.string.action_open_settings)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )

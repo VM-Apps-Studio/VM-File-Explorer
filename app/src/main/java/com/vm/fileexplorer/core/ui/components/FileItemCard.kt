@@ -109,7 +109,7 @@ fun FileListRow(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(thumbShape)
-                        .background(if (selected) colors.primary else colors.surfaceVariant),
+                        .background(if (selected) colors.primary else if (item.isDirectory || thumbnail != null) colors.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent),
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = thumbnail
@@ -120,11 +120,18 @@ fun FileListRow(
                             contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
+                    } else if (!selected && !item.isDirectory) {
+                        FileTypeIconBadge(
+                            fileName = item.name,
+                            extension = item.extension,
+                            category = item.category,
+                            size = if (compact) VmDimens.space8 else VmDimens.space10
+                        )
                     } else {
                         Icon(
                             imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
                             contentDescription = null,
-                            tint = if (selected) colors.onPrimary else if (item.isDirectory) colors.primary else colors.textSecondary,
+                            tint = if (selected) colors.onPrimary else colors.primary,
                             modifier = Modifier.size(if (compact) VmDimens.iconCompact else VmDimens.iconDefault)
                         )
                     }
@@ -220,7 +227,7 @@ fun FileGridTile(
                 modifier = Modifier
                     .size(VmDimens.space12)
                     .clip(thumbShape)
-                    .background(if (selected) colors.primary else colors.surfaceVariant),
+                    .background(if (selected) colors.primary else if (item.isDirectory || thumbnail != null) colors.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent),
                 contentAlignment = Alignment.Center
             ) {
                 val bmp = thumbnail
@@ -231,11 +238,18 @@ fun FileGridTile(
                         contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
+                } else if (!selected && !item.isDirectory) {
+                    FileTypeIconBadge(
+                        fileName = item.name,
+                        extension = item.extension,
+                        category = item.category,
+                        size = VmDimens.space12
+                    )
                 } else {
                     Icon(
                         imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
                         contentDescription = null,
-                        tint = if (selected) colors.onPrimary else if (item.isDirectory) colors.primary else colors.textSecondary,
+                        tint = if (selected) colors.onPrimary else colors.primary,
                         modifier = Modifier.size(VmDimens.iconDefault)
                     )
                 }
