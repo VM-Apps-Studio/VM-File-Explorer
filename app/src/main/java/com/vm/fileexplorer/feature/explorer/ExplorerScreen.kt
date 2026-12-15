@@ -169,6 +169,7 @@ fun ExplorerScreen(
     val isTrash = currentPath == TrashManager.TRASH_VIRTUAL_PATH
     val isFilter = QuickFilter.fromVirtualPath(currentPath) != null
     val isInsideZip = ZipEngine.isVirtualZipPath(currentPath)
+    val isRealZipArchive = isInsideZip && (ZipEngine.parseVirtualPath(currentPath)?.first?.endsWith(".zip", true) == true)
     val isVirtual = isTrash || isFilter || isInsideZip
     val canGoUp = viewModel.canNavigateUp()
 
@@ -192,7 +193,7 @@ fun ExplorerScreen(
                     onOpenFile(cachedFile.toFileItem())
                 }
             }
-            item.extension.equals("zip", ignoreCase = true) -> {
+            ZipEngine.isSupportedArchive(item.name) -> {
                 viewModel.navigateTo(ZipEngine.buildVirtualPath(item.path))
             }
             else -> onOpenFile(item)
@@ -428,12 +429,20 @@ fun ExplorerScreen(
                 }
             },
             bottomBar = {
-                if (state.selectedPaths.isNotEmpty() && !isInsideZip && !isTrash) {
+                if (state.selectedPaths.isNotEmpty() && isRealZipArchive) {
+                    BottomAppBar(containerColor = colors.surface) {
+                        IconButton(onClick = {
+                            viewModel.showDialog(ExplorerDialog.DeleteZipEntriesConfirm(state.selectedPaths.toList()))
+                        }) {
+                            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.explorer_action_delete))
+                        }
+                    }
+                } else if (state.selectedPaths.isNotEmpty() && !isInsideZip && !isTrash) {
                     val items = (state.filesState as? UiState.Success)?.data.orEmpty()
                     val selectedItems = items.filter { it.path in state.selectedPaths }
                     val singleItem = selectedItems.singleOrNull()
-                    val isSingleZip = singleItem != null && !singleItem.isDirectory &&
-                        singleItem.extension.equals("zip", ignoreCase = true)
+                    val isSingleArchive = singleItem != null && !singleItem.isDirectory &&
+                        ZipEngine.isSupportedArchive(singleItem.name)
                     val hasFilesOnly = selectedItems.any { !it.isDirectory }
 
                     BottomAppBar(containerColor = colors.surface) {
@@ -461,9 +470,9 @@ fun ExplorerScreen(
                         }) {
                             Icon(Icons.Outlined.FolderZip, contentDescription = stringResource(R.string.explorer_action_zip))
                         }
-                        if (isSingleZip && singleItem != null) {
+                        if (isSingleArchive && singleItem != null) {
                             IconButton(onClick = { viewModel.extractZip(singleItem.path) }) {
-                                Icon(Icons.Outlined.Unarchive, contentDescription = stringResource(R.string.explorer_action_extract))
+                                Icon(Icons.Outlined.Unarchive, contentDescription = stringResource(R.string.explorer_action_extract_archive))
                             }
                         }
                         if (singleItem != null) {
@@ -507,7 +516,32 @@ fun ExplorerScreen(
                         }
                     )
                 } else {
-                    if (!isVirtual) {
+                    if (isRealZipArchive) {
+                        state.clipboard?.let { clip ->
+                            Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = VmDimens.space4, vertical = VmDimens.space2),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.explorer_zip_paste_into, clip.paths.size),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.textPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = viewModel::addClipboardIntoCurrentZip) {
+                                        Text(stringResource(R.string.explorer_action_paste))
+                                    }
+                                    IconButton(onClick = viewModel::clearClipboard) {
+                                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_cancel))
+                                    }
+                                }
+                            }
+                        }
+                    } else if (!isVirtual) {
                         state.clipboard?.let { clip ->
                             Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                                 Row(
@@ -567,7 +601,7 @@ fun ExplorerScreen(
                                     },
                                     onItemLongClick = {
                                         viewModel.setActivePane(0)
-                                        if (!isInsideZip) viewModel.toggleSelection(it.path)
+                                        if (!isInsideZip || isRealZipArchive) viewModel.toggleSelection(it.path)
                                     }
                                 )
                             }
@@ -612,7 +646,7 @@ fun ExplorerScreen(
                             onRetry = viewModel::loadActiveTab,
                             onItemClick = handleItemClick,
                             onItemLongClick = { item ->
-                                if (!isInsideZip) viewModel.toggleSelection(item.path)
+                                if (!isInsideZip || isRealZipArchive) viewModel.toggleSelection(item.path)
                             }
                         )
                     }
@@ -646,10 +680,16 @@ fun ExplorerScreen(
             onConfirm = { newName -> viewModel.renameItem(dlg.item, newName) },
             onDismiss = viewModel::dismissDialog
         )
-        is ExplorerDialog.ZipName -> TextInputDialog(
-            title = stringResource(R.string.dialog_zip_title),
-            initialValue = "archive.zip",
-            onConfirm = { name -> viewModel.createZip(dlg.paths, name) },
+        is ExplorerDialog.ZipName -> ZipCreateDialog(
+            onConfirm = { name, pass -> viewModel.createZip(dlg.paths, name, pass) },
+            onDismiss = viewModel::dismissDialog
+        )
+        is ExplorerDialog.ArchivePassword -> ArchivePasswordDialog(
+            onConfirm = { pass ->
+                viewModel.submitArchivePassword(dlg, pass, context.cacheDir) { cachedFile ->
+                    onOpenFile(cachedFile.toFileItem())
+                }
+            },
             onDismiss = viewModel::dismissDialog
         )
         is ExplorerDialog.DeleteConfirm -> ConfirmActionDialog(
@@ -658,6 +698,14 @@ fun ExplorerScreen(
             confirmLabel = stringResource(R.string.dialog_trash_confirm),
             isDestructive = true,
             onConfirm = { viewModel.deletePaths(dlg.paths) },
+            onDismiss = viewModel::dismissDialog
+        )
+        is ExplorerDialog.DeleteZipEntriesConfirm -> ConfirmActionDialog(
+            title = stringResource(R.string.dialog_delete_title),
+            body = stringResource(R.string.dialog_zip_delete_body, dlg.paths.size),
+            confirmLabel = stringResource(R.string.dialog_delete_confirm),
+            isDestructive = true,
+            onConfirm = { viewModel.removeSelectedFromZip(dlg.paths) },
             onDismiss = viewModel::dismissDialog
         )
         ExplorerDialog.EmptyTrashConfirm -> ConfirmActionDialog(

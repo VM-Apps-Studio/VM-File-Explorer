@@ -211,4 +211,13 @@
     <string name="explorer_pane_primary">पेन 1</string>
     <string name="explorer_pane_secondary">पेन 2</string>
     <string name="properties_calculating">गणना हो रही है…</string>
+    <!-- Option 2: आर्काइव और कम्प्रेशन -->
+    <string name="dialog_zip_password_label">पासवर्ड (वैकल्पिक)</string>
+    <string name="dialog_zip_password_hint">सामान्य ZIP के लिए खाली छोड़ें</string>
+    <string name="dialog_enter_password_title">आर्काइव पासवर्ड</string>
+    <string name="dialog_enter_password_label">पासवर्ड दर्ज करें</string>
+    <string name="dialog_enter_password_error">पासवर्ड आवश्यक है</string>
+    <string name="explorer_action_extract_archive">आर्काइव निकालें</string>
+    <string name="explorer_zip_paste_into">%1$d आइटम ZIP में जोड़ें</string>
+    <string name="dialog_zip_delete_body">इस ZIP आर्काइव से %1$d आइटम हटाएँ?</string>
 </resources>

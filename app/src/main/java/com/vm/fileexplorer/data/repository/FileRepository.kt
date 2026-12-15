@@ -43,12 +43,13 @@ class FileRepository(
         path: String,
         showHidden: Boolean,
         sortField: SortField,
-        sortOrder: SortOrder
+        sortOrder: SortOrder,
+        archivePassword: String? = null
     ): AppResult<List<FileItem>> {
         val filter = QuickFilter.fromVirtualPath(path)
         return when {
             filter != null -> localDataSource.listQuickFilter(getPrimaryRootPath(), filter, showHidden)
-            ZipEngine.isVirtualZipPath(path) -> zipEngine.listZipEntries(path, sortField, sortOrder)
+            ZipEngine.isVirtualZipPath(path) -> zipEngine.listZipEntries(path, sortField, sortOrder, archivePassword)
             else -> localDataSource.listDirectory(path, showHidden, sortField, sortOrder)
         }
     }
@@ -56,8 +57,11 @@ class FileRepository(
     suspend fun calculateFolderSize(path: String): Pair<Long, Int> =
         localDataSource.calculateFolderSize(path)
 
-    suspend fun extractSingleZipEntryToCache(virtualPath: String, cacheDir: File): AppResult<File> =
-        zipEngine.extractSingleEntryToCache(virtualPath, cacheDir)
+    suspend fun extractSingleZipEntryToCache(
+        virtualPath: String,
+        cacheDir: File,
+        password: String? = null
+    ): AppResult<File> = zipEngine.extractSingleEntryToCache(virtualPath, cacheDir, password)
 
     suspend fun createFolder(parentPath: String, name: String): AppResult<FileItem> =
         localDataSource.createFolder(parentPath, name)
@@ -102,14 +106,29 @@ class FileRepository(
     suspend fun createZip(
         sourcePaths: List<String>,
         destZipPath: String,
+        password: String? = null,
         onProgress: (FileOperationProgress) -> Unit = {}
-    ): AppResult<File> = zipEngine.createZip(sourcePaths, destZipPath, onProgress)
+    ): AppResult<File> = zipEngine.createZip(sourcePaths, destZipPath, password, onProgress)
+
+    suspend fun addFilesToZip(
+        zipPath: String,
+        sourcePaths: List<String>,
+        innerPrefix: String,
+        password: String? = null
+    ): AppResult<Unit> = zipEngine.addFilesToZip(zipPath, sourcePaths, innerPrefix, password)
+
+    suspend fun removeEntriesFromZip(
+        zipPath: String,
+        virtualEntryPaths: List<String>,
+        password: String? = null
+    ): AppResult<Int> = zipEngine.removeEntriesFromZip(zipPath, virtualEntryPaths, password)
 
     suspend fun extractZip(
         zipPath: String,
         destDirPath: String,
+        password: String? = null,
         onProgress: (FileOperationProgress) -> Unit = {}
-    ): AppResult<Int> = zipEngine.extractZip(zipPath, destDirPath, onProgress)
+    ): AppResult<Int> = zipEngine.extractZip(zipPath, destDirPath, password, onProgress)
 
     suspend fun analyzeStorage(rootPath: String): AppResult<StorageBreakdown> =
         localDataSource.analyzeStorage(rootPath)

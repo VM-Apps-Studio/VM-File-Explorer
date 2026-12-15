@@ -104,6 +104,7 @@ class ExplorerViewModel(
                 return@launch
             }
 
+            val archivePass = ZipEngine.parseVirtualPath(tab.currentPath)?.first?.let { state.archivePasswords[it] }
             val result = if (state.isSearchActive && state.searchQuery.isNotBlank() &&
                 !ZipEngine.isVirtualZipPath(tab.currentPath) &&
                 QuickFilter.fromVirtualPath(tab.currentPath) == null
@@ -114,12 +115,22 @@ class ExplorerViewModel(
                     path = tab.currentPath,
                     showHidden = state.showHidden,
                     sortField = state.sortField,
-                    sortOrder = state.sortOrder
+                    sortOrder = state.sortOrder,
+                    archivePassword = archivePass
                 )
             }
             val newUiState = when (result) {
                 is AppResult.Success -> if (result.data.isEmpty()) UiState.Empty else UiState.Success(result.data)
-                is AppResult.Failure -> UiState.Error(result.reason, result.detail)
+                is AppResult.Failure -> {
+                    if (result.detail == ZipEngine.PASSWORD_REQUIRED_TOKEN) {
+                        ZipEngine.parseVirtualPath(tab.currentPath)?.first?.let { archivePath ->
+                            _uiState.update {
+                                it.copy(activeDialog = ExplorerDialog.ArchivePassword(archivePath = archivePath))
+                            }
+                        }
+                    }
+                    UiState.Error(result.reason, result.detail)
+                }
             }
             _uiState.update { it.copy(filesState = newUiState) }
         }
@@ -235,9 +246,78 @@ class ExplorerViewModel(
         }
 
     fun openVirtualZipEntry(virtualPath: String, cacheDir: File, onReady: (File) -> Unit) {
+        val archivePath = ZipEngine.parseVirtualPath(virtualPath)?.first
+        val password = archivePath?.let { _uiState.value.archivePasswords[it] }
         viewModelScope.launch {
-            when (val res = fileRepository.extractSingleZipEntryToCache(virtualPath, cacheDir)) {
+            when (val res = fileRepository.extractSingleZipEntryToCache(virtualPath, cacheDir, password)) {
                 is AppResult.Success -> onReady(res.data)
+                is AppResult.Failure -> {
+                    if (res.detail == ZipEngine.PASSWORD_REQUIRED_TOKEN && archivePath != null) {
+                        _uiState.update {
+                            it.copy(
+                                activeDialog = ExplorerDialog.ArchivePassword(
+                                    archivePath = archivePath,
+                                    virtualEntryToOpen = virtualPath
+                                )
+                            )
+                        }
+                    } else {
+                        _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+                    }
+                }
+            }
+        }
+    }
+
+    fun submitArchivePassword(
+        dialog: ExplorerDialog.ArchivePassword,
+        password: String,
+        cacheDir: File,
+        onEntryReady: (File) -> Unit
+    ) {
+        _uiState.update {
+            it.copy(
+                archivePasswords = it.archivePasswords + (dialog.archivePath to password),
+                activeDialog = ExplorerDialog.None
+            )
+        }
+        when {
+            dialog.extractAll -> extractZip(dialog.archivePath, password)
+            dialog.virtualEntryToOpen != null -> openVirtualZipEntry(dialog.virtualEntryToOpen, cacheDir, onEntryReady)
+            else -> loadActiveTab()
+        }
+    }
+
+    fun addClipboardIntoCurrentZip() {
+        val state = _uiState.value
+        val clip = state.clipboard ?: return
+        val current = state.activeTab?.currentPath ?: return
+        val parsed = ZipEngine.parseVirtualPath(current) ?: return
+        val (zipPath, innerPrefix) = parsed
+        val pass = state.archivePasswords[zipPath]
+
+        viewModelScope.launch {
+            val res = fileRepository.addFilesToZip(zipPath, clip.paths, innerPrefix, pass)
+            _uiState.update { it.copy(clipboard = null) }
+            when (res) {
+                is AppResult.Success -> loadActiveTab()
+                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+            }
+        }
+    }
+
+    fun removeSelectedFromZip(virtualPaths: List<String>) {
+        val current = _uiState.value.activeTab?.currentPath ?: return
+        val parsed = ZipEngine.parseVirtualPath(current) ?: return
+        val zipPath = parsed.first
+        val pass = _uiState.value.archivePasswords[zipPath]
+
+        viewModelScope.launch {
+            dismissDialog()
+            val res = fileRepository.removeEntriesFromZip(zipPath, virtualPaths, pass)
+            _uiState.update { it.copy(selectedPaths = emptySet()) }
+            when (res) {
+                is AppResult.Success -> loadActiveTab()
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
             }
         }
@@ -449,14 +529,14 @@ class ExplorerViewModel(
         }
     }
 
-    fun createZip(paths: List<String>, archiveName: String) {
+    fun createZip(paths: List<String>, archiveName: String, password: String? = null) {
         val dir = currentActivePanePath() ?: return
         if (isVirtualLocation(dir)) return
         val finalName = if (archiveName.endsWith(".zip", ignoreCase = true)) archiveName else "$archiveName.zip"
         val destZipPath = File(dir, finalName).absolutePath
         viewModelScope.launch {
             dismissDialog()
-            val res = fileRepository.createZip(paths, destZipPath) { progress ->
+            val res = fileRepository.createZip(paths, destZipPath, password) { progress ->
                 _uiState.update { it.copy(activeProgress = progress) }
             }
             _uiState.update { it.copy(activeProgress = null, selectedPaths = emptySet()) }
@@ -467,19 +547,33 @@ class ExplorerViewModel(
         }
     }
 
-    fun extractZip(zipPath: String) {
+    fun extractZip(archivePath: String, explicitPassword: String? = null) {
         val currentDir = currentActivePanePath() ?: return
         if (isVirtualLocation(currentDir)) return
-        val zipName = File(zipPath).nameWithoutExtension
-        val destDir = File(currentDir, zipName).absolutePath
+        val pass = explicitPassword ?: _uiState.value.archivePasswords[archivePath]
+        val folderName = File(archivePath).name.removeSuffix(".tar.gz").substringBeforeLast('.')
+        val destDir = File(currentDir, folderName).absolutePath
         viewModelScope.launch {
-            val res = fileRepository.extractZip(zipPath, destDir) { progress ->
+            val res = fileRepository.extractZip(archivePath, destDir, pass) { progress ->
                 _uiState.update { it.copy(activeProgress = progress) }
             }
             _uiState.update { it.copy(activeProgress = null, selectedPaths = emptySet()) }
             when (res) {
                 is AppResult.Success -> refreshAllPanes()
-                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+                is AppResult.Failure -> {
+                    if (res.detail == ZipEngine.PASSWORD_REQUIRED_TOKEN) {
+                        _uiState.update {
+                            it.copy(
+                                activeDialog = ExplorerDialog.ArchivePassword(
+                                    archivePath = archivePath,
+                                    extractAll = true
+                                )
+                            )
+                        }
+                    } else {
+                        _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+                    }
+                }
             }
         }
     }

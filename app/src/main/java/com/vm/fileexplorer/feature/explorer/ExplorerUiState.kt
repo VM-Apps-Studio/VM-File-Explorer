@@ -27,8 +27,14 @@ sealed interface ExplorerDialog {
     data object NewFile : ExplorerDialog
     data class Rename(val item: FileItem) : ExplorerDialog
     data class DeleteConfirm(val paths: List<String>) : ExplorerDialog
+    data class DeleteZipEntriesConfirm(val paths: List<String>) : ExplorerDialog
     data object EmptyTrashConfirm : ExplorerDialog
     data class ZipName(val paths: List<String>) : ExplorerDialog
+    data class ArchivePassword(
+        val archivePath: String,
+        val extractAll: Boolean = false,
+        val virtualEntryToOpen: String? = null
+    ) : ExplorerDialog
     data class Properties(val item: FileItem, val folderSize: Pair<Long, Int>? = null) : ExplorerDialog
     data object SortAndView : ExplorerDialog
 }
@@ -45,6 +51,7 @@ data class ExplorerUiState(
     val secondaryFilesState: UiState<List<FileItem>> = UiState.Loading,
     val selectedPaths: Set<String> = emptySet(),
     val clipboard: ClipboardState? = null,
+    val archivePasswords: Map<String, String> = emptyMap(),
     val isSearchActive: Boolean = false,
     val searchQuery: String = "",
     val sortField: SortField = SortField.NAME,

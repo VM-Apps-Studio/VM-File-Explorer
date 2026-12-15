@@ -211,4 +211,13 @@
     <string name="explorer_pane_primary">Pane 1</string>
     <string name="explorer_pane_secondary">Pane 2</string>
     <string name="properties_calculating">Calculating…</string>
+    <!-- Option 2: Archives & Compression -->
+    <string name="dialog_zip_password_label">Password (optional)</string>
+    <string name="dialog_zip_password_hint">Leave empty for standard ZIP</string>
+    <string name="dialog_enter_password_title">Archive Password</string>
+    <string name="dialog_enter_password_label">Enter password</string>
+    <string name="dialog_enter_password_error">Password is required</string>
+    <string name="explorer_action_extract_archive">Extract archive</string>
+    <string name="explorer_zip_paste_into">Add %1$d item(s) into ZIP</string>
+    <string name="dialog_zip_delete_body">Remove %1$d item(s) from this ZIP archive?</string>
 </resources>
