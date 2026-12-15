@@ -220,4 +220,28 @@
     <string name="explorer_action_extract_archive">Extract archive</string>
     <string name="explorer_zip_paste_into">Add %1$d item(s) into ZIP</string>
     <string name="dialog_zip_delete_body">Remove %1$d item(s) from this ZIP archive?</string>
+    <!-- Option 3: Built-in Viewers & Editors, Thumbnails & APK Inspector -->
+    <string name="viewer_edit_mode">Edit</string>
+    <string name="viewer_view_mode">View</string>
+    <string name="viewer_save">Save</string>
+    <string name="viewer_saved_msg">File saved</string>
+    <string name="viewer_save_failed">Failed to save file</string>
+    <string name="viewer_find_placeholder">Find in file…</string>
+    <string name="viewer_find_matches">%1$d matches</string>
+    <string name="viewer_word_wrap">Word wrap</string>
+    <string name="viewer_unsaved_badge">Unsaved</string>
+    <string name="viewer_md_preview">Preview</string>
+    <string name="viewer_md_source">Source</string>
+    <string name="viewer_pdf_page_count">Page %1$d of %2$d</string>
+    <string name="viewer_zoom_reset">Reset zoom</string>
+    <string name="apk_inspector_title">APK Inspector</string>
+    <string name="apk_package_name">Package</string>
+    <string name="apk_version">Version</string>
+    <string name="apk_sdk_info">SDK (Min / Target)</string>
+    <string name="apk_file_size">APK Size</string>
+    <string name="apk_installed_status">Installed: %1$s</string>
+    <string name="apk_not_installed">Not installed</string>
+    <string name="apk_permissions_header">Permissions (%1$d)</string>
+    <string name="apk_no_permissions">No permissions requested</string>
+    <string name="apk_install_action">Install APK</string>
 </resources>

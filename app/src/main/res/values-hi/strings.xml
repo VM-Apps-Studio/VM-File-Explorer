@@ -220,4 +220,28 @@
     <string name="explorer_action_extract_archive">आर्काइव निकालें</string>
     <string name="explorer_zip_paste_into">%1$d आइटम ZIP में जोड़ें</string>
     <string name="dialog_zip_delete_body">इस ZIP आर्काइव से %1$d आइटम हटाएँ?</string>
+    <!-- Option 3: बिल्ट-इन व्यूअर, एडिटर, थंबनेल और APK इंस्पेक्टर -->
+    <string name="viewer_edit_mode">संपादित करें</string>
+    <string name="viewer_view_mode">देखें</string>
+    <string name="viewer_save">सहेजें</string>
+    <string name="viewer_saved_msg">फ़ाइल सहेजी गई</string>
+    <string name="viewer_save_failed">फ़ाइल सहेजने में विफल</string>
+    <string name="viewer_find_placeholder">फ़ाइल में खोजें…</string>
+    <string name="viewer_find_matches">%1$d परिणाम</string>
+    <string name="viewer_word_wrap">वर्ड रैप</string>
+    <string name="viewer_unsaved_badge">असहेजा</string>
+    <string name="viewer_md_preview">प्रीव्यू</string>
+    <string name="viewer_md_source">सोर्स</string>
+    <string name="viewer_pdf_page_count">पृष्ठ %1$d / %2$d</string>
+    <string name="viewer_zoom_reset">ज़ूम रीसेट करें</string>
+    <string name="apk_inspector_title">APK इंस्पेक्टर</string>
+    <string name="apk_package_name">पैकेज</string>
+    <string name="apk_version">वर्ज़न</string>
+    <string name="apk_sdk_info">SDK (न्यूनतम / लक्ष्य)</string>
+    <string name="apk_file_size">APK आकार</string>
+    <string name="apk_installed_status">इंस्टॉल है: %1$s</string>
+    <string name="apk_not_installed">इंस्टॉल नहीं है</string>
+    <string name="apk_permissions_header">अनुमतियाँ (%1$d)</string>
+    <string name="apk_no_permissions">कोई अनुमति आवश्यक नहीं</string>
+    <string name="apk_install_action">APK इंस्टॉल करें</string>
 </resources>

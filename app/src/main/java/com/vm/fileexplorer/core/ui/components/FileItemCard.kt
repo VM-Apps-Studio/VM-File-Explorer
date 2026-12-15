@@ -2,6 +2,7 @@ package com.vm.fileexplorer.core.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,10 +26,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -54,6 +59,8 @@ fun FileListRow(
     compact: Boolean = false
 ) {
     val colors = LocalVmColors.current
+    val context = LocalContext.current
+    val thumbnail by rememberFileThumbnail(item = item, context = context)
     val selectedStateDesc = if (selected) stringResource(R.string.item_selected_cd, item.name) else ""
     val rowBg = if (selected) colors.surfaceVariant else colors.surface
     val borderColor = if (selected) colors.primary else colors.outline
@@ -82,19 +89,30 @@ fun FileListRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
         ) {
+            val thumbShape = if (thumbnail != null && !selected) VmShapes.small else CircleShape
             Box(
                 modifier = Modifier
                     .size(if (compact) VmDimens.space8 else VmDimens.space10)
-                    .clip(CircleShape)
+                    .clip(thumbShape)
                     .background(if (selected) colors.primary else colors.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
-                    contentDescription = null,
-                    tint = if (selected) colors.onPrimary else if (item.isDirectory) colors.primary else colors.textSecondary,
-                    modifier = Modifier.size(if (compact) VmDimens.iconCompact else VmDimens.iconDefault)
-                )
+                val bmp = thumbnail
+                if (!selected && bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = null,
+                        contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
+                        contentDescription = null,
+                        tint = if (selected) colors.onPrimary else if (item.isDirectory) colors.primary else colors.textSecondary,
+                        modifier = Modifier.size(if (compact) VmDimens.iconCompact else VmDimens.iconDefault)
+                    )
+                }
             }
 
             Column(modifier = Modifier.weight(1f)) {
@@ -137,6 +155,8 @@ fun FileGridTile(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVmColors.current
+    val context = LocalContext.current
+    val thumbnail by rememberFileThumbnail(item = item, context = context)
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -158,19 +178,30 @@ fun FileGridTile(
                 .padding(VmDimens.space3),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val thumbShape = if (thumbnail != null && !selected) VmShapes.small else CircleShape
             Box(
                 modifier = Modifier
                     .size(VmDimens.space12)
-                    .clip(CircleShape)
+                    .clip(thumbShape)
                     .background(if (selected) colors.primary else colors.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
-                    contentDescription = null,
-                    tint = if (selected) colors.onPrimary else if (item.isDirectory) colors.primary else colors.textSecondary,
-                    modifier = Modifier.size(VmDimens.iconDefault)
-                )
+                val bmp = thumbnail
+                if (!selected && bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = null,
+                        contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
+                        contentDescription = null,
+                        tint = if (selected) colors.onPrimary else if (item.isDirectory) colors.primary else colors.textSecondary,
+                        modifier = Modifier.size(VmDimens.iconDefault)
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(VmDimens.space2))
             Text(
