@@ -227,17 +227,28 @@ fun ExplorerScreen(
     val handleItemClick: (FileItem) -> Unit = { item ->
         when {
             state.selectedPaths.isNotEmpty() -> viewModel.toggleSelection(item.path)
-            item.isDirectory && item.isLocked -> viewModel.requestLockedFolder(item.path, item.name)
-            item.isDirectory -> viewModel.navigateTo(item.path)
+            item.isDirectory && item.isLocked -> {
+                viewModel.markLastVisited(currentPath, item.path)
+                viewModel.requestLockedFolder(item.path, item.name)
+            }
+            item.isDirectory -> {
+                viewModel.markLastVisited(currentPath, item.path)
+                viewModel.navigateTo(item.path)
+            }
             ZipEngine.isVirtualZipPath(item.path) -> {
+                viewModel.markLastVisited(currentPath, item.path)
                 viewModel.openVirtualZipEntry(item.path, context.cacheDir) { cachedFile ->
                     onOpenFile(cachedFile.toFileItem())
                 }
             }
             ZipEngine.isSupportedArchive(item.name) -> {
+                viewModel.markLastVisited(currentPath, item.path)
                 viewModel.navigateTo(ZipEngine.buildVirtualPath(item.path))
             }
-            else -> onOpenFile(item)
+            else -> {
+                viewModel.markLastVisited(currentPath, item.path)
+                onOpenFile(item)
+            }
         }
     }
 
@@ -290,30 +301,40 @@ fun ExplorerScreen(
             topBar = {
                 Column {
                     if (state.selectedPaths.isNotEmpty()) {
-                        TopAppBar(
-                            title = {
+                        Surface(
+                            color = colors.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .statusBarsPadding()
+                                    .height(48.dp)
+                                    .padding(horizontal = VmDimens.space1),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = viewModel::clearSelection) {
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.explorer_clear_selection),
+                                        tint = colors.textPrimary
+                                    )
+                                }
                                 Text(
                                     text = stringResource(R.string.explorer_selected_count, state.selectedPaths.size),
-                                    style = MaterialTheme.typography.titleMedium
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.textPrimary,
+                                    modifier = Modifier.weight(1f)
                                 )
-                            },
-                            navigationIcon = {
-                                IconButton(onClick = viewModel::clearSelection) {
-                                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.explorer_clear_selection))
-                                }
-                            },
-                            actions = {
                                 IconButton(onClick = viewModel::selectAll) {
-                                    Icon(Icons.Outlined.SelectAll, contentDescription = stringResource(R.string.explorer_select_all))
+                                    Icon(
+                                        Icons.Outlined.SelectAll,
+                                        contentDescription = stringResource(R.string.explorer_select_all),
+                                        tint = colors.textPrimary
+                                    )
                                 }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = colors.surfaceVariant,
-                                titleContentColor = colors.textPrimary,
-                                navigationIconContentColor = colors.textPrimary,
-                                actionIconContentColor = colors.textPrimary
-                            )
-                        )
+                            }
+                        }
                     } else if (state.isSearchActive) {
                         TopAppBar(
                             title = {
@@ -628,7 +649,7 @@ fun ExplorerScreen(
             },
             bottomBar = {
                 if (state.selectedPaths.isNotEmpty() && isRealZipArchive) {
-                    BottomAppBar(containerColor = colors.surface) {
+                    BottomAppBar(containerColor = colors.surface, modifier = Modifier.height(54.dp)) {
                         IconButton(onClick = {
                             viewModel.showDialog(ExplorerDialog.DeleteZipEntriesConfirm(state.selectedPaths.toList()))
                         }) {
@@ -646,7 +667,7 @@ fun ExplorerScreen(
                     val unlockedFolders = selectedItems.filter { it.isDirectory && !it.isLocked }
                     val singleLockedFolder = singleItem?.takeIf { it.isDirectory && it.isLocked }
 
-                    BottomAppBar(containerColor = colors.surface) {
+                    BottomAppBar(containerColor = colors.surface, modifier = Modifier.height(54.dp)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -903,6 +924,7 @@ fun ExplorerScreen(
                                         filesState = state.filesState,
                                         viewMode = state.viewMode,
                                         selectedPaths = state.selectedPaths,
+                                        lastVisitedPath = state.lastVisitedChildByParent[currentPath],
                                         isSearchActive = state.isSearchActive,
                                         onRetry = viewModel::loadActiveTab,
                                         onItemClick = {
@@ -963,6 +985,7 @@ fun ExplorerScreen(
                                 filesState = state.filesState,
                                 viewMode = state.viewMode,
                                 selectedPaths = state.selectedPaths,
+                                lastVisitedPath = state.lastVisitedChildByParent[currentPath],
                                 isSearchActive = state.isSearchActive,
                                 onRetry = viewModel::loadActiveTab,
                                 onItemClick = handleItemClick,
@@ -1136,6 +1159,7 @@ private fun FilePaneBody(
     filesState: UiState<List<FileItem>>,
     viewMode: ViewMode,
     selectedPaths: Set<String>,
+    lastVisitedPath: String? = null,
     isSearchActive: Boolean,
     onRetry: () -> Unit,
     onItemClick: (FileItem) -> Unit,
@@ -1230,6 +1254,7 @@ private fun FilePaneBody(
                             FileGridTile(
                                 item = item,
                                 selected = item.path in selectedPaths,
+                                isLastVisited = item.path == lastVisitedPath,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
                                 modifier = buildPositionModifier(item),
@@ -1248,6 +1273,7 @@ private fun FilePaneBody(
                             FileListRow(
                                 item = item,
                                 selected = item.path in selectedPaths,
+                                isLastVisited = item.path == lastVisitedPath,
                                 compact = viewMode == ViewMode.COMPACT,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },

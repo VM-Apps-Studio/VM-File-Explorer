@@ -176,8 +176,10 @@ class AppsManagerViewModel(
             val freed = withContext(Dispatchers.IO) {
                 var bytes = 0L
                 info.folders.forEach { folder ->
-                    bytes += folderSize(folder)
-                    folder.deleteRecursively()
+                    val sz = folderSize(folder)
+                    if (folder.deleteRecursively()) {
+                        bytes += sz
+                    }
                 }
                 bytes
             }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import net.lingala.zip4j.ZipFile as Zip4jFile
 import net.lingala.zip4j.exception.ZipException
 import net.lingala.zip4j.model.ZipParameters
+import net.lingala.zip4j.model.enums.CompressionLevel
 import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
@@ -21,6 +22,9 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import kotlin.coroutines.coroutineContext
 
 class ZipEngine {
@@ -30,7 +34,7 @@ class ZipEngine {
         const val ZIP_SEP = "!/"
         const val PASSWORD_REQUIRED_TOKEN = "PASSWORD_REQUIRED"
 
-        private val SUPPORTED_ARCHIVE_EXTS = setOf("zip", "tar", "gz", "tgz")
+        private val SUPPORTED_ARCHIVE_EXTS = setOf("zip", "rar", "tar", "gz", "tgz")
 
         fun isSupportedArchive(fileName: String): Boolean {
             val lower = fileName.lowercase(Locale.ROOT)
@@ -276,25 +280,60 @@ class ZipEngine {
             destFile.parentFile?.mkdirs()
             if (destFile.exists()) destFile.delete()
 
-            val zf = if (!password.isNullOrEmpty()) {
-                Zip4jFile(destFile, password.toCharArray())
+            if (password.isNullOrEmpty()) {
+                val entries = mutableListOf<Pair<File, String>>()
+                sourcePaths.forEach { path ->
+                    val root = File(path)
+                    if (!root.exists()) return@forEach
+                    if (root.isDirectory) {
+                        entries.add(root to "${root.name}/")
+                        root.walkTopDown().forEach { child ->
+                            if (child != root) {
+                                val rel = child.relativeTo(root.parentFile ?: root).path.replace('\\', '/')
+                                entries.add(child to if (child.isDirectory) "$rel/" else rel)
+                            }
+                        }
+                    } else {
+                        entries.add(root to root.name)
+                    }
+                }
+                val total = entries.size.coerceAtLeast(1)
+                val buf = ByteArray(64 * 1024)
+                ZipOutputStream(BufferedOutputStream(FileOutputStream(destFile), 64 * 1024)).use { zos ->
+                    entries.forEachIndexed { index, (file, entryName) ->
+                        coroutineContext.ensureActive()
+                        onProgress(FileOperationProgress(file.name, index, total))
+                        val ze = ZipEntry(entryName).apply { time = file.lastModified() }
+                        zos.putNextEntry(ze)
+                        if (file.isFile) {
+                            BufferedInputStream(FileInputStream(file), 64 * 1024).use { fis ->
+                                while (true) {
+                                    val r = fis.read(buf)
+                                    if (r <= 0) break
+                                    zos.write(buf, 0, r)
+                                }
+                            }
+                        }
+                        zos.closeEntry()
+                        onProgress(FileOperationProgress(file.name, index + 1, total))
+                    }
+                }
             } else {
-                Zip4jFile(destFile)
-            }
-            val params = ZipParameters().apply {
-                if (!password.isNullOrEmpty()) {
+                val zf = Zip4jFile(destFile, password.toCharArray())
+                val params = ZipParameters().apply {
                     isEncryptFiles = true
                     encryptionMethod = EncryptionMethod.AES
+                    compressionLevel = CompressionLevel.FAST
                 }
-            }
-
-            val total = sourcePaths.size.coerceAtLeast(1)
-            sourcePaths.forEachIndexed { index, path ->
-                coroutineContext.ensureActive()
-                val f = File(path)
-                if (!f.exists()) return@forEachIndexed
-                onProgress(FileOperationProgress(f.name, index + 1, total))
-                if (f.isDirectory) zf.addFolder(f, params) else zf.addFile(f, params)
+                val total = sourcePaths.size.coerceAtLeast(1)
+                sourcePaths.forEachIndexed { index, path ->
+                    coroutineContext.ensureActive()
+                    val f = File(path)
+                    if (!f.exists()) return@forEachIndexed
+                    onProgress(FileOperationProgress(f.name, index, total))
+                    if (f.isDirectory) zf.addFolder(f, params) else zf.addFile(f, params)
+                    onProgress(FileOperationProgress(f.name, index + 1, total))
+                }
             }
             AppResult.Success(destFile)
         } catch (e: Exception) {
@@ -441,17 +480,53 @@ class ZipEngine {
             val canonicalDest = destDir.canonicalPath + File.separator
             val headers = zf.fileHeaders
             val total = headers.size.coerceAtLeast(1)
-            headers.forEachIndexed { idx, header ->
-                coroutineContext.ensureActive()
-                val target = File(destDir, header.fileName)
-                val canonicalTarget = target.canonicalPath
-                if (!canonicalTarget.startsWith(canonicalDest) && canonicalTarget != destDir.canonicalPath) {
-                    throw SecurityException("Blocked unsafe ZIP entry: ${header.fileName}")
+            if (!zf.isEncrypted && password.isNullOrEmpty()) {
+                val buf = ByteArray(64 * 1024)
+                var count = 0
+                ZipInputStream(BufferedInputStream(FileInputStream(file), 64 * 1024)).use { zis ->
+                    var entry = zis.nextEntry
+                    var idx = 0
+                    while (entry != null) {
+                        coroutineContext.ensureActive()
+                        val target = File(destDir, entry.name)
+                        val canonicalTarget = target.canonicalPath
+                        if (!canonicalTarget.startsWith(canonicalDest) && canonicalTarget != destDir.canonicalPath) {
+                            throw SecurityException("Blocked unsafe ZIP entry: ${entry.name}")
+                        }
+                        onProgress(FileOperationProgress(target.name, idx, total))
+                        if (entry.isDirectory) {
+                            target.mkdirs()
+                        } else {
+                            target.parentFile?.mkdirs()
+                            BufferedOutputStream(FileOutputStream(target), 64 * 1024).use { fos ->
+                                while (true) {
+                                    val r = zis.read(buf)
+                                    if (r <= 0) break
+                                    fos.write(buf, 0, r)
+                                }
+                            }
+                            count++
+                        }
+                        idx++
+                        onProgress(FileOperationProgress(target.name, idx, total))
+                        zis.closeEntry()
+                        entry = zis.nextEntry
+                    }
                 }
-                onProgress(FileOperationProgress(File(header.fileName).name, idx + 1, total))
+                AppResult.Success(count)
+            } else {
+                headers.forEachIndexed { idx, header ->
+                    coroutineContext.ensureActive()
+                    val target = File(destDir, header.fileName)
+                    val canonicalTarget = target.canonicalPath
+                    if (!canonicalTarget.startsWith(canonicalDest) && canonicalTarget != destDir.canonicalPath) {
+                        throw SecurityException("Blocked unsafe ZIP entry: ${header.fileName}")
+                    }
+                    onProgress(FileOperationProgress(File(header.fileName).name, idx + 1, total))
+                }
+                zf.extractAll(destDir.absolutePath)
+                AppResult.Success(headers.count { !it.isDirectory })
             }
-            zf.extractAll(destDir.absolutePath)
-            AppResult.Success(headers.count { !it.isDirectory })
         } catch (ze: ZipException) {
             if (ze.type == ZipException.Type.WRONG_PASSWORD) {
                 AppResult.Failure(ErrorReason.PERMISSION_DENIED, PASSWORD_REQUIRED_TOKEN)

@@ -76,7 +76,8 @@ fun FileListRow(
     val selectedStateDesc = if (selected) stringResource(R.string.item_selected_cd, item.name) else ""
     val rowBg = when {
         dropTargetHighlighted -> colors.primary.copy(alpha = 0.18f)
-        selected -> colors.primary.copy(alpha = 0.12f)
+        selected -> colors.primary.copy(alpha = 0.14f)
+        isLastVisited -> colors.textPrimary.copy(alpha = 0.06f)
         else -> colors.surface
     }
 
@@ -108,8 +109,8 @@ fun FileListRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
         ) {
-            val thumbShape = if (item.isDirectory || selected) CircleShape else VmShapes.small
-            val folderBadge = if (!selected && item.isDirectory) { if (item.isLocked) Icons.Outlined.Lock else folderBadgeIcon(item.name) } else null
+            val thumbShape = if (item.isDirectory) CircleShape else VmShapes.small
+            val folderBadge = if (item.isDirectory) { if (item.isLocked) Icons.Outlined.Lock else folderBadgeIcon(item.name) } else null
             Box(
                 modifier = Modifier.size(if (compact) 32.dp else 38.dp),
                 contentAlignment = Alignment.Center
@@ -118,18 +119,18 @@ fun FileListRow(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(thumbShape)
-                        .background(if (selected) colors.primary else if (item.isDirectory || thumbnail != null) colors.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent),
+                        .background(if (item.isDirectory || thumbnail != null) colors.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent),
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = thumbnail
-                    if (!selected && bmp != null) {
+                    if (bmp != null) {
                         Image(
                             bitmap = bmp,
                             contentDescription = null,
                             contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
-                    } else if (!selected && !item.isDirectory) {
+                    } else if (!item.isDirectory) {
                         FileTypeIconBadge(
                             fileName = item.name,
                             extension = item.extension,
@@ -138,9 +139,9 @@ fun FileListRow(
                         )
                     } else {
                         Icon(
-                            imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
+                            imageVector = FileFormatters.iconForCategory(item.category),
                             contentDescription = null,
-                            tint = if (selected) colors.onPrimary else colors.primary,
+                            tint = colors.primary,
                             modifier = Modifier.size(if (compact) VmDimens.iconCompact else VmDimens.iconDefault)
                         )
                     }

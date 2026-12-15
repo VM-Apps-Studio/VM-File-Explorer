@@ -184,9 +184,8 @@ fun SortAndViewBottomSheet(
 }
 
 private enum class ArchiveFormatOption(val label: String, val ext: String, val supportsPassword: Boolean) {
-    ZIP("ZIP", ".zip", true),
-    TAR_GZ("TAR.GZ", ".tar.gz", false),
-    TAR("TAR", ".tar", false)
+    ZIP("ZIP (.zip)", ".zip", true),
+    RAR("RAR (.rar)", ".rar", true)
 }
 
 @Composable
@@ -201,8 +200,7 @@ fun ZipCreateDialog(
 
     val cleanBase = name.trim()
         .removeSuffix(".zip")
-        .removeSuffix(".tar.gz")
-        .removeSuffix(".tar")
+        .removeSuffix(".rar")
         .trim()
     val errorText = when {
         submitted && cleanBase.isEmpty() -> stringResource(R.string.dialog_name_empty_error)

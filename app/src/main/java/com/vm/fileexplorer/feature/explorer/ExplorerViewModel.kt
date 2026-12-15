@@ -26,6 +26,8 @@ import com.vm.fileexplorer.data.repository.FileRepository
 import com.vm.fileexplorer.data.repository.PreferencesRepository
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -138,14 +140,20 @@ class ExplorerViewModel(
         }
     }
 
-    fun loadActiveTab() {
+    fun loadActiveTab(silent: Boolean = false) {
         val state = _uiState.value
         val tab = state.activeTab ?: return
         if (!state.hasPermission) return
 
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.update { it.copy(filesState = UiState.Loading, selectedPaths = emptySet()) }
+            _uiState.update {
+                it.copy(
+                    filesState = if (silent && it.filesState is UiState.Success) it.filesState else UiState.Loading,
+                    selectedPaths = emptySet(),
+                    selectionAnchorPath = null
+                )
+            }
             if (tab.currentPath == PrivacyVaultManager.VAULT_VIRTUAL_PATH) {
                 when (val res = fileRepository.listVaultItems()) {
                     is AppResult.Success -> _uiState.update {
@@ -208,14 +216,18 @@ class ExplorerViewModel(
         }
     }
 
-    fun loadSecondaryPane() {
+    fun loadSecondaryPane(silent: Boolean = false) {
         val state = _uiState.value
         if (!state.hasPermission || !state.isDualPane) return
         val path = state.secondaryPath.ifEmpty { fileRepository.getPrimaryRootPath() }
 
         secondaryLoadJob?.cancel()
         secondaryLoadJob = viewModelScope.launch {
-            _uiState.update { it.copy(secondaryFilesState = UiState.Loading) }
+            _uiState.update {
+                it.copy(
+                    secondaryFilesState = if (silent && it.secondaryFilesState is UiState.Success) it.secondaryFilesState else UiState.Loading
+                )
+            }
             val result = fileRepository.listDirectory(
                 path = path,
                 showHidden = state.showHidden,
@@ -240,6 +252,11 @@ class ExplorerViewModel(
             )
         }
         if (next) loadSecondaryPane()
+    }
+
+    fun markLastVisited(parentPath: String, childPath: String) {
+        if (parentPath.isEmpty() || childPath.isEmpty()) return
+        _uiState.update { it.copy(lastVisitedChildByParent = it.lastVisitedChildByParent + (parentPath to childPath)) }
     }
 
     fun setActivePane(pane: Int) {
@@ -307,6 +324,7 @@ class ExplorerViewModel(
         }
         if (!canNavigateUp()) return false
         val parent = File(path).parentFile?.absolutePath ?: return false
+        _uiState.update { it.copy(lastVisitedChildByParent = it.lastVisitedChildByParent + (parent to path)) }
         navigateTo(parent)
         return true
     }
@@ -578,7 +596,7 @@ class ExplorerViewModel(
     fun pullToRefresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
-            refreshAllPanes()
+            refreshAllPanes(silent = true)
             loadJob?.join()
             _uiState.update { it.copy(isRefreshing = false) }
         }
@@ -727,30 +745,17 @@ class ExplorerViewModel(
         clearClipboardOnFinish: Boolean
     ) {
         viewModelScope.launch {
-            var latestProgress: FileOperationProgress? = null
-            var finished = false
-            val progressTimer = launch {
-                delay(350L)
-                if (!finished && latestProgress != null) {
-                    _uiState.update { it.copy(activeProgress = latestProgress) }
-                }
+            val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.copyOrMovePaths(
+                    sourcePaths = sourcePaths,
+                    destDirPath = destDirPath,
+                    move = move,
+                    conflictResolution = resolution,
+                    onProgress = onProgress
+                )
             }
-            val res = fileRepository.copyOrMovePaths(
-                sourcePaths = sourcePaths,
-                destDirPath = destDirPath,
-                move = move,
-                conflictResolution = resolution
-            ) { progress ->
-                latestProgress = progress
-                if (_uiState.value.activeProgress != null) {
-                    _uiState.update { it.copy(activeProgress = progress) }
-                }
-            }
-            finished = true
-            progressTimer.cancel()
             _uiState.update {
                 it.copy(
-                    activeProgress = null,
                     clipboard = if (clearClipboardOnFinish) null else it.clipboard,
                     selectedPaths = emptySet(),
                     selectionAnchorPath = null
@@ -758,7 +763,8 @@ class ExplorerViewModel(
             }
             when (res) {
                 is AppResult.Success -> {
-                    refreshAllPanes()
+                    if (move && res.data > 0) optimisticallyRemovePaths(sourcePaths)
+                    refreshAllPanes(silent = true)
                     if (res.data > 0) {
                         _messages.emit(if (move) "${res.data} item(s) moved" else "${res.data} item(s) pasted")
                     }
@@ -768,15 +774,73 @@ class ExplorerViewModel(
         }
     }
 
+    private suspend fun <T> runWithDebouncedProgress(
+        block: suspend (onProgress: (FileOperationProgress) -> Unit) -> T
+    ): T = coroutineScope {
+        @Volatile var latestProgress: FileOperationProgress? = null
+        @Volatile var finished = false
+        val progressTimer = launch {
+            delay(350L)
+            if (isActive && !finished) {
+                latestProgress?.let { p -> _uiState.update { it.copy(activeProgress = p) } }
+            }
+        }
+        try {
+            block { progress ->
+                latestProgress = progress
+                if (!finished && _uiState.value.activeProgress != null) {
+                    _uiState.update { it.copy(activeProgress = progress) }
+                }
+            }
+        } finally {
+            finished = true
+            progressTimer.cancel()
+            _uiState.update { it.copy(activeProgress = null) }
+        }
+    }
+
+    private fun optimisticallyRemovePaths(paths: List<String>) {
+        if (paths.isEmpty()) return
+        val removeSet = paths.toSet()
+        _uiState.update { state ->
+            val nextPrimary = when (val fs = state.filesState) {
+                is UiState.Success -> {
+                    val filtered = fs.data.filterNot { it.path in removeSet }
+                    if (filtered.isEmpty()) UiState.Empty else UiState.Success(filtered)
+                }
+                else -> fs
+            }
+            val nextSecondary = when (val sfs = state.secondaryFilesState) {
+                is UiState.Success -> {
+                    val filtered = sfs.data.filterNot { it.path in removeSet }
+                    if (filtered.isEmpty()) UiState.Empty else UiState.Success(filtered)
+                }
+                else -> sfs
+            }
+            state.copy(
+                filesState = nextPrimary,
+                secondaryFilesState = nextSecondary,
+                selectedPaths = emptySet(),
+                selectionAnchorPath = null
+            )
+        }
+    }
+
     fun deletePaths(paths: List<String>) {
         viewModelScope.launch {
             dismissDialog()
-            val res = fileRepository.moveToTrash(paths) { progress ->
-                _uiState.update { it.copy(activeProgress = progress) }
+            val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.moveToTrash(paths, onProgress)
             }
-            _uiState.update { it.copy(activeProgress = null, selectedPaths = emptySet()) }
+            _uiState.update { it.copy(selectedPaths = emptySet(), selectionAnchorPath = null) }
             when (res) {
-                is AppResult.Success -> refreshAllPanes()
+                is AppResult.Success -> {
+                    if (res.data > 0) {
+                        optimisticallyRemovePaths(paths)
+                        _messages.emit("${res.data} item(s) moved to Recycle Bin")
+                    }
+                    refreshAllPanes(silent = true)
+                }
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
             }
         }
@@ -785,16 +849,16 @@ class ExplorerViewModel(
     fun createZip(paths: List<String>, archiveName: String, password: String? = null) {
         val dir = currentActivePanePath() ?: return
         if (isVirtualLocation(dir)) return
-        val finalName = if (archiveName.endsWith(".zip", true) || archiveName.endsWith(".tar.gz", true) || archiveName.endsWith(".tar", true)) archiveName else "$archiveName.zip"
+        val finalName = if (archiveName.endsWith(".zip", true) || archiveName.endsWith(".rar", true)) archiveName else "$archiveName.zip"
         val destZipPath = File(dir, finalName).absolutePath
         viewModelScope.launch {
             dismissDialog()
-            val res = fileRepository.createZip(paths, destZipPath, password) { progress ->
-                _uiState.update { it.copy(activeProgress = progress) }
+            val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.createZip(paths, destZipPath, password, onProgress)
             }
-            _uiState.update { it.copy(activeProgress = null, selectedPaths = emptySet()) }
+            _uiState.update { it.copy(selectedPaths = emptySet(), selectionAnchorPath = null) }
             when (res) {
-                is AppResult.Success -> refreshAllPanes()
+                is AppResult.Success -> refreshAllPanes(silent = true)
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
             }
         }
@@ -804,15 +868,21 @@ class ExplorerViewModel(
         val currentDir = currentActivePanePath() ?: return
         if (isVirtualLocation(currentDir)) return
         val pass = explicitPassword ?: _uiState.value.archivePasswords[archivePath]
-        val folderName = File(archivePath).name.removeSuffix(".tar.gz").substringBeforeLast('.')
-        val destDir = File(currentDir, folderName).absolutePath
+        val baseName = File(archivePath).name.removeSuffix(".tar.gz").substringBeforeLast('.').ifEmpty { "extracted" }
+        var destCandidate = File(currentDir, baseName)
+        var n = 1
+        while (destCandidate.exists()) {
+            destCandidate = File(currentDir, "$baseName ($n)")
+            n++
+        }
+        val destDir = destCandidate.absolutePath
         viewModelScope.launch {
-            val res = fileRepository.extractZip(archivePath, destDir, pass) { progress ->
-                _uiState.update { it.copy(activeProgress = progress) }
+            val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.extractZip(archivePath, destDir, pass, onProgress)
             }
-            _uiState.update { it.copy(activeProgress = null, selectedPaths = emptySet()) }
+            _uiState.update { it.copy(selectedPaths = emptySet(), selectionAnchorPath = null) }
             when (res) {
-                is AppResult.Success -> refreshAllPanes()
+                is AppResult.Success -> refreshAllPanes(silent = true)
                 is AppResult.Failure -> {
                     if (res.detail == ZipEngine.PASSWORD_REQUIRED_TOKEN) {
                         _uiState.update {
@@ -924,13 +994,14 @@ class ExplorerViewModel(
     private fun hideItems(paths: List<String>) {
         viewModelScope.launch {
             _uiState.update { it.copy(selectedPaths = emptySet()) }
-            when (val res = fileRepository.hideItems(paths) { progress ->
-                _uiState.update { it.copy(activeProgress = progress) }
+            when (val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.hideItems(paths, onProgress)
             }) {
                 is AppResult.Success -> {
                     _uiState.update { it.copy(activeProgress = null) }
+                    optimisticallyRemovePaths(paths)
                     _messages.emit("${res.data} item(s) hidden in Private Vault")
-                    refreshAllPanes()
+                    refreshAllPanes(silent = true)
                 }
                 is AppResult.Failure -> {
                     _uiState.update { it.copy(activeProgress = null) }
@@ -961,8 +1032,8 @@ class ExplorerViewModel(
         if (items.isEmpty()) return
         viewModelScope.launch {
             _uiState.update { it.copy(selectedVaultIds = emptySet()) }
-            when (val res = fileRepository.unhideItems(items) { progress ->
-                _uiState.update { it.copy(activeProgress = progress) }
+            when (val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.unhideItems(items, onProgress)
             }) {
                 is AppResult.Success -> {
                     _uiState.update { it.copy(activeProgress = null) }
@@ -1009,13 +1080,13 @@ class ExplorerViewModel(
     private fun lockFolders(paths: List<String>) {
         viewModelScope.launch {
             _uiState.update { it.copy(selectedPaths = emptySet()) }
-            when (val res = fileRepository.lockFolders(paths) { progress ->
-                _uiState.update { it.copy(activeProgress = progress) }
+            when (val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.lockFolders(paths, onProgress)
             }) {
                 is AppResult.Success -> {
                     _uiState.update { it.copy(activeProgress = null) }
                     _messages.emit("${res.data} folder(s) encrypted & locked")
-                    refreshAllPanes()
+                    refreshAllPanes(silent = true)
                 }
                 is AppResult.Failure -> {
                     _uiState.update { it.copy(activeProgress = null) }
@@ -1028,13 +1099,13 @@ class ExplorerViewModel(
     fun unlockFolder(folderPath: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(selectedPaths = emptySet(), activeDialog = ExplorerDialog.None) }
-            when (val res = fileRepository.unlockFolder(folderPath) { progress ->
-                _uiState.update { it.copy(activeProgress = progress) }
+            when (val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.unlockFolder(folderPath, onProgress)
             }) {
                 is AppResult.Success -> {
                     _uiState.update { it.copy(activeProgress = null) }
                     _messages.emit("Folder unlocked (${res.data} file(s) restored)")
-                    refreshAllPanes()
+                    refreshAllPanes(silent = true)
                 }
                 is AppResult.Failure -> {
                     _uiState.update { it.copy(activeProgress = null) }
@@ -1044,15 +1115,16 @@ class ExplorerViewModel(
         }
     }
 
-    private fun refreshAllPanes() {
-        loadActiveTab()
-        if (_uiState.value.isDualPane) loadSecondaryPane()
+    private fun refreshAllPanes(silent: Boolean = false) {
+        loadActiveTab(silent = silent)
+        if (_uiState.value.isDualPane) loadSecondaryPane(silent = silent)
     }
 
     private fun isVirtualLocation(path: String): Boolean =
         ZipEngine.isVirtualZipPath(path) ||
             QuickFilter.fromVirtualPath(path) != null ||
-            path == TrashManager.TRASH_VIRTUAL_PATH
+            path == TrashManager.TRASH_VIRTUAL_PATH ||
+            path == PrivacyVaultManager.VAULT_VIRTUAL_PATH
 
     private fun tabTitleFor(path: String): String {
         if (path == TrashManager.TRASH_VIRTUAL_PATH) return "Recycle Bin"

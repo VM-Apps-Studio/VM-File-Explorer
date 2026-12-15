@@ -22,7 +22,7 @@ class AppContainer(context: Context) {
     private val localFileDataSource = LocalFileDataSource(appContext)
     private val zipEngine = ZipEngine()
     private val bookmarksDataStore = BookmarksDataStore(appContext)
-    private val trashManager = TrashManager { localFileDataSource.getPrimaryRootPath() }
+    private val trashManager = TrashManager(appContext) { localFileDataSource.getPrimaryRootPath() }
     private val privacyVaultManager = PrivacyVaultManager(appContext)
     val fileRepository = FileRepository(localFileDataSource, zipEngine, bookmarksDataStore, trashManager, privacyVaultManager)
 }

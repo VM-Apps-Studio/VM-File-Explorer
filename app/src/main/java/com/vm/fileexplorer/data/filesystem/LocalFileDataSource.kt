@@ -1,6 +1,7 @@
 package com.vm.fileexplorer.data.filesystem
 
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.os.Environment
 import android.os.StatFs
 import com.vm.fileexplorer.core.common.AppLogger
@@ -230,15 +231,23 @@ class LocalFileDataSource(private val context: Context) {
         var deleted = 0
         val total = paths.size
         try {
+            val scanned = mutableListOf<String>()
             paths.forEachIndexed { index, path ->
                 coroutineContext.ensureActive()
                 val file = File(path)
-                onProgress(FileOperationProgress(file.name, index + 1, total))
+                onProgress(FileOperationProgress(file.name, index, total))
                 if (file.exists() && file.deleteRecursively()) {
+                    scanned.add(file.absolutePath)
                     deleted++
                 }
+                onProgress(FileOperationProgress(file.name, index + 1, total))
             }
-            AppResult.Success(deleted)
+            notifyMediaScanner(scanned)
+            if (paths.isNotEmpty() && deleted == 0) {
+                AppResult.Failure(ErrorReason.IO_ERROR, "Could not delete selected item(s)")
+            } else {
+                AppResult.Success(deleted)
+            }
         } catch (e: Exception) {
             AppLogger.e("LocalFileDataSource", "Delete failed", e)
             AppResult.Failure(ErrorReason.IO_ERROR, e.message)
@@ -337,6 +346,10 @@ class LocalFileDataSource(private val context: Context) {
                     }
                 }
             }
+            if (count > 0) {
+                val toScan = sourcePaths + listOf(destDir.absolutePath)
+                notifyMediaScanner(toScan)
+            }
             AppResult.Success(count)
         } catch (e: Exception) {
             AppLogger.e("LocalFileDataSource", "Copy/Move failed", e)
@@ -381,11 +394,12 @@ class LocalFileDataSource(private val context: Context) {
             while (queue.isNotEmpty() && results.size < maxResults) {
                 coroutineContext.ensureActive()
                 val current = queue.removeFirst()
+                if (current.name == TrashManager.TRASH_DIR_NAME || current.absolutePath.endsWith("/Android/data")) continue
                 val children = current.listFiles() ?: continue
                 for (child in children) {
                     if (!showHidden && child.isHidden) continue
                     if (child.name.lowercase(Locale.getDefault()).contains(trimmed)) {
-                        results.add(child.toFileItem())
+                        results.add(child.toFileItem(includeChildCount = false))
                         if (results.size >= maxResults) break
                     }
                     if (child.isDirectory) {
@@ -420,6 +434,7 @@ class LocalFileDataSource(private val context: Context) {
                 while (queue.isNotEmpty()) {
                     coroutineContext.ensureActive()
                     val dir = queue.removeFirst()
+                    if (dir.name == TrashManager.TRASH_DIR_NAME) continue
                     val children = dir.listFiles() ?: continue
                     for (child in children) {
                         if (child.isDirectory) {
@@ -502,6 +517,13 @@ class LocalFileDataSource(private val context: Context) {
             )
         } catch (_: Exception) {
             StorageRoot(name = name, path = dir.absolutePath, totalBytes = 0L, freeBytes = 0L, isRemovable = isRemovable)
+        }
+    }
+
+    private fun notifyMediaScanner(paths: List<String>) {
+        if (paths.isEmpty()) return
+        runCatching {
+            MediaScannerConnection.scanFile(context, paths.toTypedArray(), null, null)
         }
     }
 
@@ -599,11 +621,11 @@ class LocalFileDataSource(private val context: Context) {
     }
 
     companion object {
-        fun File.toFileItem(): FileItem {
+        fun File.toFileItem(includeChildCount: Boolean = true): FileItem {
             val ext = if (isDirectory) "" else extension.lowercase(Locale.ROOT)
             val category = if (isDirectory) FileCategory.FOLDER else detectCategory(ext)
             val locked = isDirectory && PrivacyVaultManager.isFolderLocked(this)
-            val children = if (isDirectory && !locked && canRead()) list()?.size else null
+            val children = if (includeChildCount && isDirectory && !locked && canRead()) list()?.size else null
             return FileItem(
                 name = name,
                 path = absolutePath,

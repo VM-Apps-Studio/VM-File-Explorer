@@ -1,5 +1,7 @@
 package com.vm.fileexplorer.data.filesystem
 
+import android.content.Context
+import android.media.MediaScannerConnection
 import com.vm.fileexplorer.core.common.AppLogger
 import com.vm.fileexplorer.core.common.AppResult
 import com.vm.fileexplorer.core.common.ErrorReason
@@ -18,7 +20,10 @@ data class TrashItem(
     val sizeBytes: Long
 )
 
-class TrashManager(private val primaryRootProvider: () -> String) {
+class TrashManager(
+    private val context: Context,
+    private val primaryRootProvider: () -> String
+) {
 
     companion object {
         const val TRASH_VIRTUAL_PATH = "trash://root"
@@ -38,14 +43,20 @@ class TrashManager(private val primaryRootProvider: () -> String) {
     ): AppResult<Int> = withContext(Dispatchers.IO) {
         try {
             val dir = trashDir()
+            val dirCanon = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
             val existing = readIndex().toMutableList()
+            val scanned = mutableListOf<String>()
             var moved = 0
             val total = paths.size
 
             paths.forEachIndexed { index, path ->
                 val src = File(path)
                 if (!src.exists()) return@forEachIndexed
-                onProgress(FileOperationProgress(src.name, index + 1, total))
+                val srcCanon = runCatching { src.canonicalPath }.getOrDefault(src.absolutePath)
+                if (srcCanon == dirCanon || srcCanon.startsWith("$dirCanon${File.separator}")) {
+                    return@forEachIndexed
+                }
+                onProgress(FileOperationProgress(src.name, index, total))
 
                 val id = UUID.randomUUID().toString().take(8)
                 val dest = File(dir, "${id}_${src.name}")
@@ -55,9 +66,16 @@ class TrashManager(private val primaryRootProvider: () -> String) {
                 val success = if (src.renameTo(dest)) {
                     true
                 } else {
-                    src.copyRecursively(dest, overwrite = true) && src.deleteRecursively()
+                    val copied = src.copyRecursively(dest, overwrite = true)
+                    if (copied && src.deleteRecursively()) {
+                        true
+                    } else {
+                        dest.deleteRecursively()
+                        false
+                    }
                 }
                 if (success) {
+                    scanned.add(src.absolutePath)
                     existing.add(
                         TrashItem(
                             id = id,
@@ -71,9 +89,19 @@ class TrashManager(private val primaryRootProvider: () -> String) {
                     )
                     moved++
                 }
+                onProgress(FileOperationProgress(src.name, index + 1, total))
             }
-            writeIndex(existing)
-            AppResult.Success(moved)
+            if (moved > 0) {
+                writeIndex(existing)
+                runCatching {
+                    MediaScannerConnection.scanFile(context, scanned.toTypedArray(), null, null)
+                }
+            }
+            if (paths.isNotEmpty() && moved == 0) {
+                AppResult.Failure(ErrorReason.IO_ERROR, "Could not move selected item(s) to Recycle Bin")
+            } else {
+                AppResult.Success(moved)
+            }
         } catch (e: Exception) {
             AppLogger.e("TrashManager", "Move to trash failed", e)
             AppResult.Failure(ErrorReason.IO_ERROR, e.message)
@@ -107,6 +135,9 @@ class TrashManager(private val primaryRootProvider: () -> String) {
 
             val updated = readIndex().filterNot { it.id == item.id }
             writeIndex(updated)
+            runCatching {
+                MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), null, null)
+            }
             AppResult.Success(target)
         } catch (e: Exception) {
             AppResult.Failure(ErrorReason.IO_ERROR, e.message)

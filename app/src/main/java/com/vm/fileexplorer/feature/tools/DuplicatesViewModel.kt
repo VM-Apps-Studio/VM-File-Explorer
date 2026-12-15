@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 data class DuplicatesUiState(
@@ -24,6 +25,7 @@ class DuplicatesViewModel(
     private val fileRepository: FileRepository
 ) : ViewModel() {
 
+    private var scanJob: Job? = null
     private val _uiState = MutableStateFlow(DuplicatesUiState())
     val uiState: StateFlow<DuplicatesUiState> = _uiState.asStateFlow()
 
@@ -32,7 +34,8 @@ class DuplicatesViewModel(
     }
 
     fun scan(pullRefresh: Boolean = false) {
-        viewModelScope.launch {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
             _uiState.update {
                 if (pullRefresh) it.copy(isRefreshing = true, selectedPaths = emptySet())
                 else it.copy(scanState = UiState.Loading, selectedPaths = emptySet())
@@ -68,7 +71,7 @@ class DuplicatesViewModel(
         _uiState.update { it.copy(selectedPaths = copies) }
     }
 
-    fun trashSelected(onDone: (Int) -> Unit) {
+    fun trashSelected(onDone: (Int) -> Unit, onError: (String) -> Unit = {}) {
         val paths = _uiState.value.selectedPaths.toList()
         if (paths.isEmpty()) return
         viewModelScope.launch {
@@ -77,7 +80,7 @@ class DuplicatesViewModel(
                     onDone(res.data)
                     scan()
                 }
-                is AppResult.Failure -> Unit
+                is AppResult.Failure -> onError(res.detail ?: res.reason.name)
             }
         }
     }

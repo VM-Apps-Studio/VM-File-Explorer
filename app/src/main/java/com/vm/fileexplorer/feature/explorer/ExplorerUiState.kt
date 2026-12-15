@@ -75,6 +75,7 @@ data class ExplorerUiState(
     val secondaryFilesState: UiState<List<FileItem>> = UiState.Loading,
     val selectedPaths: Set<String> = emptySet(),
     val selectionAnchorPath: String? = null,
+    val lastVisitedChildByParent: Map<String, String> = emptyMap(),
     val clipboard: ClipboardState? = null,
     val archivePasswords: Map<String, String> = emptyMap(),
     val isSearchActive: Boolean = false,

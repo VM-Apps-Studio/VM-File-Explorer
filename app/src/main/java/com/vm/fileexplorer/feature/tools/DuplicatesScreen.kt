@@ -161,13 +161,18 @@ fun DuplicatesScreen(
                                     }
                                     Button(
                                         onClick = {
-                                            viewModel.trashSelected { count ->
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar(
-                                                        context.getString(R.string.trash_moved_msg, count)
-                                                    )
+                                            viewModel.trashSelected(
+                                                onDone = { count ->
+                                                    scope.launch {
+                                                        snackbarHostState.showSnackbar(
+                                                            context.getString(R.string.trash_moved_msg, count)
+                                                        )
+                                                    }
+                                                },
+                                                onError = { msg ->
+                                                    scope.launch { snackbarHostState.showSnackbar(msg) }
                                                 }
-                                            }
+                                            )
                                         },
                                         enabled = state.selectedPaths.isNotEmpty(),
                                         colors = ButtonDefaults.buttonColors(containerColor = colors.error),

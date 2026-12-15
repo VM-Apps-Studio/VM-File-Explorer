@@ -10,12 +10,14 @@ import com.vm.fileexplorer.data.repository.FileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class AnalyzerViewModel(
     private val fileRepository: FileRepository
 ) : ViewModel() {
 
+    private var analyzeJob: Job? = null
     private val _uiState = MutableStateFlow<UiState<StorageBreakdown>>(UiState.Loading)
     val uiState: StateFlow<UiState<StorageBreakdown>> = _uiState.asStateFlow()
 
@@ -27,7 +29,8 @@ class AnalyzerViewModel(
     }
 
     fun analyze(pullRefresh: Boolean = false) {
-        viewModelScope.launch {
+        analyzeJob?.cancel()
+        analyzeJob = viewModelScope.launch {
             if (pullRefresh) {
                 _isRefreshing.value = true
             } else {

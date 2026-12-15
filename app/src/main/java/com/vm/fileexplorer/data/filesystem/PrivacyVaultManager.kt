@@ -5,7 +5,8 @@ import android.media.MediaScannerConnection
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.vm.fileexplorer.core.common.AppResult
-import com.vm.fileexplorer.core.common.runCatchingResult
+import com.vm.fileexplorer.core.common.ErrorReason
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -160,6 +161,14 @@ class PrivacyVaultManager(private val context: Context) {
         runCatching {
             MediaScannerConnection.scanFile(context, paths.toTypedArray(), null, null)
         }
+    }
+
+    private inline fun <T> runCatchingResult(block: () -> T): AppResult<T> = try {
+        AppResult.Success(block())
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (e: Exception) {
+        AppResult.Failure(ErrorReason.IO_ERROR, e.message)
     }
 
     suspend fun listVaultItems(): AppResult<List<VaultItem>> = withContext(Dispatchers.IO) {
