@@ -192,4 +192,23 @@
     <string name="gallery_dialog_body">This action will move 3 items to Trash.</string>
     <string name="gallery_dialog_confirm">Delete</string>
     <string name="gallery_dialog_cancel">Cancel</string>
+    <!-- Option 1: Trash, Quick Filters, Dual-Pane, Folder Size -->
+    <string name="drawer_quick_section">Quick Access</string>
+    <string name="filter_recent">Recent Files</string>
+    <string name="filter_trash">Recycle Bin</string>
+    <string name="trash_empty_action">Empty Trash</string>
+    <string name="trash_restore_action">Restore</string>
+    <string name="trash_delete_forever">Delete forever</string>
+    <string name="trash_empty_state">Recycle Bin is empty</string>
+    <string name="trash_moved_msg">Moved %1$d item(s) to Recycle Bin</string>
+    <string name="trash_restored_msg">Restored %1$s</string>
+    <string name="dialog_trash_title">Move to Recycle Bin?</string>
+    <string name="dialog_trash_body">%1$d item(s) will be moved to Recycle Bin. You can restore them later.</string>
+    <string name="dialog_trash_confirm">Move to Trash</string>
+    <string name="dialog_empty_trash_title">Empty Recycle Bin?</string>
+    <string name="dialog_empty_trash_body">All items in Recycle Bin will be permanently deleted.</string>
+    <string name="explorer_dual_pane">Dual-pane view</string>
+    <string name="explorer_pane_primary">Pane 1</string>
+    <string name="explorer_pane_secondary">Pane 2</string>
+    <string name="properties_calculating">Calculating…</string>
 </resources>

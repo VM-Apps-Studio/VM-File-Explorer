@@ -5,10 +5,13 @@ import com.vm.fileexplorer.data.filesystem.BookmarkItem
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.FileOperationProgress
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource
+import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.StorageBreakdown
 import com.vm.fileexplorer.data.filesystem.StorageRoot
+import com.vm.fileexplorer.data.filesystem.TrashItem
+import com.vm.fileexplorer.data.filesystem.TrashManager
 import com.vm.fileexplorer.data.filesystem.ZipEngine
 import com.vm.fileexplorer.data.local.BookmarksDataStore
 import kotlinx.coroutines.flow.Flow
@@ -18,7 +21,8 @@ import java.io.File
 class FileRepository(
     private val localDataSource: LocalFileDataSource,
     private val zipEngine: ZipEngine,
-    private val bookmarksDataStore: BookmarksDataStore
+    private val bookmarksDataStore: BookmarksDataStore,
+    private val trashManager: TrashManager
 ) {
     fun getPrimaryRootPath(): String = localDataSource.getPrimaryRootPath()
 
@@ -40,11 +44,17 @@ class FileRepository(
         showHidden: Boolean,
         sortField: SortField,
         sortOrder: SortOrder
-    ): AppResult<List<FileItem>> = if (ZipEngine.isVirtualZipPath(path)) {
-        zipEngine.listZipEntries(path, sortField, sortOrder)
-    } else {
-        localDataSource.listDirectory(path, showHidden, sortField, sortOrder)
+    ): AppResult<List<FileItem>> {
+        val filter = QuickFilter.fromVirtualPath(path)
+        return when {
+            filter != null -> localDataSource.listQuickFilter(getPrimaryRootPath(), filter, showHidden)
+            ZipEngine.isVirtualZipPath(path) -> zipEngine.listZipEntries(path, sortField, sortOrder)
+            else -> localDataSource.listDirectory(path, showHidden, sortField, sortOrder)
+        }
     }
+
+    suspend fun calculateFolderSize(path: String): Pair<Long, Int> =
+        localDataSource.calculateFolderSize(path)
 
     suspend fun extractSingleZipEntryToCache(virtualPath: String, cacheDir: File): AppResult<File> =
         zipEngine.extractSingleEntryToCache(virtualPath, cacheDir)
@@ -57,6 +67,19 @@ class FileRepository(
 
     suspend fun rename(path: String, newName: String): AppResult<FileItem> =
         localDataSource.rename(path, newName)
+
+    suspend fun moveToTrash(
+        paths: List<String>,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<Int> = trashManager.moveToTrash(paths, onProgress)
+
+    suspend fun listTrash(): AppResult<List<TrashItem>> = trashManager.listTrash()
+
+    suspend fun restoreTrashItem(item: TrashItem): AppResult<File> = trashManager.restoreItem(item)
+
+    suspend fun deleteTrashPermanently(item: TrashItem): AppResult<Unit> = trashManager.deletePermanently(item)
+
+    suspend fun emptyTrash(): AppResult<Unit> = trashManager.emptyTrash()
 
     suspend fun deletePaths(
         paths: List<String>,

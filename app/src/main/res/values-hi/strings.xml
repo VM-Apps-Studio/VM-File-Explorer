@@ -192,4 +192,23 @@
     <string name="gallery_dialog_body">यह क्रिया 3 आइटम को ट्रैश में ले जाएगी।</string>
     <string name="gallery_dialog_confirm">हटाएँ</string>
     <string name="gallery_dialog_cancel">रद्द करें</string>
+    <!-- Option 1: ट्रैश, क्विक फ़िल्टर, ड्यूल-पेन, फ़ोल्डर साइज़ -->
+    <string name="drawer_quick_section">क्विक एक्सेस</string>
+    <string name="filter_recent">हाल की फ़ाइलें</string>
+    <string name="filter_trash">रीसायकल बिन</string>
+    <string name="trash_empty_action">ट्रैश खाली करें</string>
+    <string name="trash_restore_action">रीस्टोर करें</string>
+    <string name="trash_delete_forever">स्थायी रूप से हटाएँ</string>
+    <string name="trash_empty_state">रीसायकल बिन खाली है</string>
+    <string name="trash_moved_msg">%1$d आइटम रीसायकल बिन में भेजे गए</string>
+    <string name="trash_restored_msg">%1$s रीस्टोर हो गया</string>
+    <string name="dialog_trash_title">रीसायकल बिन में भेजें?</string>
+    <string name="dialog_trash_body">%1$d आइटम रीसायकल बिन में चले जाएँगे। आप इन्हें बाद में रीस्टोर कर सकते हैं।</string>
+    <string name="dialog_trash_confirm">ट्रैश में भेजें</string>
+    <string name="dialog_empty_trash_title">रीसायकल बिन खाली करें?</string>
+    <string name="dialog_empty_trash_body">रीसायकल बिन के सभी आइटम स्थायी रूप से हट जाएँगे।</string>
+    <string name="explorer_dual_pane">ड्यूल-पेन व्यू</string>
+    <string name="explorer_pane_primary">पेन 1</string>
+    <string name="explorer_pane_secondary">पेन 2</string>
+    <string name="properties_calculating">गणना हो रही है…</string>
 </resources>

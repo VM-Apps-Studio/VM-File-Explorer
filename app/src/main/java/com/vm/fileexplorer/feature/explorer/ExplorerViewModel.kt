@@ -7,9 +7,12 @@ import com.vm.fileexplorer.core.common.AppResult
 import com.vm.fileexplorer.core.common.ErrorReason
 import com.vm.fileexplorer.core.common.UiState
 import com.vm.fileexplorer.data.filesystem.FileItem
+import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.StoragePermissionHelper
+import com.vm.fileexplorer.data.filesystem.TrashItem
+import com.vm.fileexplorer.data.filesystem.TrashManager
 import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.data.filesystem.ZipEngine
 import com.vm.fileexplorer.data.repository.FileRepository
@@ -31,6 +34,7 @@ class ExplorerViewModel(
 
     private var nextTabId = 1
     private var loadJob: Job? = null
+    private var secondaryLoadJob: Job? = null
 
     private val _uiState = MutableStateFlow(ExplorerUiState())
     val uiState: StateFlow<ExplorerUiState> = _uiState.asStateFlow()
@@ -44,7 +48,8 @@ class ExplorerViewModel(
             it.copy(
                 hasPermission = permissionHelper.hasFullStorageAccess(),
                 tabs = listOf(ExplorerTab(id = nextTabId++, title = tabTitleFor(rootPath), currentPath = rootPath)),
-                activeTabIndex = 0
+                activeTabIndex = 0,
+                secondaryPath = rootPath
             )
         }
         observeBookmarks()
@@ -65,6 +70,7 @@ class ExplorerViewModel(
         if (granted) {
             loadStorageRoots()
             loadActiveTab()
+            if (_uiState.value.isDualPane) loadSecondaryPane()
         }
     }
 
@@ -83,7 +89,25 @@ class ExplorerViewModel(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(filesState = UiState.Loading, selectedPaths = emptySet()) }
-            val result = if (state.isSearchActive && state.searchQuery.isNotBlank() && !ZipEngine.isVirtualZipPath(tab.currentPath)) {
+            if (tab.currentPath == TrashManager.TRASH_VIRTUAL_PATH) {
+                when (val res = fileRepository.listTrash()) {
+                    is AppResult.Success -> _uiState.update {
+                        it.copy(
+                            trashItems = res.data,
+                            filesState = if (res.data.isEmpty()) UiState.Empty else UiState.Success(emptyList())
+                        )
+                    }
+                    is AppResult.Failure -> _uiState.update {
+                        it.copy(filesState = UiState.Error(res.reason, res.detail))
+                    }
+                }
+                return@launch
+            }
+
+            val result = if (state.isSearchActive && state.searchQuery.isNotBlank() &&
+                !ZipEngine.isVirtualZipPath(tab.currentPath) &&
+                QuickFilter.fromVirtualPath(tab.currentPath) == null
+            ) {
                 fileRepository.searchFiles(tab.currentPath, state.searchQuery, state.showHidden)
             } else {
                 fileRepository.listDirectory(
@@ -101,7 +125,52 @@ class ExplorerViewModel(
         }
     }
 
+    fun loadSecondaryPane() {
+        val state = _uiState.value
+        if (!state.hasPermission || !state.isDualPane) return
+        val path = state.secondaryPath.ifEmpty { fileRepository.getPrimaryRootPath() }
+
+        secondaryLoadJob?.cancel()
+        secondaryLoadJob = viewModelScope.launch {
+            _uiState.update { it.copy(secondaryFilesState = UiState.Loading) }
+            val result = fileRepository.listDirectory(
+                path = path,
+                showHidden = state.showHidden,
+                sortField = state.sortField,
+                sortOrder = state.sortOrder
+            )
+            val ui = when (result) {
+                is AppResult.Success -> if (result.data.isEmpty()) UiState.Empty else UiState.Success(result.data)
+                is AppResult.Failure -> UiState.Error(result.reason, result.detail)
+            }
+            _uiState.update { it.copy(secondaryFilesState = ui) }
+        }
+    }
+
+    fun toggleDualPane() {
+        val next = !_uiState.value.isDualPane
+        _uiState.update {
+            it.copy(
+                isDualPane = next,
+                activePane = 0,
+                secondaryPath = it.secondaryPath.ifEmpty { fileRepository.getPrimaryRootPath() }
+            )
+        }
+        if (next) loadSecondaryPane()
+    }
+
+    fun setActivePane(pane: Int) {
+        _uiState.update { it.copy(activePane = pane) }
+    }
+
     fun navigateTo(path: String) {
+        if (_uiState.value.isDualPane && _uiState.value.activePane == 1 &&
+            path != TrashManager.TRASH_VIRTUAL_PATH && QuickFilter.fromVirtualPath(path) == null
+        ) {
+            _uiState.update { it.copy(secondaryPath = path) }
+            loadSecondaryPane()
+            return
+        }
         _uiState.update { state ->
             val idx = state.activeTabIndex
             val updatedTabs = state.tabs.mapIndexed { i, tab ->
@@ -117,8 +186,14 @@ class ExplorerViewModel(
         loadActiveTab()
     }
 
+    fun navigateSecondaryTo(path: String) {
+        _uiState.update { it.copy(secondaryPath = path, activePane = 1) }
+        loadSecondaryPane()
+    }
+
     fun canNavigateUp(): Boolean {
-        val path = _uiState.value.activeTab?.currentPath ?: return false
+        val path = currentActivePanePath() ?: return false
+        if (path == TrashManager.TRASH_VIRTUAL_PATH || QuickFilter.fromVirtualPath(path) != null) return true
         if (ZipEngine.isVirtualZipPath(path)) return true
         val rootPaths = buildSet {
             add(fileRepository.getPrimaryRootPath())
@@ -129,7 +204,11 @@ class ExplorerViewModel(
     }
 
     fun navigateUp(): Boolean {
-        val path = _uiState.value.activeTab?.currentPath ?: return false
+        val path = currentActivePanePath() ?: return false
+        if (path == TrashManager.TRASH_VIRTUAL_PATH || QuickFilter.fromVirtualPath(path) != null) {
+            navigateTo(fileRepository.getPrimaryRootPath())
+            return true
+        }
         val parsedZip = ZipEngine.parseVirtualPath(path)
         if (parsedZip != null) {
             val (zipFilePath, inner) = parsedZip
@@ -148,10 +227,60 @@ class ExplorerViewModel(
         return true
     }
 
+    private fun currentActivePanePath(): String? =
+        if (_uiState.value.isDualPane && _uiState.value.activePane == 1) {
+            _uiState.value.secondaryPath
+        } else {
+            _uiState.value.activeTab?.currentPath
+        }
+
     fun openVirtualZipEntry(virtualPath: String, cacheDir: File, onReady: (File) -> Unit) {
         viewModelScope.launch {
             when (val res = fileRepository.extractSingleZipEntryToCache(virtualPath, cacheDir)) {
                 is AppResult.Success -> onReady(res.data)
+                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+            }
+        }
+    }
+
+    fun openProperties(item: FileItem) {
+        _uiState.update { it.copy(activeDialog = ExplorerDialog.Properties(item, folderSize = null)) }
+        if (item.isDirectory && !ZipEngine.isVirtualZipPath(item.path)) {
+            viewModelScope.launch {
+                val sizePair = fileRepository.calculateFolderSize(item.path)
+                _uiState.update { state ->
+                    val current = state.activeDialog
+                    if (current is ExplorerDialog.Properties && current.item.path == item.path) {
+                        state.copy(activeDialog = ExplorerDialog.Properties(item, folderSize = sizePair))
+                    } else state
+                }
+            }
+        }
+    }
+
+    fun restoreTrashItem(item: TrashItem) {
+        viewModelScope.launch {
+            when (val res = fileRepository.restoreTrashItem(item)) {
+                is AppResult.Success -> loadActiveTab()
+                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+            }
+        }
+    }
+
+    fun deleteTrashPermanently(item: TrashItem) {
+        viewModelScope.launch {
+            when (val res = fileRepository.deleteTrashPermanently(item)) {
+                is AppResult.Success -> loadActiveTab()
+                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+            }
+        }
+    }
+
+    fun emptyTrash() {
+        viewModelScope.launch {
+            dismissDialog()
+            when (val res = fileRepository.emptyTrash()) {
+                is AppResult.Success -> loadActiveTab()
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
             }
         }
@@ -215,6 +344,7 @@ class ExplorerViewModel(
     fun setSort(field: SortField, order: SortOrder) {
         _uiState.update { it.copy(sortField = field, sortOrder = order) }
         loadActiveTab()
+        if (_uiState.value.isDualPane) loadSecondaryPane()
     }
 
     fun setViewMode(mode: ViewMode) {
@@ -224,6 +354,7 @@ class ExplorerViewModel(
     fun setShowHidden(show: Boolean) {
         _uiState.update { it.copy(showHidden = show) }
         loadActiveTab()
+        if (_uiState.value.isDualPane) loadSecondaryPane()
     }
 
     fun showDialog(dialog: ExplorerDialog) {
@@ -235,24 +366,24 @@ class ExplorerViewModel(
     }
 
     fun createFolder(name: String) {
-        val parent = _uiState.value.activeTab?.currentPath ?: return
-        if (ZipEngine.isVirtualZipPath(parent)) return
+        val parent = currentActivePanePath() ?: return
+        if (isVirtualLocation(parent)) return
         viewModelScope.launch {
             dismissDialog()
             when (val res = fileRepository.createFolder(parent, name)) {
-                is AppResult.Success -> loadActiveTab()
+                is AppResult.Success -> refreshAllPanes()
                 is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
             }
         }
     }
 
     fun createFile(name: String) {
-        val parent = _uiState.value.activeTab?.currentPath ?: return
-        if (ZipEngine.isVirtualZipPath(parent)) return
+        val parent = currentActivePanePath() ?: return
+        if (isVirtualLocation(parent)) return
         viewModelScope.launch {
             dismissDialog()
             when (val res = fileRepository.createFile(parent, name)) {
-                is AppResult.Success -> loadActiveTab()
+                is AppResult.Success -> refreshAllPanes()
                 is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
             }
         }
@@ -262,7 +393,7 @@ class ExplorerViewModel(
         viewModelScope.launch {
             dismissDialog()
             when (val res = fileRepository.rename(item.path, newName)) {
-                is AppResult.Success -> loadActiveTab()
+                is AppResult.Success -> refreshAllPanes()
                 is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
             }
         }
@@ -286,8 +417,8 @@ class ExplorerViewModel(
     fun pasteClipboard() {
         val state = _uiState.value
         val clip = state.clipboard ?: return
-        val destDir = state.activeTab?.currentPath ?: return
-        if (ZipEngine.isVirtualZipPath(destDir)) return
+        val destDir = currentActivePanePath() ?: return
+        if (isVirtualLocation(destDir)) return
         viewModelScope.launch {
             val res = fileRepository.copyOrMovePaths(
                 sourcePaths = clip.paths,
@@ -298,7 +429,7 @@ class ExplorerViewModel(
             }
             _uiState.update { it.copy(activeProgress = null, clipboard = if (clip.isCut) null else it.clipboard) }
             when (res) {
-                is AppResult.Success -> loadActiveTab()
+                is AppResult.Success -> refreshAllPanes()
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
             }
         }
@@ -307,20 +438,20 @@ class ExplorerViewModel(
     fun deletePaths(paths: List<String>) {
         viewModelScope.launch {
             dismissDialog()
-            val res = fileRepository.deletePaths(paths) { progress ->
+            val res = fileRepository.moveToTrash(paths) { progress ->
                 _uiState.update { it.copy(activeProgress = progress) }
             }
             _uiState.update { it.copy(activeProgress = null, selectedPaths = emptySet()) }
             when (res) {
-                is AppResult.Success -> loadActiveTab()
+                is AppResult.Success -> refreshAllPanes()
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
             }
         }
     }
 
     fun createZip(paths: List<String>, archiveName: String) {
-        val dir = _uiState.value.activeTab?.currentPath ?: return
-        if (ZipEngine.isVirtualZipPath(dir)) return
+        val dir = currentActivePanePath() ?: return
+        if (isVirtualLocation(dir)) return
         val finalName = if (archiveName.endsWith(".zip", ignoreCase = true)) archiveName else "$archiveName.zip"
         val destZipPath = File(dir, finalName).absolutePath
         viewModelScope.launch {
@@ -330,14 +461,15 @@ class ExplorerViewModel(
             }
             _uiState.update { it.copy(activeProgress = null, selectedPaths = emptySet()) }
             when (res) {
-                is AppResult.Success -> loadActiveTab()
+                is AppResult.Success -> refreshAllPanes()
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
             }
         }
     }
 
     fun extractZip(zipPath: String) {
-        val currentDir = _uiState.value.activeTab?.currentPath ?: return
+        val currentDir = currentActivePanePath() ?: return
+        if (isVirtualLocation(currentDir)) return
         val zipName = File(zipPath).nameWithoutExtension
         val destDir = File(currentDir, zipName).absolutePath
         viewModelScope.launch {
@@ -346,7 +478,7 @@ class ExplorerViewModel(
             }
             _uiState.update { it.copy(activeProgress = null, selectedPaths = emptySet()) }
             when (res) {
-                is AppResult.Success -> loadActiveTab()
+                is AppResult.Success -> refreshAllPanes()
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
             }
         }
@@ -354,7 +486,7 @@ class ExplorerViewModel(
 
     fun pinCurrentFolderBookmark() {
         val tab = _uiState.value.activeTab ?: return
-        if (ZipEngine.isVirtualZipPath(tab.currentPath)) return
+        if (isVirtualLocation(tab.currentPath)) return
         viewModelScope.launch {
             fileRepository.addBookmark(tab.title, tab.currentPath)
         }
@@ -366,7 +498,21 @@ class ExplorerViewModel(
         }
     }
 
+    private fun refreshAllPanes() {
+        loadActiveTab()
+        if (_uiState.value.isDualPane) loadSecondaryPane()
+    }
+
+    private fun isVirtualLocation(path: String): Boolean =
+        ZipEngine.isVirtualZipPath(path) ||
+            QuickFilter.fromVirtualPath(path) != null ||
+            path == TrashManager.TRASH_VIRTUAL_PATH
+
     private fun tabTitleFor(path: String): String {
+        if (path == TrashManager.TRASH_VIRTUAL_PATH) return "Recycle Bin"
+        QuickFilter.fromVirtualPath(path)?.let { f ->
+            return f.name.lowercase().replaceFirstChar { it.uppercase() }
+        }
         val parsedZip = ZipEngine.parseVirtualPath(path)
         if (parsedZip != null) {
             val (zipPath, inner) = parsedZip

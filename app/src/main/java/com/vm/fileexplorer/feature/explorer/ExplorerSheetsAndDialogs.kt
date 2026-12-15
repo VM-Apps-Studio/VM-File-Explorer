@@ -151,6 +151,7 @@ fun SortAndViewBottomSheet(
 @Composable
 fun FilePropertiesDialog(
     item: FileItem,
+    folderSize: Pair<Long, Int>?,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -164,9 +165,16 @@ fun FilePropertiesDialog(
                     stringResource(R.string.properties_type),
                     if (item.isDirectory) stringResource(R.string.properties_folder) else item.extension.uppercase().ifEmpty { "-" }
                 )
-                if (!item.isDirectory) {
-                    PropertyRow(stringResource(R.string.properties_size), FileFormatters.formatBytes(item.sizeBytes))
+                val sizeText = if (item.isDirectory) {
+                    if (folderSize == null) {
+                        stringResource(R.string.properties_calculating)
+                    } else {
+                        "${FileFormatters.formatBytes(folderSize.first)} (${FileFormatters.formatIndianCount(folderSize.second)})"
+                    }
+                } else {
+                    FileFormatters.formatBytes(item.sizeBytes)
                 }
+                PropertyRow(stringResource(R.string.properties_size), sizeText)
                 PropertyRow(stringResource(R.string.properties_modified), FileFormatters.formatDate(item.lastModifiedMs))
             }
         },

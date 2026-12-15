@@ -3,6 +3,7 @@ package com.vm.fileexplorer.feature.explorer
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -33,17 +34,22 @@ import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NoteAdd
+import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -90,6 +96,7 @@ import com.vm.fileexplorer.core.common.UiState
 import com.vm.fileexplorer.core.ui.components.ConfirmActionDialog
 import com.vm.fileexplorer.core.ui.components.EmptyStateView
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
+import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.FileGridTile
 import com.vm.fileexplorer.core.ui.components.FileListRow
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
@@ -98,10 +105,14 @@ import com.vm.fileexplorer.core.ui.components.PermissionRequiredView
 import com.vm.fileexplorer.core.ui.components.TextInputDialog
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
+import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.FileShareHelper
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource.Companion.toFileItem
+import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.StoragePermissionHelper
+import com.vm.fileexplorer.data.filesystem.TrashItem
+import com.vm.fileexplorer.data.filesystem.TrashManager
 import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.data.filesystem.ZipEngine
 import kotlinx.coroutines.launch
@@ -155,7 +166,10 @@ fun ExplorerScreen(
     }
 
     val currentPath = state.activeTab?.currentPath ?: ""
+    val isTrash = currentPath == TrashManager.TRASH_VIRTUAL_PATH
+    val isFilter = QuickFilter.fromVirtualPath(currentPath) != null
     val isInsideZip = ZipEngine.isVirtualZipPath(currentPath)
+    val isVirtual = isTrash || isFilter || isInsideZip
     val canGoUp = viewModel.canNavigateUp()
 
     BackHandler(
@@ -285,6 +299,13 @@ fun ExplorerScreen(
                                 IconButton(onClick = { viewModel.showDialog(ExplorerDialog.SortAndView) }) {
                                     Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.explorer_sort_view_cd))
                                 }
+                                IconButton(onClick = viewModel::toggleDualPane) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ViewAgenda,
+                                        contentDescription = stringResource(R.string.explorer_dual_pane),
+                                        tint = if (state.isDualPane) colors.primary else colors.textPrimary
+                                    )
+                                }
                                 Box {
                                     IconButton(onClick = { showOverflowMenu = true }) {
                                         Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.explorer_more_cd))
@@ -301,7 +322,7 @@ fun ExplorerScreen(
                                                 viewModel.openNewTab()
                                             }
                                         )
-                                        if (!isInsideZip) {
+                                        if (!isVirtual) {
                                             DropdownMenuItem(
                                                 text = { Text(stringResource(R.string.explorer_action_bookmark)) },
                                                 leadingIcon = { Icon(Icons.Outlined.BookmarkAdd, null) },
@@ -365,16 +386,15 @@ fun ExplorerScreen(
                                 Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_tab))
                             }
                         }
-                        BreadcrumbBar(
-                            path = currentPath,
-                            onNavigateTo = viewModel::navigateTo
-                        )
+                        if (!isTrash && !isFilter) {
+                            BreadcrumbBar(path = currentPath, onNavigateTo = viewModel::navigateTo)
+                        }
                         HorizontalDivider(color = colors.outline)
                     }
                 }
             },
             floatingActionButton = {
-                if (state.hasPermission && state.selectedPaths.isEmpty() && !isInsideZip) {
+                if (state.hasPermission && state.selectedPaths.isEmpty() && !isVirtual) {
                     Box {
                         FloatingActionButton(
                             onClick = { showCreateMenu = true },
@@ -408,7 +428,7 @@ fun ExplorerScreen(
                 }
             },
             bottomBar = {
-                if (state.selectedPaths.isNotEmpty() && !isInsideZip) {
+                if (state.selectedPaths.isNotEmpty() && !isInsideZip && !isTrash) {
                     val items = (state.filesState as? UiState.Success)?.data.orEmpty()
                     val selectedItems = items.filter { it.path in state.selectedPaths }
                     val singleItem = selectedItems.singleOrNull()
@@ -457,7 +477,7 @@ fun ExplorerScreen(
                             IconButton(onClick = { viewModel.showDialog(ExplorerDialog.Rename(singleItem)) }) {
                                 Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
                             }
-                            IconButton(onClick = { viewModel.showDialog(ExplorerDialog.Properties(singleItem)) }) {
+                            IconButton(onClick = { viewModel.openProperties(singleItem) }) {
                                 Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.explorer_action_properties))
                             }
                         }
@@ -487,12 +507,9 @@ fun ExplorerScreen(
                         }
                     )
                 } else {
-                    if (!isInsideZip) {
+                    if (!isVirtual) {
                         state.clipboard?.let { clip ->
-                            Surface(
-                                color = colors.surfaceVariant,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -519,61 +536,85 @@ fun ExplorerScreen(
                         }
                     }
 
-                    when (val filesState = state.filesState) {
-                        UiState.Loading -> LoadingStateView()
-                        UiState.Empty -> EmptyStateView(
-                            message = stringResource(
-                                if (state.isSearchActive) R.string.state_empty_search else R.string.state_empty_folder
-                            )
+                    if (isTrash) {
+                        TrashPaneContent(
+                            trashItems = state.trashItems,
+                            onRestore = viewModel::restoreTrashItem,
+                            onDeleteForever = viewModel::deleteTrashPermanently,
+                            onEmptyTrash = { viewModel.showDialog(ExplorerDialog.EmptyTrashConfirm) }
                         )
-                        is UiState.Error -> {
-                            val msg = when (filesState.reason) {
-                                ErrorReason.PERMISSION_DENIED -> stringResource(R.string.state_error_permission)
-                                ErrorReason.NOT_FOUND -> stringResource(R.string.state_error_not_found)
-                                else -> filesState.detail ?: stringResource(R.string.state_error_generic)
-                            }
-                            ErrorStateView(message = msg, onRetry = viewModel::loadActiveTab)
-                        }
-                        is UiState.Success -> {
-                            val items = filesState.data
-                            if (state.viewMode == ViewMode.GRID) {
-                                LazyVerticalGrid(
-                                    columns = GridCells.Adaptive(minSize = 112.dp),
-                                    contentPadding = PaddingValues(VmDimens.space3),
-                                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
-                                    verticalArrangement = Arrangement.spacedBy(VmDimens.space2),
-                                    modifier = Modifier.fillMaxSize()
-                                ) {
-                                    items(items, key = { it.path }) { item ->
-                                        FileGridTile(
-                                            item = item,
-                                            selected = item.path in state.selectedPaths,
-                                            onClick = { handleItemClick(item) },
-                                            onLongClick = { if (!isInsideZip) viewModel.toggleSelection(item.path) }
-                                        )
+                    } else if (state.isDualPane) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.setActivePane(0) },
+                                border = BorderStroke(
+                                    width = if (state.activePane == 0) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
+                                    color = if (state.activePane == 0) colors.primary else colors.outline
+                                )
+                            ) {
+                                FilePaneBody(
+                                    filesState = state.filesState,
+                                    viewMode = state.viewMode,
+                                    selectedPaths = state.selectedPaths,
+                                    isSearchActive = state.isSearchActive,
+                                    onRetry = viewModel::loadActiveTab,
+                                    onItemClick = {
+                                        viewModel.setActivePane(0)
+                                        handleItemClick(it)
+                                    },
+                                    onItemLongClick = {
+                                        viewModel.setActivePane(0)
+                                        if (!isInsideZip) viewModel.toggleSelection(it.path)
                                     }
-                                }
-                            } else {
-                                LazyColumn(
-                                    contentPadding = PaddingValues(
-                                        horizontal = VmDimens.space3,
-                                        vertical = VmDimens.space2
-                                    ),
-                                    verticalArrangement = Arrangement.spacedBy(VmDimens.space1),
-                                    modifier = Modifier.fillMaxSize()
-                                ) {
-                                    items(items, key = { it.path }) { item ->
-                                        FileListRow(
-                                            item = item,
-                                            selected = item.path in state.selectedPaths,
-                                            compact = state.viewMode == ViewMode.COMPACT,
-                                            onClick = { handleItemClick(item) },
-                                            onLongClick = { if (!isInsideZip) viewModel.toggleSelection(item.path) }
-                                        )
-                                    }
+                                )
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.setActivePane(1) },
+                                border = BorderStroke(
+                                    width = if (state.activePane == 1) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
+                                    color = if (state.activePane == 1) colors.primary else colors.outline
+                                )
+                            ) {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    BreadcrumbBar(
+                                        path = state.secondaryPath,
+                                        onNavigateTo = viewModel::navigateSecondaryTo
+                                    )
+                                    HorizontalDivider(color = colors.outline)
+                                    FilePaneBody(
+                                        filesState = state.secondaryFilesState,
+                                        viewMode = state.viewMode,
+                                        selectedPaths = emptySet(),
+                                        isSearchActive = false,
+                                        onRetry = viewModel::loadSecondaryPane,
+                                        onItemClick = { item ->
+                                            viewModel.setActivePane(1)
+                                            if (item.isDirectory) viewModel.navigateSecondaryTo(item.path)
+                                            else onOpenFile(item)
+                                        },
+                                        onItemLongClick = {}
+                                    )
                                 }
                             }
                         }
+                    } else {
+                        FilePaneBody(
+                            filesState = state.filesState,
+                            viewMode = state.viewMode,
+                            selectedPaths = state.selectedPaths,
+                            isSearchActive = state.isSearchActive,
+                            onRetry = viewModel::loadActiveTab,
+                            onItemClick = handleItemClick,
+                            onItemLongClick = { item ->
+                                if (!isInsideZip) viewModel.toggleSelection(item.path)
+                            }
+                        )
                     }
                 }
             }
@@ -612,15 +653,24 @@ fun ExplorerScreen(
             onDismiss = viewModel::dismissDialog
         )
         is ExplorerDialog.DeleteConfirm -> ConfirmActionDialog(
-            title = stringResource(R.string.dialog_delete_title),
-            body = stringResource(R.string.dialog_delete_body, dlg.paths.size),
-            confirmLabel = stringResource(R.string.dialog_delete_confirm),
+            title = stringResource(R.string.dialog_trash_title),
+            body = stringResource(R.string.dialog_trash_body, dlg.paths.size),
+            confirmLabel = stringResource(R.string.dialog_trash_confirm),
             isDestructive = true,
             onConfirm = { viewModel.deletePaths(dlg.paths) },
             onDismiss = viewModel::dismissDialog
         )
+        ExplorerDialog.EmptyTrashConfirm -> ConfirmActionDialog(
+            title = stringResource(R.string.dialog_empty_trash_title),
+            body = stringResource(R.string.dialog_empty_trash_body),
+            confirmLabel = stringResource(R.string.trash_empty_action),
+            isDestructive = true,
+            onConfirm = viewModel::emptyTrash,
+            onDismiss = viewModel::dismissDialog
+        )
         is ExplorerDialog.Properties -> FilePropertiesDialog(
             item = dlg.item,
+            folderSize = dlg.folderSize,
             onDismiss = viewModel::dismissDialog
         )
         ExplorerDialog.SortAndView -> SortAndViewBottomSheet(
@@ -633,6 +683,157 @@ fun ExplorerScreen(
             onShowHiddenChanged = viewModel::setShowHidden,
             onDismiss = viewModel::dismissDialog
         )
+    }
+}
+
+@Composable
+private fun FilePaneBody(
+    filesState: UiState<List<FileItem>>,
+    viewMode: ViewMode,
+    selectedPaths: Set<String>,
+    isSearchActive: Boolean,
+    onRetry: () -> Unit,
+    onItemClick: (FileItem) -> Unit,
+    onItemLongClick: (FileItem) -> Unit
+) {
+    when (filesState) {
+        UiState.Loading -> LoadingStateView()
+        UiState.Empty -> EmptyStateView(
+            message = stringResource(
+                if (isSearchActive) R.string.state_empty_search else R.string.state_empty_folder
+            )
+        )
+        is UiState.Error -> {
+            val msg = when (filesState.reason) {
+                ErrorReason.PERMISSION_DENIED -> stringResource(R.string.state_error_permission)
+                ErrorReason.NOT_FOUND -> stringResource(R.string.state_error_not_found)
+                else -> filesState.detail ?: stringResource(R.string.state_error_generic)
+            }
+            ErrorStateView(message = msg, onRetry = onRetry)
+        }
+        is UiState.Success -> {
+            val items = filesState.data
+            if (viewMode == ViewMode.GRID) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 112.dp),
+                    contentPadding = PaddingValues(VmDimens.space3),
+                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(items, key = { it.path }) { item ->
+                        FileGridTile(
+                            item = item,
+                            selected = item.path in selectedPaths,
+                            onClick = { onItemClick(item) },
+                            onLongClick = { onItemLongClick(item) }
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = VmDimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(VmDimens.space1),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(items, key = { it.path }) { item ->
+                        FileListRow(
+                            item = item,
+                            selected = item.path in selectedPaths,
+                            compact = viewMode == ViewMode.COMPACT,
+                            onClick = { onItemClick(item) },
+                            onLongClick = { onItemLongClick(item) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrashPaneContent(
+    trashItems: List<TrashItem>,
+    onRestore: (TrashItem) -> Unit,
+    onDeleteForever: (TrashItem) -> Unit,
+    onEmptyTrash: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (trashItems.isNotEmpty()) {
+            Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = VmDimens.space4, vertical = VmDimens.space2),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.folder_items_count, FileFormatters.formatIndianCount(trashItems.size)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textPrimary
+                    )
+                    TextButton(onClick = onEmptyTrash) {
+                        Text(stringResource(R.string.trash_empty_action), color = colors.error)
+                    }
+                }
+            }
+        }
+
+        if (trashItems.isEmpty()) {
+            EmptyStateView(message = stringResource(R.string.trash_empty_state))
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(VmDimens.space3),
+                verticalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(trashItems, key = { it.id }) { item ->
+                    Card(
+                        shape = VmShapes.medium,
+                        colors = CardDefaults.cardColors(containerColor = colors.surface),
+                        border = BorderStroke(VmDimens.borderWidth, colors.outline)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(VmDimens.space3),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.originalName,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${FileFormatters.formatBytes(item.sizeBytes)} • ${FileFormatters.formatDate(item.deletedAtMs)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            IconButton(onClick = { onRestore(item) }) {
+                                Icon(
+                                    Icons.Outlined.RestoreFromTrash,
+                                    contentDescription = stringResource(R.string.trash_restore_action),
+                                    tint = colors.primary
+                                )
+                            }
+                            IconButton(onClick = { onDeleteForever(item) }) {
+                                Icon(
+                                    Icons.Outlined.DeleteForever,
+                                    contentDescription = stringResource(R.string.trash_delete_forever),
+                                    tint = colors.error
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

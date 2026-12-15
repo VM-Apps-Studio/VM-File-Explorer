@@ -11,12 +11,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.VideoFile
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,7 +41,9 @@ import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.filesystem.BookmarkItem
+import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.StorageRoot
+import com.vm.fileexplorer.data.filesystem.TrashManager
 
 @Composable
 fun ExplorerDrawerContent(
@@ -108,6 +117,28 @@ fun ExplorerDrawerContent(
                 HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = VmDimens.space2))
             }
 
+            // Quick Access: Recent, Recycle Bin, Media Categories
+            DrawerSectionTitle(stringResource(R.string.drawer_quick_section))
+            val quickItems = listOf(
+                Triple(QuickFilter.toVirtualPath(QuickFilter.RECENT), R.string.filter_recent, Icons.Outlined.History),
+                Triple(TrashManager.TRASH_VIRTUAL_PATH, R.string.filter_trash, Icons.Outlined.DeleteOutline),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.IMAGE), R.string.cat_images, Icons.Outlined.Image),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.VIDEO), R.string.cat_videos, Icons.Outlined.VideoFile),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.AUDIO), R.string.cat_audio, Icons.Outlined.AudioFile),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.DOCUMENT), R.string.cat_documents, Icons.Outlined.Description),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.APK), R.string.cat_apks, Icons.Outlined.Android)
+            )
+            quickItems.forEach { (vPath, labelRes, icon) ->
+                NavigationDrawerItem(
+                    selected = currentPath == vPath,
+                    onClick = { onSelectPath(vPath) },
+                    icon = { Icon(icon, contentDescription = null) },
+                    label = { Text(stringResource(labelRes)) },
+                    modifier = Modifier.padding(horizontal = VmDimens.space3)
+                )
+            }
+
+            HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = VmDimens.space2))
             DrawerSectionTitle(stringResource(R.string.drawer_bookmarks_section))
             bookmarks.forEach { bm ->
                 NavigationDrawerItem(

@@ -7,6 +7,7 @@ import com.vm.fileexplorer.data.filesystem.FileOperationProgress
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.StorageRoot
+import com.vm.fileexplorer.data.filesystem.TrashItem
 import com.vm.fileexplorer.data.filesystem.ViewMode
 
 data class ExplorerTab(
@@ -26,8 +27,9 @@ sealed interface ExplorerDialog {
     data object NewFile : ExplorerDialog
     data class Rename(val item: FileItem) : ExplorerDialog
     data class DeleteConfirm(val paths: List<String>) : ExplorerDialog
+    data object EmptyTrashConfirm : ExplorerDialog
     data class ZipName(val paths: List<String>) : ExplorerDialog
-    data class Properties(val item: FileItem) : ExplorerDialog
+    data class Properties(val item: FileItem, val folderSize: Pair<Long, Int>? = null) : ExplorerDialog
     data object SortAndView : ExplorerDialog
 }
 
@@ -36,6 +38,11 @@ data class ExplorerUiState(
     val tabs: List<ExplorerTab> = emptyList(),
     val activeTabIndex: Int = 0,
     val filesState: UiState<List<FileItem>> = UiState.Loading,
+    val trashItems: List<TrashItem> = emptyList(),
+    val isDualPane: Boolean = false,
+    val activePane: Int = 0,
+    val secondaryPath: String = "",
+    val secondaryFilesState: UiState<List<FileItem>> = UiState.Loading,
     val selectedPaths: Set<String> = emptySet(),
     val clipboard: ClipboardState? = null,
     val isSearchActive: Boolean = false,

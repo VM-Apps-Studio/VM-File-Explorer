@@ -15,6 +15,19 @@ import java.io.FileOutputStream
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
 
+enum class QuickFilter {
+    RECENT, IMAGE, VIDEO, AUDIO, DOCUMENT, APK, ARCHIVE;
+
+    companion object {
+        const val SCHEME = "filter://"
+        fun toVirtualPath(filter: QuickFilter): String = "$SCHEME${filter.name}"
+        fun fromVirtualPath(path: String): QuickFilter? =
+            if (path.startsWith(SCHEME)) {
+                runCatching { valueOf(path.removePrefix(SCHEME)) }.getOrNull()
+            } else null
+    }
+}
+
 class LocalFileDataSource(private val context: Context) {
 
     fun getPrimaryRootPath(): String =
@@ -27,7 +40,6 @@ class LocalFileDataSource(private val context: Context) {
             roots.add(buildStorageRoot(name = "Internal Storage", dir = primary, isRemovable = false))
         }
 
-        // Discover secondary/SD card roots via externalFilesDirs
         context.getExternalFilesDirs(null)
             .drop(1)
             .filterNotNull()
@@ -75,6 +87,80 @@ class LocalFileDataSource(private val context: Context) {
             AppLogger.e("LocalFileDataSource", "Error listing $path", e)
             AppResult.Failure(ErrorReason.IO_ERROR, e.message)
         }
+    }
+
+    suspend fun listQuickFilter(
+        rootPath: String,
+        filter: QuickFilter,
+        showHidden: Boolean,
+        maxResults: Int = 300
+    ): AppResult<List<FileItem>> = withContext(Dispatchers.IO) {
+        val root = File(rootPath)
+        if (!root.exists()) return@withContext AppResult.Failure(ErrorReason.NOT_FOUND, rootPath)
+
+        val sevenDaysAgoMs = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        val results = mutableListOf<FileItem>()
+        val queue = ArrayDeque<File>()
+        queue.add(root)
+
+        try {
+            while (queue.isNotEmpty() && results.size < maxResults) {
+                coroutineContext.ensureActive()
+                val dir = queue.removeFirst()
+                if (dir.name == ".VM_Trash" || dir.absolutePath.endsWith("/Android/data")) continue
+                val children = dir.listFiles() ?: continue
+                for (child in children) {
+                    if (!showHidden && child.isHidden) continue
+                    if (child.isDirectory) {
+                        queue.addLast(child)
+                    } else {
+                        val item = child.toFileItem()
+                        val matches = when (filter) {
+                            QuickFilter.RECENT -> item.lastModifiedMs >= sevenDaysAgoMs
+                            QuickFilter.IMAGE -> item.category == FileCategory.IMAGE
+                            QuickFilter.VIDEO -> item.category == FileCategory.VIDEO
+                            QuickFilter.AUDIO -> item.category == FileCategory.AUDIO
+                            QuickFilter.DOCUMENT -> item.category == FileCategory.DOCUMENT
+                            QuickFilter.APK -> item.category == FileCategory.APK
+                            QuickFilter.ARCHIVE -> item.category == FileCategory.ARCHIVE
+                        }
+                        if (matches) {
+                            results.add(item)
+                            if (results.size >= maxResults) break
+                        }
+                    }
+                }
+            }
+            AppResult.Success(results.sortedByDescending { it.lastModifiedMs })
+        } catch (e: Exception) {
+            AppLogger.e("LocalFileDataSource", "Quick filter failed", e)
+            AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+        }
+    }
+
+    suspend fun calculateFolderSize(path: String): Pair<Long, Int> = withContext(Dispatchers.IO) {
+        val root = File(path)
+        if (!root.exists()) return@withContext 0L to 0
+        if (!root.isDirectory) return@withContext root.length() to 1
+
+        var totalBytes = 0L
+        var itemCount = 0
+        val queue = ArrayDeque<File>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            coroutineContext.ensureActive()
+            val current = queue.removeFirst()
+            val children = current.listFiles() ?: continue
+            for (child in children) {
+                itemCount++
+                if (child.isDirectory) {
+                    queue.addLast(child)
+                } else {
+                    totalBytes += child.length()
+                }
+            }
+        }
+        totalBytes to itemCount
     }
 
     suspend fun createFolder(parentPath: String, name: String): AppResult<FileItem> = withContext(Dispatchers.IO) {
@@ -336,8 +422,7 @@ class LocalFileDataSource(private val context: Context) {
     }
 
     private fun buildComparator(field: SortField, order: SortOrder): Comparator<FileItem> {
-        val base = Comparator<FileItem> { a, b ->
-            // Folders always come first like MiXplorer
+        return Comparator { a, b ->
             if (a.isDirectory != b.isDirectory) {
                 return@Comparator if (a.isDirectory) -1 else 1
             }
@@ -349,7 +434,6 @@ class LocalFileDataSource(private val context: Context) {
             }
             if (order == SortOrder.ASCENDING) cmp else -cmp
         }
-        return base
     }
 
     companion object {
