@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.vm.fileexplorer.core.common.AppResult
 import com.vm.fileexplorer.core.common.ErrorReason
 import com.vm.fileexplorer.core.common.UiState
+import com.vm.fileexplorer.data.filesystem.BatchRenameEngine
+import com.vm.fileexplorer.data.filesystem.BatchRenameRule
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.SortField
@@ -465,6 +467,26 @@ class ExplorerViewModel(
             when (val res = fileRepository.createFile(parent, name)) {
                 is AppResult.Success -> refreshAllPanes()
                 is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
+            }
+        }
+    }
+
+    fun batchRename(items: List<FileItem>, rule: BatchRenameRule) {
+        dismissDialog()
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            val plan = BatchRenameEngine.previewRenames(items, rule)
+            var renamedCount = 0
+            for ((item, newName) in plan) {
+                if (newName != item.name && newName.isNotBlank()) {
+                    val res = fileRepository.rename(item.path, newName)
+                    if (res is AppResult.Success) renamedCount++
+                }
+            }
+            clearSelection()
+            loadDirectory(_uiState.value.currentPath)
+            if (renamedCount > 0) {
+                emitMessage(UiMessage.Resource(R.string.batch_rename_done, listOf(renamedCount)))
             }
         }
     }

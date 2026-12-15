@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +53,10 @@ import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
+import com.vm.fileexplorer.data.filesystem.BatchRenameEngine
+import com.vm.fileexplorer.data.filesystem.BatchRenameRule
 import com.vm.fileexplorer.data.filesystem.FileItem
+import com.vm.fileexplorer.data.filesystem.RenameCaseMode
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.ViewMode
@@ -428,4 +435,125 @@ private fun PropertyRow(label: String, value: String) {
         Text(text = label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
         Text(text = value, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
     }
+}
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BatchRenameDialog(
+    items: List<FileItem>,
+    onConfirm: (BatchRenameRule) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    var findText by remember { mutableStateOf("") }
+    var replaceText by remember { mutableStateOf("") }
+    var prefix by remember { mutableStateOf("") }
+    var suffix by remember { mutableStateOf("") }
+    var addNumbering by remember { mutableStateOf(false) }
+    var caseMode by remember { mutableStateOf(RenameCaseMode.NONE) }
+
+    val rule = BatchRenameRule(
+        findText = findText,
+        replaceText = replaceText,
+        prefix = prefix,
+        suffix = suffix,
+        addNumbering = addNumbering,
+        caseMode = caseMode
+    )
+    val preview = remember(items, rule) {
+        BatchRenameEngine.previewRenames(items.take(3), rule)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.batch_rename_title, items.size)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(VmDimens.space2)
+            ) {
+                OutlinedTextField(
+                    value = findText,
+                    onValueChange = { findText = it },
+                    label = { Text(stringResource(R.string.batch_rename_find)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = replaceText,
+                    onValueChange = { replaceText = it },
+                    label = { Text(stringResource(R.string.batch_rename_replace)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+                    OutlinedTextField(
+                        value = prefix,
+                        onValueChange = { prefix = it },
+                        label = { Text(stringResource(R.string.batch_rename_prefix)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = suffix,
+                        onValueChange = { suffix = it },
+                        label = { Text(stringResource(R.string.batch_rename_suffix)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = addNumbering,
+                        onCheckedChange = { addNumbering = it }
+                    )
+                    Text(
+                        text = stringResource(R.string.batch_rename_numbering),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textPrimary
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space1),
+                    verticalArrangement = Arrangement.spacedBy(VmDimens.space1)
+                ) {
+                    listOf(
+                        RenameCaseMode.NONE to R.string.batch_rename_case_none,
+                        RenameCaseMode.LOWER to R.string.batch_rename_case_lower,
+                        RenameCaseMode.UPPER to R.string.batch_rename_case_upper,
+                        RenameCaseMode.TITLE to R.string.batch_rename_case_title
+                    ).forEach { (mode, labelRes) ->
+                        FilterChip(
+                            selected = caseMode == mode,
+                            onClick = { caseMode = mode },
+                            label = { Text(stringResource(labelRes)) }
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.batch_rename_preview),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
+                preview.forEach { (item, newName) ->
+                    Text(
+                        text = "${item.name} → $newName",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.primary
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(rule) }) {
+                Text(stringResource(R.string.batch_rename_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }

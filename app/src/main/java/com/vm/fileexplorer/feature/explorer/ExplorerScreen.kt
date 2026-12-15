@@ -504,6 +504,10 @@ fun ExplorerScreen(
                             IconButton(onClick = { viewModel.openProperties(singleItem) }) {
                                 Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.explorer_action_properties))
                             }
+                        } else if (selectedItems.size >= 2 && !isVirtualZip && !isTrashMode && !isQuickFilter) {
+                            IconButton(onClick = { viewModel.showDialog(ExplorerDialog.BatchRename(selectedItems)) }) {
+                                Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
+                            }
                         }
                     }
                 }
@@ -693,6 +697,11 @@ fun ExplorerScreen(
             title = stringResource(R.string.dialog_rename_title),
             initialValue = dlg.item.name,
             onConfirm = { newName -> viewModel.renameItem(dlg.item, newName) },
+            onDismiss = viewModel::dismissDialog
+        )
+        is ExplorerDialog.BatchRename -> BatchRenameDialog(
+            items = dlg.items,
+            onConfirm = { rule -> viewModel.batchRename(dlg.items, rule) },
             onDismiss = viewModel::dismissDialog
         )
         is ExplorerDialog.ZipName -> ZipCreateDialog(

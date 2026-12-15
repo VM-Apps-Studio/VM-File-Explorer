@@ -296,4 +296,18 @@
     <string name="wifi_share_copy_url">Copy URL</string>
     <string name="wifi_share_url_copied">Server URL copied</string>
     <string name="wifi_share_no_ip">Connect to Wi-Fi or Hotspot to share</string>
+    <!-- Option 6: Batch Rename & Power-User Polish -->
+    <string name="batch_rename_title">Batch Rename (%1$d items)</string>
+    <string name="batch_rename_find">Find text</string>
+    <string name="batch_rename_replace">Replace with</string>
+    <string name="batch_rename_prefix">Prefix</string>
+    <string name="batch_rename_suffix">Suffix</string>
+    <string name="batch_rename_numbering">Add numbering (01, 02…)</string>
+    <string name="batch_rename_case_none">Keep Case</string>
+    <string name="batch_rename_case_lower">lowercase</string>
+    <string name="batch_rename_case_upper">UPPERCASE</string>
+    <string name="batch_rename_case_title">Title Case</string>
+    <string name="batch_rename_preview">Preview</string>
+    <string name="batch_rename_apply">Rename All</string>
+    <string name="batch_rename_done">Renamed %1$d item(s)</string>
 </resources>

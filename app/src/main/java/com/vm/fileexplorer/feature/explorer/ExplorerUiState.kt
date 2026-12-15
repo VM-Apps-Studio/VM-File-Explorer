@@ -26,6 +26,7 @@ sealed interface ExplorerDialog {
     data object NewFolder : ExplorerDialog
     data object NewFile : ExplorerDialog
     data class Rename(val item: FileItem) : ExplorerDialog
+    data class BatchRename(val items: List<FileItem>) : ExplorerDialog
     data class DeleteConfirm(val paths: List<String>) : ExplorerDialog
     data class DeleteZipEntriesConfirm(val paths: List<String>) : ExplorerDialog
     data object EmptyTrashConfirm : ExplorerDialog

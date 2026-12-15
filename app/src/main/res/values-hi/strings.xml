@@ -296,4 +296,18 @@
     <string name="wifi_share_copy_url">URL कॉपी करें</string>
     <string name="wifi_share_url_copied">सर्वर URL कॉपी हो गया</string>
     <string name="wifi_share_no_ip">शेयर करने के लिए वाई-फ़ाई या हॉटस्पॉट से जुड़ें</string>
+    <!-- Option 6: बैच रीनेम और पावर-यूज़र पॉलिश -->
+    <string name="batch_rename_title">बैच रीनेम (%1$d आइटम)</string>
+    <string name="batch_rename_find">खोजें</string>
+    <string name="batch_rename_replace">इससे बदलें</string>
+    <string name="batch_rename_prefix">आगे जोड़ें (Prefix)</string>
+    <string name="batch_rename_suffix">पीछे जोड़ें (Suffix)</string>
+    <string name="batch_rename_numbering">नंबरिंग जोड़ें (01, 02…)</string>
+    <string name="batch_rename_case_none">मूल केस</string>
+    <string name="batch_rename_case_lower">छोटे अक्षर</string>
+    <string name="batch_rename_case_upper">बड़े अक्षर</string>
+    <string name="batch_rename_case_title">टाइटल केस</string>
+    <string name="batch_rename_preview">प्रीव्यू</string>
+    <string name="batch_rename_apply">सभी बदलें</string>
+    <string name="batch_rename_done">%1$d आइटम का नाम बदला गया</string>
 </resources>
