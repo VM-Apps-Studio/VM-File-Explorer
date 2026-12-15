@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VM File Explorer</string>
+
+    <!-- Navigation & Common -->
+    <string name="nav_back">Back</string>
+    <string name="nav_menu">Open navigation drawer</string>
+    <string name="action_reset_defaults">Reset to default</string>
+    <string name="action_open_appearance">Appearance &amp; Theme</string>
+    <string name="action_open_gallery">Component Gallery (Debug)</string>
+    <string name="action_open_analyzer">Storage Analyzer</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_save">Save</string>
+    <string name="action_close">Close</string>
+    <string name="action_grant_permission">Grant Storage Access</string>
+
+    <!-- Explorer -->
+    <string name="explorer_title">VM File Explorer</string>
+    <string name="explorer_new_tab">New tab</string>
+    <string name="explorer_close_tab">Close tab</string>
+    <string name="explorer_search_hint">Search in current folder…</string>
+    <string name="explorer_search_cd">Search files</string>
+    <string name="explorer_sort_view_cd">Sort and view options</string>
+    <string name="explorer_more_cd">More options</string>
+    <string name="explorer_new_item_cd">Create folder or file</string>
+    <string name="explorer_selected_count">%1$d selected</string>
+    <string name="explorer_select_all">Select all</string>
+    <string name="explorer_clear_selection">Clear selection</string>
+    <string name="explorer_action_copy">Copy</string>
+    <string name="explorer_action_cut">Move</string>
+    <string name="explorer_action_paste">Paste</string>
+    <string name="explorer_action_delete">Delete</string>
+    <string name="explorer_action_rename">Rename</string>
+    <string name="explorer_action_zip">Compress (ZIP)</string>
+    <string name="explorer_action_extract">Extract ZIP here</string>
+    <string name="explorer_action_properties">Properties</string>
+    <string name="explorer_action_bookmark">Pin bookmark</string>
+    <string name="explorer_clipboard_ready">%1$d item(s) ready to paste</string>
+
+    <!-- Drawer -->
+    <string name="drawer_storage_section">Storage</string>
+    <string name="drawer_bookmarks_section">Bookmarks</string>
+    <string name="drawer_tools_section">Tools &amp; Settings</string>
+    <string name="drawer_free_space">%1$s free of %2$s</string>
+    <string name="drawer_remove_bookmark">Remove bookmark</string>
+
+    <!-- Sort & View Sheet -->
+    <string name="sheet_sort_view_title">View &amp; Sort</string>
+    <string name="sheet_view_mode">View Mode</string>
+    <string name="view_mode_list">List</string>
+    <string name="view_mode_compact">Compact</string>
+    <string name="view_mode_grid">Grid</string>
+    <string name="sheet_sort_by">Sort By</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_date">Date</string>
+    <string name="sort_size">Size</string>
+    <string name="sort_type">Type</string>
+    <string name="sort_order_asc">Ascending</string>
+    <string name="sort_order_desc">Descending</string>
+    <string name="sheet_show_hidden">Show hidden files</string>
+
+    <!-- Properties Dialog -->
+    <string name="properties_title">Properties</string>
+    <string name="properties_name">Name</string>
+    <string name="properties_path">Path</string>
+    <string name="properties_size">Size</string>
+    <string name="properties_modified">Modified</string>
+    <string name="properties_type">Type</string>
+    <string name="properties_folder">Folder</string>
+
+    <!-- Viewer -->
+    <string name="viewer_title">File Viewer</string>
+    <string name="viewer_copy_text">Copy text</string>
+    <string name="viewer_copied_msg">Copied to clipboard</string>
+    <string name="viewer_truncated_note">Preview limited to first 512 KB</string>
+    <string name="viewer_unsupported">Preview not available for this file type.</string>
+
+    <!-- Storage Analyzer -->
+    <string name="analyzer_title">Storage Analyzer</string>
+    <string name="analyzer_overview_title">Storage Usage</string>
+    <string name="analyzer_used_of">%1$s used of %2$s</string>
+    <string name="analyzer_categories_title">By Category</string>
+    <string name="analyzer_large_files_title">Large Files (10 MB+)</string>
+    <string name="analyzer_no_large_files">No files larger than 10 MB found</string>
+    <string name="cat_images">Images</string>
+    <string name="cat_videos">Videos</string>
+    <string name="cat_audio">Audio</string>
+    <string name="cat_documents">Documents</string>
+    <string name="cat_apks">APKs</string>
+    <string name="cat_archives">Archives</string>
+    <string name="cat_code">Code &amp; Logs</string>
+    <string name="cat_other">Other</string>
+
+    <!-- Storage & Permissions -->
+    <string name="permission_storage_title">Storage access needed</string>
+    <string name="permission_storage_rationale">VM File Explorer needs All Files Access to browse folders, manage files, and extract ZIP archives on your device. Everything stays 100% offline.</string>
+    <string name="state_loading">Loading files…</string>
+    <string name="state_empty_folder">This folder is empty</string>
+    <string name="state_empty_search">No matching files found</string>
+    <string name="state_error_generic">Something went wrong while accessing files</string>
+    <string name="state_error_permission">Permission denied for this location</string>
+    <string name="state_error_not_found">File or folder not found</string>
+    <string name="item_selected_cd">%1$s, selected</string>
+    <string name="folder_items_count">%1$s items</string>
+
+    <!-- File Operations & Dialogs -->
+    <string name="dialog_new_folder_title">New Folder</string>
+    <string name="dialog_new_file_title">New File</string>
+    <string name="dialog_rename_title">Rename</string>
+    <string name="dialog_zip_title">Create ZIP Archive</string>
+    <string name="dialog_name_label">Name</string>
+    <string name="dialog_name_empty_error">Name cannot be empty</string>
+    <string name="dialog_name_invalid_error">Name cannot contain / or \\</string>
+    <string name="dialog_delete_title">Delete selected items?</string>
+    <string name="dialog_delete_body">This will permanently delete %1$d item(s). This action cannot be undone.</string>
+    <string name="dialog_delete_confirm">Delete</string>
+    <string name="progress_working">Working…</string>
+    <string name="progress_count">%1$d / %2$d done</string>
+    <string name="msg_operation_success">Completed (%1$d item(s))</string>
+    <string name="msg_zip_created">ZIP archive created</string>
+    <string name="msg_zip_extracted">Extracted %1$d file(s)</string>
+    <string name="msg_bookmark_added">Bookmark pinned</string>
+
+    <!-- Appearance Settings -->
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_section_mode">Theme Mode</string>
+    <string name="appearance_mode_system">System</string>
+    <string name="appearance_mode_light">Light</string>
+    <string name="appearance_mode_dark">Dark</string>
+    <string name="appearance_amoled_title">AMOLED Pure Black</string>
+    <string name="appearance_amoled_subtitle">Use pure black surfaces when Dark mode is active</string>
+
+    <string name="appearance_section_accent">Accent Color</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_saffron">Saffron</string>
+    <string name="accent_rose">Rose</string>
+    <string name="accent_selected_cd">%1$s accent, selected</string>
+    <string name="accent_unselected_cd">%1$s accent</string>
+
+    <string name="appearance_section_text_size">Text Size</string>
+    <string name="text_size_small">Small</string>
+    <string name="text_size_default">Default</string>
+    <string name="text_size_large">Large</string>
+    <string name="text_size_preview_sample">Internal Storage • आंतरिक स्टोरेज — 1,00,000 files</string>
+
+    <string name="appearance_section_language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_english">English</string>
+    <string name="language_hindi">हिन्दी (Hindi)</string>
+
+    <string name="appearance_section_preview">Live Preview</string>
+    <string name="preview_light_label">Light</string>
+    <string name="preview_dark_label">Dark</string>
+    <string name="preview_card_title">Downloads</string>
+    <string name="preview_card_subtitle">24 items • 1.2 GB</string>
+    <string name="preview_chip_label">ZIP</string>
+    <string name="preview_button_label">Open</string>
+    <string name="preview_input_placeholder">Search files…</string>
+
+    <!-- Component Gallery -->
+    <string name="gallery_title">Component Gallery</string>
+    <string name="gallery_subtitle">Debug verification for Light, Dark, AMOLED, and all 6 accents</string>
+    <string name="gallery_section_buttons">Buttons &amp; Actions</string>
+    <string name="gallery_btn_primary">Primary</string>
+    <string name="gallery_btn_secondary">Secondary</string>
+    <string name="gallery_btn_text">Text</string>
+    <string name="gallery_btn_disabled">Disabled</string>
+    <string name="gallery_section_inputs">Inputs &amp; Controls</string>
+    <string name="gallery_search_label">Search files</string>
+    <string name="gallery_text_label">Folder name</string>
+    <string name="gallery_text_error">Folder name cannot contain /</string>
+    <string name="gallery_switch_label">Show hidden files</string>
+    <string name="gallery_checkbox_label">Select all items</string>
+    <string name="gallery_section_status">Status &amp; Badges</string>
+    <string name="gallery_status_success">Copied 12 files</string>
+    <string name="gallery_status_warning">Low storage space</string>
+    <string name="gallery_status_error">Permission denied</string>
+    <string name="gallery_status_info">Extracting archive…</string>
+    <string name="gallery_section_states">Screen States</string>
+    <string name="gallery_state_empty">No files in this folder</string>
+    <string name="gallery_state_loading">Scanning storage…</string>
+    <string name="gallery_dialog_trigger">Show Confirm Dialog</string>
+    <string name="gallery_dialog_title">Delete selected files?</string>
+    <string name="gallery_dialog_body">This action will move 3 items to Trash.</string>
+    <string name="gallery_dialog_confirm">Delete</string>
+    <string name="gallery_dialog_cancel">Cancel</string>
+</resources>

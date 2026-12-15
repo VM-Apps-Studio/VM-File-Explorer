@@ -1,0 +1,224 @@
+package com.vm.fileexplorer.core.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import com.vm.fileexplorer.R
+import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.ThemePreferences
+import com.vm.fileexplorer.core.ui.theme.VmDimens
+import com.vm.fileexplorer.core.ui.theme.VmFileExplorerTheme
+import com.vm.fileexplorer.core.ui.theme.VmShapes
+import com.vm.fileexplorer.data.filesystem.FileCategory
+import com.vm.fileexplorer.data.filesystem.FileItem
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FileListRow(
+    item: FileItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    val colors = LocalVmColors.current
+    val selectedStateDesc = if (selected) stringResource(R.string.item_selected_cd, item.name) else ""
+    val rowBg = if (selected) colors.surfaceVariant else colors.surface
+    val borderColor = if (selected) colors.primary else colors.outline
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = VmDimens.minTouchTarget)
+            .clip(VmShapes.medium)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics {
+                if (selected) stateDescription = selectedStateDesc
+            }
+            .alpha(if (item.isHidden) 0.72f else 1f),
+        shape = VmShapes.medium,
+        color = rowBg,
+        border = if (selected) BorderStroke(VmDimens.borderWidth, borderColor) else null
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = VmDimens.space3,
+                    vertical = if (compact) VmDimens.space2 else VmDimens.space3
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(if (compact) VmDimens.space8 else VmDimens.space10)
+                    .clip(CircleShape)
+                    .background(if (selected) colors.primary else colors.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
+                    contentDescription = null,
+                    tint = if (selected) colors.onPrimary else if (item.isDirectory) colors.primary else colors.textSecondary,
+                    modifier = Modifier.size(if (compact) VmDimens.iconCompact else VmDimens.iconDefault)
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.name,
+                    style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val meta = if (item.isDirectory) {
+                    val countText = item.childCount?.let {
+                        stringResource(R.string.folder_items_count, FileFormatters.formatIndianCount(it))
+                    } ?: ""
+                    listOf(countText, FileFormatters.formatDate(item.lastModifiedMs))
+                        .filter { it.isNotEmpty() }
+                        .joinToString(" • ")
+                } else {
+                    "${FileFormatters.formatBytes(item.sizeBytes)} • ${FileFormatters.formatDate(item.lastModifiedMs)}"
+                }
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FileGridTile(
+    item: FileItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalVmColors.current
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(VmShapes.medium)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .alpha(if (item.isHidden) 0.72f else 1f),
+        shape = VmShapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) colors.surfaceVariant else colors.surface
+        ),
+        border = BorderStroke(
+            width = if (selected) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
+            color = if (selected) colors.primary else colors.outline
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(VmDimens.space3),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(VmDimens.space12)
+                    .clip(CircleShape)
+                    .background(if (selected) colors.primary else colors.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
+                    contentDescription = null,
+                    tint = if (selected) colors.onPrimary else if (item.isDirectory) colors.primary else colors.textSecondary,
+                    modifier = Modifier.size(VmDimens.iconDefault)
+                )
+            }
+            Spacer(modifier = Modifier.height(VmDimens.space2))
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(VmDimens.space1))
+            Text(
+                text = if (item.isDirectory) {
+                    item.childCount?.let {
+                        stringResource(R.string.folder_items_count, FileFormatters.formatIndianCount(it))
+                    } ?: ""
+                } else {
+                    FileFormatters.formatBytes(item.sizeBytes)
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun FileListRowPreview() {
+    VmFileExplorerTheme(preferences = ThemePreferences()) {
+        Column(
+            modifier = Modifier.padding(VmDimens.space3),
+            verticalArrangement = Arrangement.spacedBy(VmDimens.space2)
+        ) {
+            FileListRow(
+                item = FileItem("Downloads", "/storage/emulated/0/Downloads", true, 0L, 1734240000000L, "", false, FileCategory.FOLDER, 24),
+                selected = false,
+                onClick = {},
+                onLongClick = {}
+            )
+            FileListRow(
+                item = FileItem("backup_2026.zip", "/storage/emulated/0/backup_2026.zip", false, 15_400_000L, 1734240000000L, "zip", false, FileCategory.ARCHIVE),
+                selected = true,
+                onClick = {},
+                onLongClick = {}
+            )
+        }
+    }
+}

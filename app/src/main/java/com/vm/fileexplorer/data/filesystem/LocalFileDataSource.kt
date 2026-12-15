@@ -1,0 +1,384 @@
+package com.vm.fileexplorer.data.filesystem
+
+import android.content.Context
+import android.os.Environment
+import android.os.StatFs
+import com.vm.fileexplorer.core.common.AppLogger
+import com.vm.fileexplorer.core.common.AppResult
+import com.vm.fileexplorer.core.common.ErrorReason
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.util.Locale
+import kotlin.coroutines.coroutineContext
+
+class LocalFileDataSource(private val context: Context) {
+
+    fun getPrimaryRootPath(): String =
+        Environment.getExternalStorageDirectory().absolutePath
+
+    suspend fun getStorageRoots(): List<StorageRoot> = withContext(Dispatchers.IO) {
+        val roots = mutableListOf<StorageRoot>()
+        val primary = Environment.getExternalStorageDirectory()
+        if (primary.exists()) {
+            roots.add(buildStorageRoot(name = "Internal Storage", dir = primary, isRemovable = false))
+        }
+
+        // Discover secondary/SD card roots via externalFilesDirs
+        context.getExternalFilesDirs(null)
+            .drop(1)
+            .filterNotNull()
+            .forEachIndexed { index, appDir ->
+                val volumeRoot = extractVolumeRoot(appDir)
+                if (volumeRoot != null && volumeRoot.exists() && roots.none { it.path == volumeRoot.absolutePath }) {
+                    roots.add(
+                        buildStorageRoot(
+                            name = "SD Card ${index + 1}",
+                            dir = volumeRoot,
+                            isRemovable = true
+                        )
+                    )
+                }
+            }
+        roots
+    }
+
+    suspend fun listDirectory(
+        path: String,
+        showHidden: Boolean,
+        sortField: SortField,
+        sortOrder: SortOrder
+    ): AppResult<List<FileItem>> = withContext(Dispatchers.IO) {
+        try {
+            val dir = File(path)
+            if (!dir.exists()) return@withContext AppResult.Failure(ErrorReason.NOT_FOUND, path)
+            if (!dir.canRead()) return@withContext AppResult.Failure(ErrorReason.PERMISSION_DENIED, path)
+
+            val raw = dir.listFiles()
+                ?: return@withContext AppResult.Failure(ErrorReason.PERMISSION_DENIED, path)
+
+            val items = raw
+                .asSequence()
+                .filter { showHidden || !it.isHidden }
+                .map { it.toFileItem() }
+                .sortedWith(buildComparator(sortField, sortOrder))
+                .toList()
+
+            AppResult.Success(items)
+        } catch (se: SecurityException) {
+            AppLogger.w("LocalFileDataSource", "Permission denied listing $path", se)
+            AppResult.Failure(ErrorReason.PERMISSION_DENIED, se.message)
+        } catch (e: Exception) {
+            AppLogger.e("LocalFileDataSource", "Error listing $path", e)
+            AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+        }
+    }
+
+    suspend fun createFolder(parentPath: String, name: String): AppResult<FileItem> = withContext(Dispatchers.IO) {
+        val sanitized = name.trim()
+        if (sanitized.isEmpty() || sanitized.contains('/') || sanitized.contains('\\')) {
+            return@withContext AppResult.Failure(ErrorReason.INVALID_INPUT, name)
+        }
+        val target = File(parentPath, sanitized)
+        if (target.exists()) {
+            return@withContext AppResult.Failure(ErrorReason.INVALID_INPUT, "Already exists")
+        }
+        if (target.mkdirs()) {
+            AppResult.Success(target.toFileItem())
+        } else {
+            AppResult.Failure(ErrorReason.IO_ERROR, "Could not create folder")
+        }
+    }
+
+    suspend fun createFile(parentPath: String, name: String): AppResult<FileItem> = withContext(Dispatchers.IO) {
+        val sanitized = name.trim()
+        if (sanitized.isEmpty() || sanitized.contains('/') || sanitized.contains('\\')) {
+            return@withContext AppResult.Failure(ErrorReason.INVALID_INPUT, name)
+        }
+        val target = File(parentPath, sanitized)
+        if (target.exists()) {
+            return@withContext AppResult.Failure(ErrorReason.INVALID_INPUT, "Already exists")
+        }
+        return@withContext try {
+            if (target.createNewFile()) {
+                AppResult.Success(target.toFileItem())
+            } else {
+                AppResult.Failure(ErrorReason.IO_ERROR, "Could not create file")
+            }
+        } catch (e: Exception) {
+            AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+        }
+    }
+
+    suspend fun rename(path: String, newName: String): AppResult<FileItem> = withContext(Dispatchers.IO) {
+        val sanitized = newName.trim()
+        if (sanitized.isEmpty() || sanitized.contains('/') || sanitized.contains('\\')) {
+            return@withContext AppResult.Failure(ErrorReason.INVALID_INPUT, newName)
+        }
+        val source = File(path)
+        if (!source.exists()) return@withContext AppResult.Failure(ErrorReason.NOT_FOUND, path)
+        val dest = File(source.parentFile, sanitized)
+        if (dest.exists()) return@withContext AppResult.Failure(ErrorReason.INVALID_INPUT, "Target exists")
+        if (source.renameTo(dest)) {
+            AppResult.Success(dest.toFileItem())
+        } else {
+            AppResult.Failure(ErrorReason.IO_ERROR, "Rename failed")
+        }
+    }
+
+    suspend fun deletePaths(
+        paths: List<String>,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<Int> = withContext(Dispatchers.IO) {
+        var deleted = 0
+        val total = paths.size
+        try {
+            paths.forEachIndexed { index, path ->
+                coroutineContext.ensureActive()
+                val file = File(path)
+                onProgress(FileOperationProgress(file.name, index + 1, total))
+                if (file.exists() && file.deleteRecursively()) {
+                    deleted++
+                }
+            }
+            AppResult.Success(deleted)
+        } catch (e: Exception) {
+            AppLogger.e("LocalFileDataSource", "Delete failed", e)
+            AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+        }
+    }
+
+    suspend fun copyOrMovePaths(
+        sourcePaths: List<String>,
+        destDirPath: String,
+        move: Boolean,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<Int> = withContext(Dispatchers.IO) {
+        val destDir = File(destDirPath)
+        if (!destDir.exists() || !destDir.isDirectory) {
+            return@withContext AppResult.Failure(ErrorReason.NOT_FOUND, destDirPath)
+        }
+        var count = 0
+        val total = sourcePaths.size
+        try {
+            sourcePaths.forEachIndexed { index, srcPath ->
+                coroutineContext.ensureActive()
+                val src = File(srcPath)
+                if (!src.exists()) return@forEachIndexed
+                onProgress(FileOperationProgress(src.name, index + 1, total))
+                val target = resolveUniqueTarget(destDir, src.name)
+                if (move && src.renameTo(target)) {
+                    count++
+                } else {
+                    copyRecursive(src, target)
+                    if (move) src.deleteRecursively()
+                    count++
+                }
+            }
+            AppResult.Success(count)
+        } catch (e: Exception) {
+            AppLogger.e("LocalFileDataSource", "Copy/Move failed", e)
+            AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+        }
+    }
+
+    suspend fun searchFiles(
+        rootPath: String,
+        query: String,
+        showHidden: Boolean,
+        maxResults: Int = 200
+    ): AppResult<List<FileItem>> = withContext(Dispatchers.IO) {
+        val trimmed = query.trim().lowercase(Locale.getDefault())
+        if (trimmed.isEmpty()) return@withContext AppResult.Success(emptyList())
+        val root = File(rootPath)
+        if (!root.exists()) return@withContext AppResult.Failure(ErrorReason.NOT_FOUND, rootPath)
+
+        val results = mutableListOf<FileItem>()
+        val queue = ArrayDeque<File>()
+        queue.add(root)
+
+        try {
+            while (queue.isNotEmpty() && results.size < maxResults) {
+                coroutineContext.ensureActive()
+                val current = queue.removeFirst()
+                val children = current.listFiles() ?: continue
+                for (child in children) {
+                    if (!showHidden && child.isHidden) continue
+                    if (child.name.lowercase(Locale.getDefault()).contains(trimmed)) {
+                        results.add(child.toFileItem())
+                        if (results.size >= maxResults) break
+                    }
+                    if (child.isDirectory) {
+                        queue.addLast(child)
+                    }
+                }
+            }
+            AppResult.Success(results)
+        } catch (e: Exception) {
+            AppLogger.e("LocalFileDataSource", "Search failed", e)
+            AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+        }
+    }
+
+    suspend fun analyzeStorage(rootPath: String, maxLargeFiles: Int = 20): AppResult<StorageBreakdown> =
+        withContext(Dispatchers.IO) {
+            try {
+                val root = File(rootPath)
+                if (!root.exists()) return@withContext AppResult.Failure(ErrorReason.NOT_FOUND, rootPath)
+
+                val statFs = StatFs(root.absolutePath)
+                val totalBytes = statFs.totalBytes
+                val freeBytes = statFs.availableBytes
+                val usedBytes = (totalBytes - freeBytes).coerceAtLeast(0L)
+
+                val bytesByCat = mutableMapOf<FileCategory, Long>()
+                val countByCat = mutableMapOf<FileCategory, Int>()
+                val largeFiles = mutableListOf<FileItem>()
+
+                val queue = ArrayDeque<File>()
+                queue.add(root)
+                while (queue.isNotEmpty()) {
+                    coroutineContext.ensureActive()
+                    val dir = queue.removeFirst()
+                    val children = dir.listFiles() ?: continue
+                    for (child in children) {
+                        if (child.isDirectory) {
+                            queue.addLast(child)
+                        } else {
+                            val item = child.toFileItem()
+                            bytesByCat[item.category] = (bytesByCat[item.category] ?: 0L) + item.sizeBytes
+                            countByCat[item.category] = (countByCat[item.category] ?: 0) + 1
+                            if (item.sizeBytes >= 10L * 1024 * 1024) {
+                                largeFiles.add(item)
+                            }
+                        }
+                    }
+                }
+
+                val categories = bytesByCat.entries
+                    .map { (cat, bytes) ->
+                        StorageCategoryStat(cat, bytes, countByCat[cat] ?: 0)
+                    }
+                    .sortedByDescending { it.bytes }
+
+                val topLarge = largeFiles
+                    .sortedByDescending { it.sizeBytes }
+                    .take(maxLargeFiles)
+
+                AppResult.Success(
+                    StorageBreakdown(
+                        totalBytes = totalBytes,
+                        freeBytes = freeBytes,
+                        usedBytes = usedBytes,
+                        categories = categories,
+                        largeFiles = topLarge
+                    )
+                )
+            } catch (e: Exception) {
+                AppLogger.e("LocalFileDataSource", "Storage analysis failed", e)
+                AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+            }
+        }
+
+    private fun copyRecursive(src: File, dest: File) {
+        if (src.isDirectory) {
+            if (!dest.exists()) dest.mkdirs()
+            src.listFiles()?.forEach { child ->
+                copyRecursive(child, File(dest, child.name))
+            }
+        } else {
+            dest.parentFile?.mkdirs()
+            FileInputStream(src).use { input ->
+                FileOutputStream(dest).use { output ->
+                    input.copyTo(output, bufferSize = 16 * 1024)
+                }
+            }
+        }
+    }
+
+    private fun resolveUniqueTarget(destDir: File, originalName: String): File {
+        var candidate = File(destDir, originalName)
+        if (!candidate.exists()) return candidate
+        val dotIndex = originalName.lastIndexOf('.')
+        val base = if (dotIndex > 0) originalName.substring(0, dotIndex) else originalName
+        val ext = if (dotIndex > 0) originalName.substring(dotIndex) else ""
+        var counter = 1
+        while (candidate.exists()) {
+            candidate = File(destDir, "$base ($counter)$ext")
+            counter++
+        }
+        return candidate
+    }
+
+    private fun buildStorageRoot(name: String, dir: File, isRemovable: Boolean): StorageRoot {
+        return try {
+            val stat = StatFs(dir.absolutePath)
+            StorageRoot(
+                name = name,
+                path = dir.absolutePath,
+                totalBytes = stat.totalBytes,
+                freeBytes = stat.availableBytes,
+                isRemovable = isRemovable
+            )
+        } catch (_: Exception) {
+            StorageRoot(name = name, path = dir.absolutePath, totalBytes = 0L, freeBytes = 0L, isRemovable = isRemovable)
+        }
+    }
+
+    private fun extractVolumeRoot(appDir: File): File? {
+        val path = appDir.absolutePath
+        val marker = "/Android/data/"
+        val idx = path.indexOf(marker)
+        return if (idx > 0) File(path.substring(0, idx)) else null
+    }
+
+    private fun buildComparator(field: SortField, order: SortOrder): Comparator<FileItem> {
+        val base = Comparator<FileItem> { a, b ->
+            // Folders always come first like MiXplorer
+            if (a.isDirectory != b.isDirectory) {
+                return@Comparator if (a.isDirectory) -1 else 1
+            }
+            val cmp = when (field) {
+                SortField.NAME -> a.name.compareTo(b.name, ignoreCase = true)
+                SortField.DATE -> a.lastModifiedMs.compareTo(b.lastModifiedMs)
+                SortField.SIZE -> a.sizeBytes.compareTo(b.sizeBytes)
+                SortField.TYPE -> a.extension.compareTo(b.extension, ignoreCase = true)
+            }
+            if (order == SortOrder.ASCENDING) cmp else -cmp
+        }
+        return base
+    }
+
+    companion object {
+        fun File.toFileItem(): FileItem {
+            val ext = if (isDirectory) "" else extension.lowercase(Locale.ROOT)
+            val category = if (isDirectory) FileCategory.FOLDER else detectCategory(ext)
+            val children = if (isDirectory && canRead()) list()?.size else null
+            return FileItem(
+                name = name,
+                path = absolutePath,
+                isDirectory = isDirectory,
+                sizeBytes = if (isDirectory) 0L else length(),
+                lastModifiedMs = lastModified(),
+                extension = ext,
+                isHidden = isHidden,
+                category = category,
+                childCount = children
+            )
+        }
+
+        fun detectCategory(ext: String): FileCategory = when (ext.lowercase(Locale.ROOT)) {
+            "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "svg" -> FileCategory.IMAGE
+            "mp4", "mkv", "avi", "mov", "webm", "3gp" -> FileCategory.VIDEO
+            "mp3", "wav", "ogg", "flac", "aac", "m4a" -> FileCategory.AUDIO
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "csv", "rtf" -> FileCategory.DOCUMENT
+            "apk", "apks", "xapk" -> FileCategory.APK
+            "zip", "rar", "7z", "tar", "gz", "mic" -> FileCategory.ARCHIVE
+            "kt", "java", "py", "js", "ts", "json", "xml", "html", "css", "sh", "yml", "yaml", "log" -> FileCategory.CODE
+            else -> FileCategory.OTHER
+        }
+    }
+}

@@ -1,0 +1,657 @@
+package com.vm.fileexplorer.feature.explorer
+
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.NoteAdd
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vm.fileexplorer.R
+import com.vm.fileexplorer.core.common.ErrorReason
+import com.vm.fileexplorer.core.common.UiState
+import com.vm.fileexplorer.core.ui.components.ConfirmActionDialog
+import com.vm.fileexplorer.core.ui.components.EmptyStateView
+import com.vm.fileexplorer.core.ui.components.ErrorStateView
+import com.vm.fileexplorer.core.ui.components.FileGridTile
+import com.vm.fileexplorer.core.ui.components.FileListRow
+import com.vm.fileexplorer.core.ui.components.LoadingStateView
+import com.vm.fileexplorer.core.ui.components.OperationProgressDialog
+import com.vm.fileexplorer.core.ui.components.PermissionRequiredView
+import com.vm.fileexplorer.core.ui.components.TextInputDialog
+import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.VmDimens
+import com.vm.fileexplorer.data.filesystem.FileItem
+import com.vm.fileexplorer.data.filesystem.StoragePermissionHelper
+import com.vm.fileexplorer.data.filesystem.ViewMode
+import kotlinx.coroutines.launch
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExplorerScreen(
+    viewModel: ExplorerViewModel,
+    permissionHelper: StoragePermissionHelper,
+    onOpenFile: (FileItem) -> Unit,
+    onOpenAnalyzer: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onOpenGallery: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = LocalVmColors.current
+    val context = LocalContext.current
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var showCreateMenu by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+
+    val settingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        viewModel.refreshPermissionAndLoad()
+    }
+
+    val legacyPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        viewModel.refreshPermissionAndLoad()
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshPermissionAndLoad()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    BackHandler(enabled = state.selectedPaths.isNotEmpty() || state.isSearchActive || drawerState.isOpen) {
+        when {
+            drawerState.isOpen -> scope.launch { drawerState.close() }
+            state.selectedPaths.isNotEmpty() -> viewModel.clearSelection()
+            state.isSearchActive -> viewModel.toggleSearch(false)
+        }
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ExplorerDrawerContent(
+                currentPath = state.activeTab?.currentPath,
+                storageRoots = state.storageRoots,
+                bookmarks = state.bookmarks,
+                onSelectPath = { path ->
+                    scope.launch { drawerState.close() }
+                    viewModel.navigateTo(path)
+                },
+                onRemoveBookmark = viewModel::removeBookmark,
+                onOpenAnalyzer = {
+                    scope.launch { drawerState.close() }
+                    onOpenAnalyzer()
+                },
+                onOpenAppearance = {
+                    scope.launch { drawerState.close() }
+                    onOpenAppearance()
+                },
+                onOpenGallery = onOpenGallery?.let { nav ->
+                    {
+                        scope.launch { drawerState.close() }
+                        nav()
+                    }
+                }
+            )
+        }
+    ) {
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = colors.background,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            topBar = {
+                Column {
+                    if (state.selectedPaths.isNotEmpty()) {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    text = stringResource(R.string.explorer_selected_count, state.selectedPaths.size),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = viewModel::clearSelection) {
+                                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.explorer_clear_selection))
+                                }
+                            },
+                            actions = {
+                                IconButton(onClick = viewModel::selectAll) {
+                                    Icon(Icons.Outlined.SelectAll, contentDescription = stringResource(R.string.explorer_select_all))
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = colors.surfaceVariant,
+                                titleContentColor = colors.textPrimary,
+                                navigationIconContentColor = colors.textPrimary,
+                                actionIconContentColor = colors.textPrimary
+                            )
+                        )
+                    } else if (state.isSearchActive) {
+                        TopAppBar(
+                            title = {
+                                OutlinedTextField(
+                                    value = state.searchQuery,
+                                    onValueChange = viewModel::onSearchQueryChanged,
+                                    placeholder = { Text(stringResource(R.string.explorer_search_hint)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = { viewModel.toggleSearch(false) }) {
+                                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_close))
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.surface)
+                        )
+                    } else {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    text = state.activeTab?.title ?: stringResource(R.string.explorer_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                    Icon(Icons.Outlined.Menu, contentDescription = stringResource(R.string.nav_menu))
+                                }
+                            },
+                            actions = {
+                                IconButton(onClick = { viewModel.toggleSearch(true) }) {
+                                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.explorer_search_cd))
+                                }
+                                IconButton(onClick = { viewModel.showDialog(ExplorerDialog.SortAndView) }) {
+                                    Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.explorer_sort_view_cd))
+                                }
+                                Box {
+                                    IconButton(onClick = { showOverflowMenu = true }) {
+                                        Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.explorer_more_cd))
+                                    }
+                                    DropdownMenu(
+                                        expanded = showOverflowMenu,
+                                        onDismissRequest = { showOverflowMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.explorer_new_tab)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                viewModel.openNewTab()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.explorer_action_bookmark)) },
+                                            leadingIcon = { Icon(Icons.Outlined.BookmarkAdd, null) },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                viewModel.pinCurrentFolderBookmark()
+                                            }
+                                        )
+                                    }
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = colors.surface,
+                                titleContentColor = colors.textPrimary,
+                                navigationIconContentColor = colors.textPrimary,
+                                actionIconContentColor = colors.textPrimary
+                            )
+                        )
+                    }
+
+                    // Multi-tab strip (MiXplorer style)
+                    if (state.hasPermission && state.tabs.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(colors.surface),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ScrollableTabRow(
+                                selectedTabIndex = state.activeTabIndex,
+                                containerColor = colors.surface,
+                                contentColor = colors.primary,
+                                edgePadding = VmDimens.space2,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                state.tabs.forEachIndexed { index, tab ->
+                                    Tab(
+                                        selected = index == state.activeTabIndex,
+                                        onClick = { viewModel.selectTab(index) },
+                                        text = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(VmDimens.space1)
+                                            ) {
+                                                Text(text = tab.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                if (state.tabs.size > 1) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Close,
+                                                        contentDescription = stringResource(R.string.explorer_close_tab),
+                                                        modifier = Modifier
+                                                            .size(16.dp)
+                                                            .clickable { viewModel.closeTab(index) }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { viewModel.openNewTab() }) {
+                                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_tab))
+                            }
+                        }
+                        state.activeTab?.let { tab ->
+                            BreadcrumbBar(
+                                path = tab.currentPath,
+                                onNavigateTo = viewModel::navigateTo
+                            )
+                        }
+                        HorizontalDivider(color = colors.outline)
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (state.hasPermission && state.selectedPaths.isEmpty()) {
+                    Box {
+                        FloatingActionButton(
+                            onClick = { showCreateMenu = true },
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_item_cd))
+                        }
+                        DropdownMenu(
+                            expanded = showCreateMenu,
+                            onDismissRequest = { showCreateMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.dialog_new_folder_title)) },
+                                leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
+                                onClick = {
+                                    showCreateMenu = false
+                                    viewModel.showDialog(ExplorerDialog.NewFolder)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.dialog_new_file_title)) },
+                                leadingIcon = { Icon(Icons.Outlined.NoteAdd, null) },
+                                onClick = {
+                                    showCreateMenu = false
+                                    viewModel.showDialog(ExplorerDialog.NewFile)
+                                }
+                            )
+                        }
+                    }
+                }
+            },
+            bottomBar = {
+                if (state.selectedPaths.isNotEmpty()) {
+                    val items = (state.filesState as? UiState.Success)?.data.orEmpty()
+                    val selectedItems = items.filter { it.path in state.selectedPaths }
+                    val singleItem = selectedItems.singleOrNull()
+                    val isSingleZip = singleItem != null && !singleItem.isDirectory &&
+                        singleItem.extension.equals("zip", ignoreCase = true)
+
+                    BottomAppBar(containerColor = colors.surface) {
+                        IconButton(onClick = { viewModel.copySelected(cut = false) }) {
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.explorer_action_copy))
+                        }
+                        IconButton(onClick = { viewModel.copySelected(cut = true) }) {
+                            Icon(Icons.Outlined.ContentCut, contentDescription = stringResource(R.string.explorer_action_cut))
+                        }
+                        IconButton(onClick = {
+                            viewModel.showDialog(ExplorerDialog.DeleteConfirm(state.selectedPaths.toList()))
+                        }) {
+                            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.explorer_action_delete))
+                        }
+                        IconButton(onClick = {
+                            viewModel.showDialog(ExplorerDialog.ZipName(state.selectedPaths.toList()))
+                        }) {
+                            Icon(Icons.Outlined.FolderZip, contentDescription = stringResource(R.string.explorer_action_zip))
+                        }
+                        if (isSingleZip && singleItem != null) {
+                            IconButton(onClick = { viewModel.extractZip(singleItem.path) }) {
+                                Icon(Icons.Outlined.Unarchive, contentDescription = stringResource(R.string.explorer_action_extract))
+                            }
+                        }
+                        if (singleItem != null) {
+                            IconButton(onClick = { viewModel.showDialog(ExplorerDialog.Rename(singleItem)) }) {
+                                Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
+                            }
+                            IconButton(onClick = { viewModel.showDialog(ExplorerDialog.Properties(singleItem)) }) {
+                                Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.explorer_action_properties))
+                            }
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (!state.hasPermission) {
+                    PermissionRequiredView(
+                        onGrantClick = {
+                            val intent = permissionHelper.buildManageAllFilesIntent()
+                            if (intent != null) {
+                                settingsLauncher.launch(intent)
+                            } else {
+                                legacyPermLauncher.launch(
+                                    arrayOf(
+                                        android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                                        android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+                                    )
+                                )
+                            }
+                        }
+                    )
+                } else {
+                    // Paste banner when clipboard has items
+                    state.clipboard?.let { clip ->
+                        Surface(
+                            color = colors.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = VmDimens.space4, vertical = VmDimens.space2),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.explorer_clipboard_ready, clip.paths.size),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = viewModel::pasteClipboard) {
+                                    Icon(Icons.Outlined.ContentPaste, contentDescription = null)
+                                    Spacer(modifier = Modifier.padding(start = VmDimens.space1))
+                                    Text(stringResource(R.string.explorer_action_paste))
+                                }
+                                IconButton(onClick = viewModel::clearClipboard) {
+                                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_cancel))
+                                }
+                            }
+                        }
+                    }
+
+                    when (val filesState = state.filesState) {
+                        UiState.Loading -> LoadingStateView()
+                        UiState.Empty -> EmptyStateView(
+                            message = stringResource(
+                                if (state.isSearchActive) R.string.state_empty_search else R.string.state_empty_folder
+                            )
+                        )
+                        is UiState.Error -> {
+                            val msg = when (filesState.reason) {
+                                ErrorReason.PERMISSION_DENIED -> stringResource(R.string.state_error_permission)
+                                ErrorReason.NOT_FOUND -> stringResource(R.string.state_error_not_found)
+                                else -> filesState.detail ?: stringResource(R.string.state_error_generic)
+                            }
+                            ErrorStateView(message = msg, onRetry = viewModel::loadActiveTab)
+                        }
+                        is UiState.Success -> {
+                            val items = filesState.data
+                            if (state.viewMode == ViewMode.GRID) {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = 112.dp),
+                                    contentPadding = PaddingValues(VmDimens.space3),
+                                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                                    verticalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    items(items, key = { it.path }) { item ->
+                                        FileGridTile(
+                                            item = item,
+                                            selected = item.path in state.selectedPaths,
+                                            onClick = {
+                                                if (state.selectedPaths.isNotEmpty()) {
+                                                    viewModel.toggleSelection(item.path)
+                                                } else if (item.isDirectory) {
+                                                    viewModel.navigateTo(item.path)
+                                                } else {
+                                                    onOpenFile(item)
+                                                }
+                                            },
+                                            onLongClick = { viewModel.toggleSelection(item.path) }
+                                        )
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    contentPadding = PaddingValues(
+                                        horizontal = VmDimens.space3,
+                                        vertical = VmDimens.space2
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(VmDimens.space1),
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    items(items, key = { it.path }) { item ->
+                                        FileListRow(
+                                            item = item,
+                                            selected = item.path in state.selectedPaths,
+                                            compact = state.viewMode == ViewMode.COMPACT,
+                                            onClick = {
+                                                if (state.selectedPaths.isNotEmpty()) {
+                                                    viewModel.toggleSelection(item.path)
+                                                } else if (item.isDirectory) {
+                                                    viewModel.navigateTo(item.path)
+                                                } else {
+                                                    onOpenFile(item)
+                                                }
+                                            },
+                                            onLongClick = { viewModel.toggleSelection(item.path) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Active Progress Dialog
+    state.activeProgress?.let { progress ->
+        OperationProgressDialog(
+            title = stringResource(R.string.progress_working),
+            progress = progress
+        )
+    }
+
+    // Active Dialogs / Sheets
+    when (val dlg = state.activeDialog) {
+        ExplorerDialog.None -> Unit
+        ExplorerDialog.NewFolder -> TextInputDialog(
+            title = stringResource(R.string.dialog_new_folder_title),
+            onConfirm = viewModel::createFolder,
+            onDismiss = viewModel::dismissDialog
+        )
+        ExplorerDialog.NewFile -> TextInputDialog(
+            title = stringResource(R.string.dialog_new_file_title),
+            onConfirm = viewModel::createFile,
+            onDismiss = viewModel::dismissDialog
+        )
+        is ExplorerDialog.Rename -> TextInputDialog(
+            title = stringResource(R.string.dialog_rename_title),
+            initialValue = dlg.item.name,
+            onConfirm = { newName -> viewModel.renameItem(dlg.item, newName) },
+            onDismiss = viewModel::dismissDialog
+        )
+        is ExplorerDialog.ZipName -> TextInputDialog(
+            title = stringResource(R.string.dialog_zip_title),
+            initialValue = "archive.zip",
+            onConfirm = { name -> viewModel.createZip(dlg.paths, name) },
+            onDismiss = viewModel::dismissDialog
+        )
+        is ExplorerDialog.DeleteConfirm -> ConfirmActionDialog(
+            title = stringResource(R.string.dialog_delete_title),
+            body = stringResource(R.string.dialog_delete_body, dlg.paths.size),
+            confirmLabel = stringResource(R.string.dialog_delete_confirm),
+            isDestructive = true,
+            onConfirm = { viewModel.deletePaths(dlg.paths) },
+            onDismiss = viewModel::dismissDialog
+        )
+        is ExplorerDialog.Properties -> FilePropertiesDialog(
+            item = dlg.item,
+            onDismiss = viewModel::dismissDialog
+        )
+        ExplorerDialog.SortAndView -> SortAndViewBottomSheet(
+            viewMode = state.viewMode,
+            sortField = state.sortField,
+            sortOrder = state.sortOrder,
+            showHidden = state.showHidden,
+            onViewModeSelected = viewModel::setViewMode,
+            onSortSelected = viewModel::setSort,
+            onShowHiddenChanged = viewModel::setShowHidden,
+            onDismiss = viewModel::dismissDialog
+        )
+    }
+}
+
+@Composable
+private fun BreadcrumbBar(
+    path: String,
+    onNavigateTo: (String) -> Unit
+) {
+    val colors = LocalVmColors.current
+    val segments = remember(path) {
+        val parts = path.split(File.separatorChar).filter { it.isNotEmpty() }
+        val built = mutableListOf<Pair<String, String>>()
+        var acc = ""
+        parts.forEach { part ->
+            acc += "/$part"
+            built.add(part to acc)
+        }
+        built
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surface)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = VmDimens.space3, vertical = VmDimens.space2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(VmDimens.space1)
+    ) {
+        segments.forEachIndexed { idx, (label, targetPath) ->
+            if (idx > 0) {
+                Text(text = "/", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (idx == segments.lastIndex) colors.primary else colors.textSecondary,
+                modifier = Modifier
+                    .clickable { onNavigateTo(targetPath) }
+                    .padding(horizontal = VmDimens.space1, vertical = VmDimens.space1)
+            )
+        }
+    }
+}

@@ -1,0 +1,46 @@
+package com.vm.fileexplorer.feature.analyzer
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.vm.fileexplorer.core.common.AppResult
+import com.vm.fileexplorer.core.common.UiState
+import com.vm.fileexplorer.data.filesystem.StorageBreakdown
+import com.vm.fileexplorer.data.repository.FileRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class AnalyzerViewModel(
+    private val fileRepository: FileRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow<UiState<StorageBreakdown>>(UiState.Loading)
+    val uiState: StateFlow<UiState<StorageBreakdown>> = _uiState.asStateFlow()
+
+    init {
+        analyze()
+    }
+
+    fun analyze() {
+        viewModelScope.launch {
+            _uiState.value = UiState.Loading
+            val root = fileRepository.getPrimaryRootPath()
+            _uiState.value = when (val res = fileRepository.analyzeStorage(root)) {
+                is AppResult.Success -> UiState.Success(res.data)
+                is AppResult.Failure -> UiState.Error(res.reason, res.detail)
+            }
+        }
+    }
+
+    companion object {
+        fun factory(fileRepository: FileRepository): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return AnalyzerViewModel(fileRepository) as T
+                }
+            }
+    }
+}

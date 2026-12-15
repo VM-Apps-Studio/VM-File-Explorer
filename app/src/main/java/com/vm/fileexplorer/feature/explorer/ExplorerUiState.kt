@@ -1,0 +1,54 @@
+package com.vm.fileexplorer.feature.explorer
+
+import com.vm.fileexplorer.core.common.UiState
+import com.vm.fileexplorer.data.filesystem.BookmarkItem
+import com.vm.fileexplorer.data.filesystem.FileItem
+import com.vm.fileexplorer.data.filesystem.FileOperationProgress
+import com.vm.fileexplorer.data.filesystem.SortField
+import com.vm.fileexplorer.data.filesystem.SortOrder
+import com.vm.fileexplorer.data.filesystem.StorageRoot
+import com.vm.fileexplorer.data.filesystem.ViewMode
+
+data class ExplorerTab(
+    val id: Int,
+    val title: String,
+    val currentPath: String
+)
+
+data class ClipboardState(
+    val paths: List<String>,
+    val isCut: Boolean
+)
+
+sealed interface ExplorerDialog {
+    data object None : ExplorerDialog
+    data object NewFolder : ExplorerDialog
+    data object NewFile : ExplorerDialog
+    data class Rename(val item: FileItem) : ExplorerDialog
+    data class DeleteConfirm(val paths: List<String>) : ExplorerDialog
+    data class ZipName(val paths: List<String>) : ExplorerDialog
+    data class Properties(val item: FileItem) : ExplorerDialog
+    data object SortAndView : ExplorerDialog
+}
+
+data class ExplorerUiState(
+    val hasPermission: Boolean = false,
+    val tabs: List<ExplorerTab> = emptyList(),
+    val activeTabIndex: Int = 0,
+    val filesState: UiState<List<FileItem>> = UiState.Loading,
+    val selectedPaths: Set<String> = emptySet(),
+    val clipboard: ClipboardState? = null,
+    val isSearchActive: Boolean = false,
+    val searchQuery: String = "",
+    val sortField: SortField = SortField.NAME,
+    val sortOrder: SortOrder = SortOrder.ASCENDING,
+    val viewMode: ViewMode = ViewMode.LIST,
+    val showHidden: Boolean = false,
+    val storageRoots: List<StorageRoot> = emptyList(),
+    val bookmarks: List<BookmarkItem> = emptyList(),
+    val activeProgress: FileOperationProgress? = null,
+    val activeDialog: ExplorerDialog = ExplorerDialog.None
+) {
+    val activeTab: ExplorerTab?
+        get() = tabs.getOrNull(activeTabIndex)
+}

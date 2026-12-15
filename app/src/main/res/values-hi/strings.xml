@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VM फाइल एक्सप्लोरर</string>
+
+    <!-- नेविगेशन और सामान्य -->
+    <string name="nav_back">वापस</string>
+    <string name="nav_menu">नेविगेशन मेनू खोलें</string>
+    <string name="action_reset_defaults">डिफ़ॉल्ट पर रीसेट करें</string>
+    <string name="action_open_appearance">दिखावट और थीम</string>
+    <string name="action_open_gallery">कंपोनेंट गैलरी (डिबग)</string>
+    <string name="action_open_analyzer">स्टोरेज एनालाइज़र</string>
+    <string name="action_retry">पुनः प्रयास करें</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_confirm">पुष्टि करें</string>
+    <string name="action_save">सहेजें</string>
+    <string name="action_close">बंद करें</string>
+    <string name="action_grant_permission">स्टोरेज अनुमति दें</string>
+
+    <!-- एक्सप्लोरर -->
+    <string name="explorer_title">VM फाइल एक्सप्लोरर</string>
+    <string name="explorer_new_tab">नया टैब</string>
+    <string name="explorer_close_tab">टैब बंद करें</string>
+    <string name="explorer_search_hint">मौजूदा फ़ोल्डर में खोजें…</string>
+    <string name="explorer_search_cd">फ़ाइलें खोजें</string>
+    <string name="explorer_sort_view_cd">सॉर्ट और व्यू विकल्प</string>
+    <string name="explorer_more_cd">अधिक विकल्प</string>
+    <string name="explorer_new_item_cd">नया फ़ोल्डर या फ़ाइल बनाएँ</string>
+    <string name="explorer_selected_count">%1$d चयनित</string>
+    <string name="explorer_select_all">सभी चुनें</string>
+    <string name="explorer_clear_selection">चयन हटाएँ</string>
+    <string name="explorer_action_copy">कॉपी</string>
+    <string name="explorer_action_cut">मूव</string>
+    <string name="explorer_action_paste">पेस्ट करें</string>
+    <string name="explorer_action_delete">हटाएँ</string>
+    <string name="explorer_action_rename">नाम बदलें</string>
+    <string name="explorer_action_zip">ZIP बनाएँ</string>
+    <string name="explorer_action_extract">यहाँ ZIP निकालें</string>
+    <string name="explorer_action_properties">विवरण</string>
+    <string name="explorer_action_bookmark">बुकमार्क पिन करें</string>
+    <string name="explorer_clipboard_ready">%1$d आइटम पेस्ट के लिए तैयार</string>
+
+    <!-- ड्रॉअर -->
+    <string name="drawer_storage_section">स्टोरेज</string>
+    <string name="drawer_bookmarks_section">बुकमार्क्स</string>
+    <string name="drawer_tools_section">टूल्स और सेटिंग्स</string>
+    <string name="drawer_free_space">%2$s में से %1$s खाली</string>
+    <string name="drawer_remove_bookmark">बुकमार्क हटाएँ</string>
+
+    <!-- सॉर्ट और व्यू शीट -->
+    <string name="sheet_sort_view_title">व्यू और सॉर्ट</string>
+    <string name="sheet_view_mode">व्यू मोड</string>
+    <string name="view_mode_list">लिस्ट</string>
+    <string name="view_mode_compact">कॉम्पैक्ट</string>
+    <string name="view_mode_grid">ग्रिड</string>
+    <string name="sheet_sort_by">सॉर्ट क्रम</string>
+    <string name="sort_name">नाम</string>
+    <string name="sort_date">तारीख</string>
+    <string name="sort_size">आकार</string>
+    <string name="sort_type">प्रकार</string>
+    <string name="sort_order_asc">बढ़ते क्रम में</string>
+    <string name="sort_order_desc">घटते क्रम में</string>
+    <string name="sheet_show_hidden">छिपी फ़ाइलें दिखाएँ</string>
+
+    <!-- विवरण संवाद -->
+    <string name="properties_title">फ़ाइल विवरण</string>
+    <string name="properties_name">नाम</string>
+    <string name="properties_path">पथ</string>
+    <string name="properties_size">आकार</string>
+    <string name="properties_modified">संशोधित</string>
+    <string name="properties_type">प्रकार</string>
+    <string name="properties_folder">फ़ोल्डर</string>
+
+    <!-- व्यूअर -->
+    <string name="viewer_title">फ़ाइल व्यूअर</string>
+    <string name="viewer_copy_text">टेक्स्ट कॉपी करें</string>
+    <string name="viewer_copied_msg">क्लिपबोर्ड पर कॉपी हो गया</string>
+    <string name="viewer_truncated_note">प्रीव्यू पहले 512 KB तक सीमित है</string>
+    <string name="viewer_unsupported">इस फ़ाइल प्रकार के लिए प्रीव्यू उपलब्ध नहीं है।</string>
+
+    <!-- स्टोरेज एनालाइज़र -->
+    <string name="analyzer_title">स्टोरेज एनालाइज़र</string>
+    <string name="analyzer_overview_title">स्टोरेज उपयोग</string>
+    <string name="analyzer_used_of">%2$s में से %1$s उपयोग</string>
+    <string name="analyzer_categories_title">श्रेणी के अनुसार</string>
+    <string name="analyzer_large_files_title">बड़ी फ़ाइलें (10 MB+)</string>
+    <string name="analyzer_no_large_files">10 MB से बड़ी कोई फ़ाइल नहीं मिली</string>
+    <string name="cat_images">तस्वीरें</string>
+    <string name="cat_videos">वीडियो</string>
+    <string name="cat_audio">ऑडियो</string>
+    <string name="cat_documents">दस्तावेज़</string>
+    <string name="cat_apks">APK फ़ाइलें</string>
+    <string name="cat_archives">आर्काइव</string>
+    <string name="cat_code">कोड और लॉग्स</string>
+    <string name="cat_other">अन्य</string>
+
+    <!-- स्टोरेज और अनुमतियाँ -->
+    <string name="permission_storage_title">स्टोरेज अनुमति आवश्यक है</string>
+    <string name="permission_storage_rationale">फ़ोल्डर देखने, फ़ाइलें प्रबंधित करने और ZIP आर्काइव निकालने के लिए VM फाइल एक्सप्लोरर को All Files Access की आवश्यकता है। सभी डेटा 100% ऑफ़लाइन रहता है।</string>
+    <string name="state_loading">फ़ाइलें लोड हो रही हैं…</string>
+    <string name="state_empty_folder">यह फ़ोल्डर खाली है</string>
+    <string name="state_empty_search">कोई मिलती-जुलती फ़ाइल नहीं मिली</string>
+    <string name="state_error_generic">फ़ाइलें एक्सेस करते समय कोई समस्या आई</string>
+    <string name="state_error_permission">इस स्थान के लिए अनुमति अस्वीकृत है</string>
+    <string name="state_error_not_found">फ़ाइल या फ़ोल्डर नहीं मिला</string>
+    <string name="item_selected_cd">%1$s, चयनित</string>
+    <string name="folder_items_count">%1$s आइटम</string>
+
+    <!-- फ़ाइल क्रियाएँ और संवाद -->
+    <string name="dialog_new_folder_title">नया फ़ोल्डर</string>
+    <string name="dialog_new_file_title">नई फ़ाइल</string>
+    <string name="dialog_rename_title">नाम बदलें</string>
+    <string name="dialog_zip_title">ZIP आर्काइव बनाएँ</string>
+    <string name="dialog_name_label">नाम</string>
+    <string name="dialog_name_empty_error">नाम खाली नहीं हो सकता</string>
+    <string name="dialog_name_invalid_error">नाम में / या \\ नहीं हो सकता</string>
+    <string name="dialog_delete_title">चयनित आइटम हटाएँ?</string>
+    <string name="dialog_delete_body">यह %1$d आइटम को स्थायी रूप से हटा देगा। इसे वापस नहीं लाया जा सकता।</string>
+    <string name="dialog_delete_confirm">हटाएँ</string>
+    <string name="progress_working">कार्य प्रगति पर है…</string>
+    <string name="progress_count">%1$d / %2$d पूर्ण</string>
+    <string name="msg_operation_success">पूर्ण हुआ (%1$d आइटम)</string>
+    <string name="msg_zip_created">ZIP आर्काइव बन गया</string>
+    <string name="msg_zip_extracted">%1$d फ़ाइलें निकाली गईं</string>
+    <string name="msg_bookmark_added">बुकमार्क पिन हो गया</string>
+
+    <!-- दिखावट सेटिंग्स -->
+    <string name="appearance_title">दिखावट</string>
+    <string name="appearance_section_mode">थीम मोड</string>
+    <string name="appearance_mode_system">सिस्टम</string>
+    <string name="appearance_mode_light">लाइट</string>
+    <string name="appearance_mode_dark">डार्क</string>
+    <string name="appearance_amoled_title">AMOLED प्योर ब्लैक</string>
+    <string name="appearance_amoled_subtitle">डार्क मोड सक्रिय होने पर शुद्ध काला बैकग्राउंड उपयोग करें</string>
+
+    <string name="appearance_section_accent">एक्सेंट रंग</string>
+    <string name="accent_blue">नीला (Blue)</string>
+    <string name="accent_teal">टील (Teal)</string>
+    <string name="accent_green">हरा (Green)</string>
+    <string name="accent_purple">बैंगनी (Purple)</string>
+    <string name="accent_saffron">केसरिया (Saffron)</string>
+    <string name="accent_rose">गुलाबी (Rose)</string>
+    <string name="accent_selected_cd">%1$s एक्सेंट, चयनित</string>
+    <string name="accent_unselected_cd">%1$s एक्सेंट</string>
+
+    <string name="appearance_section_text_size">टेक्स्ट आकार</string>
+    <string name="text_size_small">छोटा</string>
+    <string name="text_size_default">डिफ़ॉल्ट</string>
+    <string name="text_size_large">बड़ा</string>
+    <string name="text_size_preview_sample">आंतरिक स्टोरेज • Internal Storage — 1,00,000 फ़ाइलें</string>
+
+    <string name="appearance_section_language">भाषा</string>
+    <string name="language_system">सिस्टम</string>
+    <string name="language_english">English</string>
+    <string name="language_hindi">हिन्दी (Hindi)</string>
+
+    <string name="appearance_section_preview">लाइव प्रीव्यू</string>
+    <string name="preview_light_label">लाइट</string>
+    <string name="preview_dark_label">डार्क</string>
+    <string name="preview_card_title">डाउनलोड्स</string>
+    <string name="preview_card_subtitle">24 आइटम • 1.2 GB</string>
+    <string name="preview_chip_label">ZIP</string>
+    <string name="preview_button_label">खोलें</string>
+    <string name="preview_input_placeholder">फ़ाइलें खोजें…</string>
+
+    <!-- कंपोनेंट गैलरी -->
+    <string name="gallery_title">कंपोनेंट गैलरी</string>
+    <string name="gallery_subtitle">लाइट, डार्क, AMOLED और सभी 6 एक्सेंट के लिए डिबग जांच</string>
+    <string name="gallery_section_buttons">बटन और क्रियाएँ</string>
+    <string name="gallery_btn_primary">प्राथमिक</string>
+    <string name="gallery_btn_secondary">द्वितीयक</string>
+    <string name="gallery_btn_text">टेक्स्ट</string>
+    <string name="gallery_btn_disabled">निष्क्रिय</string>
+    <string name="gallery_section_inputs">इनपुट और नियंत्रण</string>
+    <string name="gallery_search_label">फ़ाइलें खोजें</string>
+    <string name="gallery_text_label">फ़ोल्डर का नाम</string>
+    <string name="gallery_text_error">फ़ोल्डर नाम में / नहीं हो सकता</string>
+    <string name="gallery_switch_label">छिपी फ़ाइलें दिखाएँ</string>
+    <string name="gallery_checkbox_label">सभी आइटम चुनें</string>
+    <string name="gallery_section_status">स्थिति और बैज</string>
+    <string name="gallery_status_success">12 फ़ाइलें कॉपी हुईं</string>
+    <string name="gallery_status_warning">स्टोरेज स्थान कम है</string>
+    <string name="gallery_status_error">अनुमति अस्वीकृत</string>
+    <string name="gallery_status_info">आर्काइव निकाला जा रहा है…</string>
+    <string name="gallery_section_states">स्क्रीन स्थितियाँ</string>
+    <string name="gallery_state_empty">इस फ़ोल्डर में कोई फ़ाइल नहीं है</string>
+    <string name="gallery_state_loading">स्टोरेज स्कैन हो रहा है…</string>
+    <string name="gallery_dialog_trigger">पुष्टि संवाद दिखाएँ</string>
+    <string name="gallery_dialog_title">चयनित फ़ाइलें हटाएँ?</string>
+    <string name="gallery_dialog_body">यह क्रिया 3 आइटम को ट्रैश में ले जाएगी।</string>
+    <string name="gallery_dialog_confirm">हटाएँ</string>
+    <string name="gallery_dialog_cancel">रद्द करें</string>
+</resources>
