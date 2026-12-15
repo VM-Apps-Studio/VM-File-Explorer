@@ -125,6 +125,8 @@ fun ExplorerScreen(
     permissionHelper: StoragePermissionHelper,
     onOpenFile: (FileItem) -> Unit,
     onOpenAnalyzer: () -> Unit,
+    onOpenDuplicates: () -> Unit,
+    onOpenApps: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenGallery: (() -> Unit)?,
     modifier: Modifier = Modifier
@@ -215,6 +217,14 @@ fun ExplorerScreen(
                 onOpenAnalyzer = {
                     scope.launch { drawerState.close() }
                     onOpenAnalyzer()
+                },
+                onOpenDuplicates = {
+                    scope.launch { drawerState.close() }
+                    onOpenDuplicates()
+                },
+                onOpenApps = {
+                    scope.launch { drawerState.close() }
+                    onOpenApps()
                 },
                 onOpenAppearance = {
                     scope.launch { drawerState.close() }

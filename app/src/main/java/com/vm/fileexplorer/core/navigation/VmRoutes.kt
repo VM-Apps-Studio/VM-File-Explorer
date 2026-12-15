@@ -6,6 +6,8 @@ object VmRoutes {
     const val EXPLORER = "explorer"
     const val APPEARANCE = "appearance"
     const val ANALYZER = "analyzer"
+    const val DUPLICATES = "duplicates"
+    const val APPS_MANAGER = "apps_manager"
     const val COMPONENT_GALLERY = "component_gallery"
     const val VIEWER_ARG_PATH = "path"
     const val VIEWER = "viewer/{$VIEWER_ARG_PATH}"

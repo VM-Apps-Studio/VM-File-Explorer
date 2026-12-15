@@ -11,6 +11,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.security.MessageDigest
 import java.io.FileOutputStream
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
@@ -419,6 +420,77 @@ class LocalFileDataSource(private val context: Context) {
         val marker = "/Android/data/"
         val idx = path.indexOf(marker)
         return if (idx > 0) File(path.substring(0, idx)) else null
+    }
+
+
+    suspend fun findDuplicates(rootPath: String): AppResult<List<DuplicateGroup>> = withContext(Dispatchers.IO) {
+        val root = File(rootPath)
+        if (!root.exists() || !root.isDirectory) {
+            return@withContext AppResult.Failure(ErrorReason.NOT_FOUND, rootPath)
+        }
+        try {
+            val bySize = HashMap<Long, MutableList<File>>()
+            val stack = ArrayDeque<File>()
+            stack.add(root)
+            var visited = 0
+            while (stack.isNotEmpty() && visited < 40_000) {
+                coroutineContext.ensureActive()
+                val dir = stack.removeLast()
+                val name = dir.name
+                if (name == TrashManager.TRASH_DIR_NAME || name == "Android") continue
+                val children = dir.listFiles() ?: continue
+                for (child in children) {
+                    visited++
+                    if (child.isDirectory) {
+                        if (!child.name.startsWith(".")) stack.add(child)
+                    } else {
+                        val len = child.length()
+                        if (len > 0L) {
+                            bySize.getOrPut(len) { mutableListOf() }.add(child)
+                        }
+                    }
+                }
+            }
+
+            val candidates = bySize.filterValues { it.size >= 2 }
+            val byHash = HashMap<String, MutableList<FileItem>>()
+            val buffer = ByteArray(16 * 1024)
+            for ((size, files) in candidates) {
+                for (file in files) {
+                    coroutineContext.ensureActive()
+                    val digest = runCatching {
+                        val md = MessageDigest.getInstance("SHA-256")
+                        FileInputStream(file).use { fis ->
+                            var read = fis.read(buffer)
+                            while (read > 0) {
+                                md.update(buffer, 0, read)
+                                read = fis.read(buffer)
+                            }
+                        }
+                        md.digest().joinToString("") { "%02x".format(it) }
+                    }.getOrNull() ?: continue
+                    val key = "${size}_$digest"
+                    byHash.getOrPut(key) { mutableListOf() }.add(file.toFileItem())
+                }
+            }
+
+            val groups = byHash.entries
+                .filter { it.value.size >= 2 }
+                .map { (key, items) ->
+                    val size = items.first().sizeBytes
+                    DuplicateGroup(
+                        hash = key.substringAfter('_'),
+                        sizeBytes = size,
+                        files = items.sortedByDescending { it.lastModifiedMs }
+                    )
+                }
+                .sortedByDescending { it.reclaimableBytes }
+
+            AppResult.Success(groups)
+        } catch (e: Exception) {
+            AppLogger.e("LocalFileDataSource", "Duplicate scan failed", e)
+            AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+        }
     }
 
     private fun buildComparator(field: SortField, order: SortOrder): Comparator<FileItem> {

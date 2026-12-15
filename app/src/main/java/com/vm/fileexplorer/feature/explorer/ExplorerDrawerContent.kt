@@ -11,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -53,6 +55,8 @@ fun ExplorerDrawerContent(
     onSelectPath: (String) -> Unit,
     onRemoveBookmark: (String) -> Unit,
     onOpenAnalyzer: () -> Unit,
+    onOpenDuplicates: () -> Unit,
+    onOpenApps: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenGallery: (() -> Unit)?
 ) {
@@ -180,6 +184,20 @@ fun ExplorerDrawerContent(
                 onClick = onOpenAnalyzer,
                 icon = { Icon(Icons.Outlined.Analytics, contentDescription = null) },
                 label = { Text(stringResource(R.string.action_open_analyzer)) },
+                modifier = Modifier.padding(horizontal = VmDimens.space3)
+            )
+            NavigationDrawerItem(
+                selected = false,
+                onClick = onOpenDuplicates,
+                icon = { Icon(Icons.Outlined.FileCopy, contentDescription = null) },
+                label = { Text(stringResource(R.string.action_open_duplicates)) },
+                modifier = Modifier.padding(horizontal = VmDimens.space3)
+            )
+            NavigationDrawerItem(
+                selected = false,
+                onClick = onOpenApps,
+                icon = { Icon(Icons.Outlined.Apps, contentDescription = null) },
+                label = { Text(stringResource(R.string.action_open_apps)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
             NavigationDrawerItem(

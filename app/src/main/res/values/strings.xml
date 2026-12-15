@@ -244,4 +244,31 @@
     <string name="apk_permissions_header">Permissions (%1$d)</string>
     <string name="apk_no_permissions">No permissions requested</string>
     <string name="apk_install_action">Install APK</string>
+    <!-- Option 4: Media Player, Duplicate Finder & App Manager -->
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_rewind">Rewind 10s</string>
+    <string name="player_forward">Forward 10s</string>
+    <string name="player_loop">Loop</string>
+    <string name="player_mute">Mute</string>
+    <string name="action_open_duplicates">Duplicate Finder</string>
+    <string name="action_open_apps">App Manager</string>
+    <string name="duplicates_title">Duplicate File Finder</string>
+    <string name="duplicates_scan">Scan Again</string>
+    <string name="duplicates_scanning">Scanning for duplicate files…</string>
+    <string name="duplicates_none">No duplicate files found</string>
+    <string name="duplicates_summary">%1$d groups • %2$s reclaimable</string>
+    <string name="duplicates_select_copies">Select Copies</string>
+    <string name="duplicates_delete_selected">Trash Selected (%1$d)</string>
+    <string name="duplicates_group_header">%1$d copies • %2$s each</string>
+    <string name="apps_title">App Manager</string>
+    <string name="apps_tab_user">User Apps</string>
+    <string name="apps_tab_system">System Apps</string>
+    <string name="apps_search_hint">Search apps…</string>
+    <string name="apps_empty">No apps found</string>
+    <string name="apps_backup_apk">Backup APK</string>
+    <string name="apps_backup_success">Saved APK to %1$s</string>
+    <string name="apps_backup_failed">Failed to backup APK</string>
+    <string name="apps_info">App Info</string>
+    <string name="apps_uninstall">Uninstall</string>
 </resources>

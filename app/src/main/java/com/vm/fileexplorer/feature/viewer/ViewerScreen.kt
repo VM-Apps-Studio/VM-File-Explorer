@@ -115,6 +115,8 @@ private sealed interface ViewerContent {
         val canEdit: Boolean
     ) : ViewerContent
     data class ImageData(val bitmap: ImageBitmap) : ViewerContent
+    data object AudioData : ViewerContent
+    data object VideoData : ViewerContent
     data class PdfData(val pageCount: Int) : ViewerContent
     data class ApkData(
         val appName: String,
@@ -201,6 +203,8 @@ fun ViewerScreen(
                     cat == FileCategory.APK && ext == "apk" -> {
                         loadApkInfo(context, file) ?: ViewerContent.Unsupported
                     }
+                    cat == FileCategory.AUDIO -> ViewerContent.AudioData
+                    cat == FileCategory.VIDEO -> ViewerContent.VideoData
                     cat == FileCategory.IMAGE -> {
                         val bmp = BitmapFactory.decodeFile(file.absolutePath)
                         if (bmp != null) ViewerContent.ImageData(bmp.asImageBitmap())
@@ -388,6 +392,8 @@ fun ViewerScreen(
                     }
                 }
                 is ViewerContent.Error -> ErrorStateView(message = c.message, onRetry = onBack)
+                ViewerContent.AudioData -> AudioPlayerView(file = file)
+                ViewerContent.VideoData -> VideoPlayerView(file = file)
                 is ViewerContent.ImageData -> {
                     Box(
                         modifier = Modifier

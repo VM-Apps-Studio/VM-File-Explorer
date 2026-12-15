@@ -64,3 +64,12 @@ data class FileOperationProgress(
     val fraction: Float
         get() = if (totalCount <= 0) 0f else (completedCount.toFloat() / totalCount).coerceIn(0f, 1f)
 }
+
+data class DuplicateGroup(
+    val hash: String,
+    val sizeBytes: Long,
+    val files: List<FileItem>
+) {
+    val reclaimableBytes: Long
+        get() = sizeBytes * (files.size - 1).coerceAtLeast(0)
+}

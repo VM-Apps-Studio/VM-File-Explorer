@@ -1,0 +1,86 @@
+package com.vm.fileexplorer.feature.tools
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.vm.fileexplorer.core.common.AppResult
+import com.vm.fileexplorer.core.common.UiState
+import com.vm.fileexplorer.data.filesystem.DuplicateGroup
+import com.vm.fileexplorer.data.repository.FileRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class DuplicatesUiState(
+    val scanState: UiState<List<DuplicateGroup>> = UiState.Loading,
+    val selectedPaths: Set<String> = emptySet(),
+    val statusMessage: String? = null
+)
+
+class DuplicatesViewModel(
+    private val fileRepository: FileRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(DuplicatesUiState())
+    val uiState: StateFlow<DuplicatesUiState> = _uiState.asStateFlow()
+
+    init {
+        scan()
+    }
+
+    fun scan() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(scanState = UiState.Loading, selectedPaths = emptySet()) }
+            when (val res = fileRepository.findDuplicates(fileRepository.getPrimaryRootPath())) {
+                is AppResult.Success -> _uiState.update {
+                    it.copy(
+                        scanState = if (res.data.isEmpty()) UiState.Empty else UiState.Success(res.data)
+                    )
+                }
+                is AppResult.Failure -> _uiState.update {
+                    it.copy(scanState = UiState.Error(res.reason, res.detail))
+                }
+            }
+        }
+    }
+
+    fun toggleSelect(path: String) {
+        _uiState.update { state ->
+            val next = state.selectedPaths.toMutableSet()
+            if (!next.add(path)) next.remove(path)
+            state.copy(selectedPaths = next)
+        }
+    }
+
+    fun selectAllCopiesKeepFirst() {
+        val groups = (_uiState.value.scanState as? UiState.Success)?.data ?: return
+        val copies = groups.flatMap { group -> group.files.drop(1).map { it.path } }.toSet()
+        _uiState.update { it.copy(selectedPaths = copies) }
+    }
+
+    fun trashSelected(onDone: (Int) -> Unit) {
+        val paths = _uiState.value.selectedPaths.toList()
+        if (paths.isEmpty()) return
+        viewModelScope.launch {
+            when (val res = fileRepository.moveToTrash(paths)) {
+                is AppResult.Success -> {
+                    onDone(res.data)
+                    scan()
+                }
+                is AppResult.Failure -> Unit
+            }
+        }
+    }
+
+    companion object {
+        fun factory(fileRepository: FileRepository): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return DuplicatesViewModel(fileRepository) as T
+                }
+            }
+    }
+}

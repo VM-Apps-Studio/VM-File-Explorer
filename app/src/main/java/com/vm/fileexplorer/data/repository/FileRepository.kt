@@ -2,6 +2,7 @@ package com.vm.fileexplorer.data.repository
 
 import com.vm.fileexplorer.core.common.AppResult
 import com.vm.fileexplorer.data.filesystem.BookmarkItem
+import com.vm.fileexplorer.data.filesystem.DuplicateGroup
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.FileOperationProgress
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource
@@ -132,4 +133,7 @@ class FileRepository(
 
     suspend fun analyzeStorage(rootPath: String): AppResult<StorageBreakdown> =
         localDataSource.analyzeStorage(rootPath)
+
+    suspend fun findDuplicates(rootPath: String): AppResult<List<DuplicateGroup>> =
+        localDataSource.findDuplicates(rootPath)
 }

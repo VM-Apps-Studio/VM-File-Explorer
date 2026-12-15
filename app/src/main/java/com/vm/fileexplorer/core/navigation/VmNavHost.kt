@@ -3,6 +3,7 @@ package com.vm.fileexplorer.core.navigation
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -19,6 +20,10 @@ import com.vm.fileexplorer.feature.explorer.ExplorerViewModel
 import com.vm.fileexplorer.feature.gallery.ComponentGalleryScreen
 import com.vm.fileexplorer.feature.settings.AppearanceScreen
 import com.vm.fileexplorer.feature.settings.AppearanceViewModel
+import com.vm.fileexplorer.feature.tools.AppsManagerScreen
+import com.vm.fileexplorer.feature.tools.AppsManagerViewModel
+import com.vm.fileexplorer.feature.tools.DuplicatesScreen
+import com.vm.fileexplorer.feature.tools.DuplicatesViewModel
 import com.vm.fileexplorer.feature.viewer.ViewerScreen
 
 @Composable
@@ -46,6 +51,8 @@ fun VmNavHost(
                     navController.navigate(VmRoutes.viewerRoute(item.path))
                 },
                 onOpenAnalyzer = { navController.navigate(VmRoutes.ANALYZER) },
+                onOpenDuplicates = { navController.navigate(VmRoutes.DUPLICATES) },
+                onOpenApps = { navController.navigate(VmRoutes.APPS_MANAGER) },
                 onOpenAppearance = { navController.navigate(VmRoutes.APPEARANCE) },
                 onOpenGallery = if (BuildConfig.DEBUG) {
                     { navController.navigate(VmRoutes.COMPONENT_GALLERY) }
@@ -74,6 +81,28 @@ fun VmNavHost(
                 onOpenFile = { item ->
                     navController.navigate(VmRoutes.viewerRoute(item.path))
                 },
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(VmRoutes.DUPLICATES) {
+            val viewModel: DuplicatesViewModel = viewModel(
+                factory = DuplicatesViewModel.factory(container.fileRepository)
+            )
+            DuplicatesScreen(
+                viewModel = viewModel,
+                onOpenFile = { item ->
+                    navController.navigate(VmRoutes.viewerRoute(item.path))
+                },
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(VmRoutes.APPS_MANAGER) {
+            val context = LocalContext.current
+            val viewModel: AppsManagerViewModel = viewModel(
+                factory = AppsManagerViewModel.factory(context, container.fileRepository)
+            )
+            AppsManagerScreen(
+                viewModel = viewModel,
                 onBack = { navController.popBackStack() }
             )
         }
