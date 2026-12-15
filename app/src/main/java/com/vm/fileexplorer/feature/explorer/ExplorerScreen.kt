@@ -380,7 +380,7 @@ fun ExplorerScreen(
                                     val isSelected = index == state.activeTabIndex
                                     Surface(
                                         onClick = { viewModel.selectTab(index) },
-                                        shape = VmShapes.pill,
+                                        shape = VmShapes.medium,
                                         color = if (isSelected) colors.surfaceVariant else colors.surface,
                                         border = BorderStroke(
                                             width = VmDimens.borderWidth,
