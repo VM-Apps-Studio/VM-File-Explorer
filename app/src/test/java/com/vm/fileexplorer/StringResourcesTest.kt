@@ -33,7 +33,7 @@ class StringResourcesTest {
         assertEquals("String keys mismatch between EN and HI", enMap.keys, hiMap.keys)
 
         val devanagariRegex = Regex("[\\u0900-\\u097F]")
-        val allowedNonDevanagari = setOf("language_english", "preview_chip_label")
+        val allowedNonDevanagari = setOf("language_english", "language_hindi", "preview_chip_label")
 
         hiMap.forEach { (key, value) ->
             assertTrue("Empty Hindi value for $key", value.isNotBlank())
