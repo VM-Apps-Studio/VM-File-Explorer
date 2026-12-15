@@ -65,6 +65,7 @@ fun FileListRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    dragModifier: Modifier = Modifier,
     compact: Boolean = false,
     dropTargetHighlighted: Boolean = false
 ) {
@@ -72,22 +73,29 @@ fun FileListRow(
     val context = LocalContext.current
     val thumbnail by rememberFileThumbnail(item = item, context = context)
     val selectedStateDesc = if (selected) stringResource(R.string.item_selected_cd, item.name) else ""
-    val rowBg = if (selected || dropTargetHighlighted) colors.surfaceVariant else colors.surface
-    val borderColor = if (selected || dropTargetHighlighted) colors.primary else colors.outline
+    val rowBg = when {
+        dropTargetHighlighted -> colors.primary.copy(alpha = 0.18f)
+        selected -> colors.primary.copy(alpha = 0.12f)
+        else -> colors.surface
+    }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = VmDimens.minTouchTarget)
             .clip(VmShapes.medium)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (selected) null else onLongClick
+            )
+            .then(dragModifier)
             .semantics {
                 if (selected) stateDescription = selectedStateDesc
             }
             .alpha(if (item.isHidden) 0.72f else 1f),
         shape = VmShapes.medium,
         color = rowBg,
-        border = if (selected || dropTargetHighlighted) BorderStroke(if (dropTargetHighlighted) VmDimens.borderWidth * 2 else VmDimens.borderWidth, borderColor) else null
+        border = if (dropTargetHighlighted) BorderStroke(VmDimens.borderWidth * 2, colors.primary) else null
     ) {
         Row(
             modifier = Modifier
@@ -99,10 +107,10 @@ fun FileListRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
         ) {
-            val thumbShape = if (thumbnail != null && !selected) VmShapes.small else CircleShape
+            val thumbShape = if (item.isDirectory || selected) CircleShape else VmShapes.small
             val folderBadge = if (!selected && item.isDirectory) folderBadgeIcon(item.name) else null
             Box(
-                modifier = Modifier.size(if (compact) VmDimens.space8 else VmDimens.space10),
+                modifier = Modifier.size(if (compact) 32.dp else 38.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
@@ -125,7 +133,7 @@ fun FileListRow(
                             fileName = item.name,
                             extension = item.extension,
                             category = item.category,
-                            size = if (compact) VmDimens.space8 else VmDimens.space10
+                            size = if (compact) 28.dp else 34.dp
                         )
                     } else {
                         Icon(
@@ -196,6 +204,7 @@ fun FileGridTile(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    dragModifier: Modifier = Modifier,
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
@@ -205,15 +214,23 @@ fun FileGridTile(
         modifier = modifier
             .fillMaxWidth()
             .clip(VmShapes.medium)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (selected) null else onLongClick
+            )
+            .then(dragModifier)
             .alpha(if (item.isHidden) 0.72f else 1f),
         shape = VmShapes.medium,
         colors = CardDefaults.cardColors(
-            containerColor = if (selected || dropTargetHighlighted) colors.surfaceVariant else colors.surface
+            containerColor = when {
+                dropTargetHighlighted -> colors.primary.copy(alpha = 0.18f)
+                selected -> colors.primary.copy(alpha = 0.12f)
+                else -> colors.surface
+            }
         ),
         border = BorderStroke(
-            width = if (selected || dropTargetHighlighted) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
-            color = if (selected || dropTargetHighlighted) colors.primary else colors.outline
+            width = if (dropTargetHighlighted) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
+            color = if (dropTargetHighlighted) colors.primary else colors.outline
         )
     ) {
         Column(
@@ -222,7 +239,7 @@ fun FileGridTile(
                 .padding(VmDimens.space3),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val thumbShape = if (thumbnail != null && !selected) VmShapes.small else CircleShape
+            val thumbShape = if (item.isDirectory || selected) CircleShape else VmShapes.small
             Box(
                 modifier = Modifier
                     .size(VmDimens.space12)
@@ -243,7 +260,7 @@ fun FileGridTile(
                         fileName = item.name,
                         extension = item.extension,
                         category = item.category,
-                        size = VmDimens.space12
+                        size = 42.dp
                     )
                 } else {
                     Icon(

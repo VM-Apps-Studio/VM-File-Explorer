@@ -98,6 +98,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.input.pointer.pointerInput
@@ -583,7 +585,7 @@ fun ExplorerScreen(
                                     .background(colors.surface),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(modifier = Modifier.weight(1f)) {
+                                Box(modifier = Modifier.weight(1f).padding(end = VmDimens.space2)) {
                                     BreadcrumbBar(path = currentPath, onNavigateTo = viewModel::navigateTo)
                                 }
                                 if (activeRoot != null && activeRoot.totalBytes > 0L) {
@@ -1056,6 +1058,7 @@ private fun FilePaneBody(
     onDropToFolder: ((String) -> Unit)? = null
 ) {
     val colors = LocalVmColors.current
+    val haptics = LocalHapticFeedback.current
     val folderBounds = remember { mutableStateMapOf<String, Rect>() }
     val itemOrigins = remember { mutableStateMapOf<String, Offset>() }
     var dragActive by remember { mutableStateOf(false) }
@@ -1086,48 +1089,48 @@ private fun FilePaneBody(
         is UiState.Success -> {
             val items = filesState.data
             Box(modifier = Modifier.fillMaxSize()) {
-                val buildItemModifier: (FileItem) -> Modifier = { item ->
+                val buildPositionModifier: (FileItem) -> Modifier = { item ->
                     val isSelected = item.path in selectedPaths
-                    Modifier
-                        .onGloballyPositioned { coords ->
-                            val bounds = coords.boundsInRoot()
-                            itemOrigins[item.path] = bounds.topLeft
-                            if (item.isDirectory && !isSelected) {
-                                folderBounds[item.path] = bounds
-                            } else {
-                                folderBounds.remove(item.path)
-                            }
+                    Modifier.onGloballyPositioned { coords ->
+                        val bounds = coords.boundsInRoot()
+                        itemOrigins[item.path] = bounds.topLeft
+                        if (item.isDirectory && !isSelected) {
+                            folderBounds[item.path] = bounds
+                        } else {
+                            folderBounds.remove(item.path)
                         }
-                        .then(
-                            if (isSelected && onDropToFolder != null) {
-                                Modifier.pointerInput(selectedPaths, item.path) {
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = { localOffset ->
-                                            dragActive = true
-                                            dragPointerRoot = (itemOrigins[item.path] ?: Offset.Zero) + localOffset
-                                            hoveredFolderPath = folderBounds.entries
-                                                .firstOrNull { it.value.contains(dragPointerRoot) }?.key
-                                        },
-                                        onDrag = { change, dragAmount ->
-                                            change.consume()
-                                            dragPointerRoot += dragAmount
-                                            hoveredFolderPath = folderBounds.entries
-                                                .firstOrNull { it.value.contains(dragPointerRoot) }?.key
-                                        },
-                                        onDragEnd = {
-                                            val target = hoveredFolderPath
-                                            dragActive = false
-                                            hoveredFolderPath = null
-                                            if (target != null) onDropToFolder(target)
-                                        },
-                                        onDragCancel = {
-                                            dragActive = false
-                                            hoveredFolderPath = null
-                                        }
-                                    )
+                    }
+                }
+                val buildDragModifier: (FileItem) -> Modifier = { item ->
+                    if (item.path in selectedPaths && onDropToFolder != null) {
+                        Modifier.pointerInput(selectedPaths, item.path) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { localOffset ->
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    dragActive = true
+                                    dragPointerRoot = (itemOrigins[item.path] ?: Offset.Zero) + localOffset
+                                    hoveredFolderPath = folderBounds.entries
+                                        .firstOrNull { it.value.contains(dragPointerRoot) }?.key
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    dragPointerRoot += dragAmount
+                                    hoveredFolderPath = folderBounds.entries
+                                        .firstOrNull { it.value.contains(dragPointerRoot) }?.key
+                                },
+                                onDragEnd = {
+                                    val target = hoveredFolderPath
+                                    dragActive = false
+                                    hoveredFolderPath = null
+                                    if (target != null) onDropToFolder(target)
+                                },
+                                onDragCancel = {
+                                    dragActive = false
+                                    hoveredFolderPath = null
                                 }
-                            } else Modifier
-                        )
+                            )
+                        }
+                    } else Modifier
                 }
 
                 if (viewMode == ViewMode.GRID) {
@@ -1144,7 +1147,8 @@ private fun FilePaneBody(
                                 selected = item.path in selectedPaths,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
-                                modifier = buildItemModifier(item),
+                                modifier = buildPositionModifier(item),
+                                dragModifier = buildDragModifier(item),
                                 dropTargetHighlighted = dragActive && hoveredFolderPath == item.path
                             )
                         }
@@ -1162,7 +1166,8 @@ private fun FilePaneBody(
                                 compact = viewMode == ViewMode.COMPACT,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
-                                modifier = buildItemModifier(item),
+                                modifier = buildPositionModifier(item),
+                                dragModifier = buildDragModifier(item),
                                 dropTargetHighlighted = dragActive && hoveredFolderPath == item.path
                             )
                         }
