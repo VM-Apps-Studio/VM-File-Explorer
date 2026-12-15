@@ -11,6 +11,9 @@ import com.vm.fileexplorer.data.filesystem.BatchRenameRule
 import com.vm.fileexplorer.data.filesystem.ConflictResolution
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.FileOperationProgress
+import com.vm.fileexplorer.data.filesystem.LocalFileDataSource.Companion.toFileItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
@@ -63,6 +66,7 @@ class ExplorerViewModel(
         val saved = runBlocking { preferencesRepository.getExplorerViewPrefs() }
         val restoredPaths = saved.tabPaths.filter {
             it == TrashManager.TRASH_VIRTUAL_PATH ||
+                it == COLOR_FOLDERS_VIRTUAL_PATH ||
                 QuickFilter.fromVirtualPath(it) != null ||
                 ZipEngine.isVirtualZipPath(it) ||
                 File(it).exists()
@@ -88,6 +92,14 @@ class ExplorerViewModel(
             preferencesRepository.themePreferences.collect { prefs ->
                 privacyPinHash = prefs.privacyPinHash
                 _uiState.update { it.copy(hasPrivacyPin = prefs.isPrivacyPinSet) }
+            }
+        }
+        viewModelScope.launch {
+            preferencesRepository.folderColors.collect { colorMap ->
+                _uiState.update { it.copy(folderColors = colorMap) }
+                if (_uiState.value.activeTab?.currentPath == COLOR_FOLDERS_VIRTUAL_PATH) {
+                    loadActiveTab(silent = true)
+                }
             }
         }
         refreshPermissionAndLoad()
@@ -168,6 +180,32 @@ class ExplorerViewModel(
                     is AppResult.Failure -> _uiState.update {
                         it.copy(filesState = UiState.Error(res.reason, res.detail))
                     }
+                }
+                return@launch
+            }
+            if (tab.currentPath == COLOR_FOLDERS_VIRTUAL_PATH) {
+                val items = withContext(Dispatchers.IO) {
+                    val colorMap = _uiState.value.folderColors
+                    val colorFilters = _uiState.value.selectedColorFilters
+                    val typeFilter = _uiState.value.colorTypeFilter
+                    colorMap.entries
+                        .asSequence()
+                        .filter { colorFilters.isEmpty() || it.value in colorFilters }
+                        .mapNotNull { (p, _) ->
+                            val f = File(p)
+                            if (!f.exists()) return@mapNotNull null
+                            val typeOk = when (typeFilter) {
+                                ColorItemTypeFilter.ALL -> true
+                                ColorItemTypeFilter.FOLDERS -> f.isDirectory
+                                ColorItemTypeFilter.FILES -> !f.isDirectory
+                            }
+                            if (typeOk) f.toFileItem() else null
+                        }
+                        .sortedWith(compareByDescending<FileItem> { it.isDirectory }.thenBy { it.name.lowercase() })
+                        .toList()
+                }
+                _uiState.update {
+                    it.copy(filesState = if (items.isEmpty()) UiState.Empty else UiState.Success(items))
                 }
                 return@launch
             }
@@ -267,7 +305,7 @@ class ExplorerViewModel(
 
     fun navigateTo(path: String) {
         if (_uiState.value.isDualPane && _uiState.value.activePane == 1 &&
-            path != TrashManager.TRASH_VIRTUAL_PATH && path != PrivacyVaultManager.VAULT_VIRTUAL_PATH && QuickFilter.fromVirtualPath(path) == null
+            path != TrashManager.TRASH_VIRTUAL_PATH && path != PrivacyVaultManager.VAULT_VIRTUAL_PATH && path != COLOR_FOLDERS_VIRTUAL_PATH && QuickFilter.fromVirtualPath(path) == null
         ) {
             _uiState.update { it.copy(secondaryPath = path) }
             loadSecondaryPane()
@@ -296,7 +334,9 @@ class ExplorerViewModel(
     fun canNavigateUp(): Boolean {
         val path = currentActivePanePath() ?: return false
         if (path == TrashManager.TRASH_VIRTUAL_PATH ||
-            path == PrivacyVaultManager.VAULT_VIRTUAL_PATH || path == PrivacyVaultManager.VAULT_VIRTUAL_PATH || QuickFilter.fromVirtualPath(path) != null) return true
+            path == PrivacyVaultManager.VAULT_VIRTUAL_PATH ||
+            path == COLOR_FOLDERS_VIRTUAL_PATH ||
+            QuickFilter.fromVirtualPath(path) != null) return true
         if (ZipEngine.isVirtualZipPath(path)) return true
         val rootPaths = buildSet {
             add(fileRepository.getPrimaryRootPath())
@@ -308,7 +348,7 @@ class ExplorerViewModel(
 
     fun navigateUp(): Boolean {
         val path = currentActivePanePath() ?: return false
-        if (path == TrashManager.TRASH_VIRTUAL_PATH || path == PrivacyVaultManager.VAULT_VIRTUAL_PATH || QuickFilter.fromVirtualPath(path) != null) {
+        if (path == TrashManager.TRASH_VIRTUAL_PATH || path == PrivacyVaultManager.VAULT_VIRTUAL_PATH || path == COLOR_FOLDERS_VIRTUAL_PATH || QuickFilter.fromVirtualPath(path) != null) {
             navigateTo(fileRepository.getPrimaryRootPath())
             return true
         }
@@ -1122,15 +1162,49 @@ class ExplorerViewModel(
         if (_uiState.value.isDualPane) loadSecondaryPane(silent = silent)
     }
 
+    fun setItemColors(paths: List<String>, colorId: String?) {
+        if (paths.isEmpty()) return
+        viewModelScope.launch {
+            paths.forEach { p -> preferencesRepository.setFolderColor(p, colorId) }
+            _uiState.update { state ->
+                val closePicker = state.activeDialog is ExplorerDialog.ColorPicker
+                state.copy(
+                    activeDialog = if (closePicker) ExplorerDialog.None else state.activeDialog,
+                    selectedPaths = if (closePicker) emptySet() else state.selectedPaths
+                )
+            }
+        }
+    }
+
+    fun toggleColorFilter(colorId: String) {
+        _uiState.update { state ->
+            val next = if (colorId in state.selectedColorFilters) {
+                state.selectedColorFilters - colorId
+            } else {
+                state.selectedColorFilters + colorId
+            }
+            state.copy(selectedColorFilters = next)
+        }
+        loadActiveTab(silent = true)
+    }
+
+    fun setColorTypeFilter(filter: ColorItemTypeFilter) {
+        if (_uiState.value.colorTypeFilter == filter) return
+        _uiState.update { it.copy(colorTypeFilter = filter) }
+        loadActiveTab(silent = true)
+    }
+
     private fun isVirtualLocation(path: String): Boolean =
         ZipEngine.isVirtualZipPath(path) ||
             QuickFilter.fromVirtualPath(path) != null ||
             path == TrashManager.TRASH_VIRTUAL_PATH ||
-            path == PrivacyVaultManager.VAULT_VIRTUAL_PATH
+            path == PrivacyVaultManager.VAULT_VIRTUAL_PATH ||
+            path == COLOR_FOLDERS_VIRTUAL_PATH
 
     private fun tabTitleFor(path: String): String {
         if (path == TrashManager.TRASH_VIRTUAL_PATH) return "Recycle Bin"
         if (path == PrivacyVaultManager.VAULT_VIRTUAL_PATH) return "Private Vault"
+        if (path == COLOR_FOLDERS_VIRTUAL_PATH) return "Colored"
         QuickFilter.fromVirtualPath(path)?.let { f ->
             return f.name.lowercase().replaceFirstChar { it.uppercase() }
         }
@@ -1144,6 +1218,8 @@ class ExplorerViewModel(
     }
 
     companion object {
+        const val COLOR_FOLDERS_VIRTUAL_PATH = "vm://color-folders"
+
         fun factory(
             fileRepository: FileRepository,
             permissionHelper: StoragePermissionHelper,

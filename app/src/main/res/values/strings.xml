@@ -371,4 +371,13 @@
     <string name="locked_folder_dialog_title">Locked Folder</string>
     <string name="locked_folder_dialog_body">"%1$s" is encrypted with AES-256 so other apps cannot read its files. Unlock it to view or restore files.</string>
     <string name="vault_dir_preview_hint">Restore folder to browse its contents</string>
+    <string name="folder_color_label">Folder color</string>
+    <string name="folder_color_default">Default</string>
+    <string name="color_folders_title">Colored Folders</string>
+    <string name="color_folders_empty">No colored folders match the selected filter</string>
+    <string name="explorer_color_folders_cd">Colored folders</string>
+    <string name="explorer_action_color">Color</string>
+    <string name="color_filter_all">All</string>
+    <string name="color_filter_folders">Folders</string>
+    <string name="color_filter_files">Files</string>
 </resources>

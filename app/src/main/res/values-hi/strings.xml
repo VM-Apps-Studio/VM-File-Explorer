@@ -371,4 +371,13 @@
     <string name="locked_folder_dialog_title">लॉक किया गया फ़ोल्डर</string>
     <string name="locked_folder_dialog_body">"%1$s" AES-256 से एन्क्रिप्टेड है ताकि कोई अन्य ऐप इसकी फ़ाइलें न पढ़ सके। फ़ाइलें देखने के लिए इसे अनलॉक करें।</string>
     <string name="vault_dir_preview_hint">सामग्री देखने के लिए फ़ोल्डर को शो (अन्हाइड) करें</string>
+    <string name="folder_color_label">फ़ोल्डर का रंग</string>
+    <string name="folder_color_default">डिफ़ॉल्ट</string>
+    <string name="color_folders_title">रंगीन फ़ोल्डर</string>
+    <string name="color_folders_empty">चुने गए रंग में कोई फ़ोल्डर नहीं है</string>
+    <string name="explorer_color_folders_cd">रंगीन फ़ोल्डर</string>
+    <string name="explorer_action_color">रंग</string>
+    <string name="color_filter_all">सभी</string>
+    <string name="color_filter_folders">फ़ोल्डर</string>
+    <string name="color_filter_files">फ़ाइलें</string>
 </resources>

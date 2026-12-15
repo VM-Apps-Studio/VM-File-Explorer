@@ -19,6 +19,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONObject
 import java.security.MessageDigest
 
 private val Context.themeDataStore: DataStore<Preferences> by preferencesDataStore(name = "vm_theme_prefs")
@@ -49,6 +50,7 @@ class ThemePreferencesDataStore(private val context: Context) {
         val SHOW_HIDDEN = booleanPreferencesKey("explorer_show_hidden")
         val TAB_PATHS = stringPreferencesKey("explorer_tab_paths")
         val ACTIVE_TAB_INDEX = intPreferencesKey("explorer_active_tab_index")
+        val FOLDER_COLORS = stringPreferencesKey("explorer_folder_colors")
     }
 
     val preferencesFlow: Flow<ThemePreferences> = context.themeDataStore.data.map { prefs ->
@@ -129,6 +131,35 @@ class ThemePreferencesDataStore(private val context: Context) {
             it[Keys.TAB_PATHS] = tabPaths.joinToString("\n")
             it[Keys.ACTIVE_TAB_INDEX] = activeTabIndex
         }
+    }
+
+
+    val folderColorsFlow: Flow<Map<String, String>> = context.themeDataStore.data.map { prefs ->
+        parseFolderColors(prefs[Keys.FOLDER_COLORS])
+    }
+
+    suspend fun setFolderColor(path: String, colorId: String?) {
+        context.themeDataStore.edit { prefs ->
+            val map = parseFolderColors(prefs[Keys.FOLDER_COLORS]).toMutableMap()
+            if (colorId.isNullOrEmpty()) map.remove(path) else map[path] = colorId
+            if (map.isEmpty()) prefs.remove(Keys.FOLDER_COLORS)
+            else prefs[Keys.FOLDER_COLORS] = JSONObject(map as Map<*, *>).toString()
+        }
+    }
+
+    private fun parseFolderColors(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            buildMap {
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optString(k, "")
+                    if (v.isNotEmpty()) put(k, v)
+                }
+            }
+        }.getOrDefault(emptyMap())
     }
 
     suspend fun resetToDefaults() {

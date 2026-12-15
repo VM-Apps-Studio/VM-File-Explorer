@@ -5,6 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -53,7 +55,10 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
-import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.PaletteZip
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
@@ -77,6 +82,7 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
@@ -105,6 +111,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -131,13 +139,16 @@ import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.FileGridTile
 import com.vm.fileexplorer.core.ui.components.FileListRow
+import com.vm.fileexplorer.core.ui.components.FileTypeIconBadge
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
 import com.vm.fileexplorer.core.ui.components.PermissionRequiredView
 import com.vm.fileexplorer.core.ui.components.TextInputDialog
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
+import com.vm.fileexplorer.data.filesystem.FileCategory
 import com.vm.fileexplorer.data.filesystem.FileItem
+import com.vm.fileexplorer.data.filesystem.FolderColorOption
 import com.vm.fileexplorer.data.filesystem.FileShareHelper
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource.Companion.toFileItem
 import com.vm.fileexplorer.data.filesystem.QuickFilter
@@ -208,9 +219,10 @@ fun ExplorerScreen(
     val isTrash = currentPath == TrashManager.TRASH_VIRTUAL_PATH
     val isVault = currentPath == PrivacyVaultManager.VAULT_VIRTUAL_PATH
     val isFilter = QuickFilter.fromVirtualPath(currentPath) != null
+    val isColorFolders = currentPath == ExplorerViewModel.COLOR_FOLDERS_VIRTUAL_PATH
     val isInsideZip = ZipEngine.isVirtualZipPath(currentPath)
     val isRealZipArchive = isInsideZip && (ZipEngine.parseVirtualPath(currentPath)?.first?.endsWith(".zip", true) == true)
-    val isVirtual = isTrash || isVault || isFilter || isInsideZip
+    val isVirtual = isTrash || isVault || isFilter || isInsideZip || isColorFolders
     val canGoUp = viewModel.canNavigateUp()
 
     BackHandler(
@@ -620,7 +632,7 @@ fun ExplorerScreen(
                                 }
                             }
                         }
-                        if (!isTrash && !isFilter) {
+                        if (!isTrash && !isFilter && !isColorFolders) {
                             val activeRoot = state.storageRoots.firstOrNull { currentPath.startsWith(it.path) }
                             Row(
                                 modifier = Modifier
@@ -723,6 +735,9 @@ fun ExplorerScreen(
                                 Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
                             }
                         }
+                        IconButton(onClick = { viewModel.showDialog(ExplorerDialog.ColorPicker(state.selectedPaths.toList())) }) {
+                            Icon(Icons.Outlined.Palette, contentDescription = stringResource(R.string.explorer_action_color))
+                        }
                         if (!isVirtual) {
                             IconButton(onClick = { viewModel.requestHideItems(state.selectedPaths.toList()) }) {
                                 Icon(Icons.Outlined.VisibilityOff, contentDescription = stringResource(R.string.explorer_action_hide))
@@ -792,6 +807,15 @@ fun ExplorerScreen(
                             }
                             IconButton(onClick = { viewModel.navigateTo(QuickFilter.toVirtualPath(QuickFilter.RECENT)) }) {
                                 Icon(Icons.Outlined.History, contentDescription = stringResource(R.string.filter_recent))
+                            }
+                            if (state.folderColors.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.navigateTo(ExplorerViewModel.COLOR_FOLDERS_VIRTUAL_PATH) }) {
+                                    Icon(
+                                        Icons.Outlined.Palette,
+                                        contentDescription = stringResource(R.string.explorer_color_folders_cd),
+                                        tint = if (isColorFolders) colors.primary else colors.textPrimary
+                                    )
+                                }
                             }
                             Box {
                                 IconButton(onClick = { showToolsMenu = true }) {
@@ -873,6 +897,15 @@ fun ExplorerScreen(
                 } else {
 
 
+                    if (isColorFolders) {
+                        ColorFilterBar(
+                            usedColorIds = state.folderColors.values.toSet() + state.selectedColorFilters,
+                            selectedColorFilters = state.selectedColorFilters,
+                            typeFilter = state.colorTypeFilter,
+                            onToggleColor = viewModel::toggleColorFilter,
+                            onSelectType = viewModel::setColorTypeFilter
+                        )
+                    }
                     PullToRefreshBox(
                         isRefreshing = state.isRefreshing,
                         onRefresh = viewModel::pullToRefresh,
@@ -925,6 +958,8 @@ fun ExplorerScreen(
                                         viewMode = state.viewMode,
                                         selectedPaths = state.selectedPaths,
                                         lastVisitedPath = state.lastVisitedChildByParent[currentPath],
+                                        folderColors = state.folderColors,
+                                        emptyMessageRes = if (isColorFolders) R.string.color_folders_empty else R.string.state_empty_folder,
                                         isSearchActive = state.isSearchActive,
                                         onRetry = viewModel::loadActiveTab,
                                         onItemClick = {
@@ -968,6 +1003,7 @@ fun ExplorerScreen(
                                             filesState = state.secondaryFilesState,
                                             viewMode = state.viewMode,
                                             selectedPaths = emptySet(),
+                                            folderColors = state.folderColors,
                                             isSearchActive = false,
                                             onRetry = viewModel::loadSecondaryPane,
                                             onItemClick = { item ->
@@ -986,6 +1022,8 @@ fun ExplorerScreen(
                                 viewMode = state.viewMode,
                                 selectedPaths = state.selectedPaths,
                                 lastVisitedPath = state.lastVisitedChildByParent[currentPath],
+                                folderColors = state.folderColors,
+                                emptyMessageRes = if (isColorFolders) R.string.color_folders_empty else R.string.state_empty_folder,
                                 isSearchActive = state.isSearchActive,
                                 onRetry = viewModel::loadActiveTab,
                                 onItemClick = handleItemClick,
@@ -1116,8 +1154,18 @@ fun ExplorerScreen(
         is ExplorerDialog.Properties -> FilePropertiesDialog(
             item = dlg.item,
             folderSize = dlg.folderSize,
+            selectedColorId = state.folderColors[dlg.item.path],
+            onSelectColor = { colorId -> viewModel.setItemColors(listOf(dlg.item.path), colorId) },
             onDismiss = viewModel::dismissDialog
         )
+        is ExplorerDialog.ColorPicker -> {
+            val currentColor = dlg.paths.mapNotNull { state.folderColors[it] }.distinct().singleOrNull()
+            ItemColorPickerDialog(
+                selectedColorId = currentColor,
+                onSelectColor = { colorId -> viewModel.setItemColors(dlg.paths, colorId) },
+                onDismiss = viewModel::dismissDialog
+            )
+        }
         ExplorerDialog.SortAndView -> SortAndViewBottomSheet(
             viewMode = state.viewMode,
             sortField = state.sortField,
@@ -1160,6 +1208,8 @@ private fun FilePaneBody(
     viewMode: ViewMode,
     selectedPaths: Set<String>,
     lastVisitedPath: String? = null,
+    folderColors: Map<String, String> = emptyMap(),
+    emptyMessageRes: Int = R.string.state_empty_folder,
     isSearchActive: Boolean,
     onRetry: () -> Unit,
     onItemClick: (FileItem) -> Unit,
@@ -1183,7 +1233,7 @@ private fun FilePaneBody(
         ) {
             EmptyStateView(
                 message = stringResource(
-                    if (isSearchActive) R.string.state_empty_search else R.string.state_empty_folder
+                    if (isSearchActive) R.string.state_empty_search else emptyMessageRes
                 )
             )
         }
@@ -1251,10 +1301,12 @@ private fun FilePaneBody(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(items, key = { it.path }) { item ->
+                            val itemColor = folderColors[item.path]?.let { FolderColorOption.fromId(it)?.hex }?.let { Color(it) }
                             FileGridTile(
                                 item = item,
                                 selected = item.path in selectedPaths,
                                 isLastVisited = item.path == lastVisitedPath,
+                                customFolderColor = itemColor,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
                                 modifier = buildPositionModifier(item),
@@ -1270,10 +1322,12 @@ private fun FilePaneBody(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(items, key = { it.path }) { item ->
+                            val itemColor = folderColors[item.path]?.let { FolderColorOption.fromId(it)?.hex }?.let { Color(it) }
                             FileListRow(
                                 item = item,
                                 selected = item.path in selectedPaths,
                                 isLastVisited = item.path == lastVisitedPath,
+                                customFolderColor = itemColor,
                                 compact = viewMode == ViewMode.COMPACT,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
@@ -1366,8 +1420,32 @@ private fun TrashPaneContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(VmDimens.space3),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
                         ) {
+                            if (item.isDirectory) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(VmShapes.medium)
+                                        .background(colors.primary.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Folder,
+                                        contentDescription = null,
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            } else {
+                                FileTypeIconBadge(
+                                    fileName = item.originalName,
+                                    extension = item.originalName.substringAfterLast('.', ""),
+                                    category = FileCategory.OTHER,
+                                    size = 36.dp
+                                )
+                            }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.originalName,
@@ -1603,15 +1681,29 @@ private fun VaultPaneContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
                         ) {
-                            Icon(
-                                imageVector = when {
-                                    isSelected -> Icons.Outlined.CheckCircle
-                                    item.isDirectory -> Icons.Outlined.Folder
-                                    else -> Icons.Outlined.InsertDriveFile
-                                },
-                                contentDescription = null,
-                                tint = colors.primary
-                            )
+                            if (item.isDirectory) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(VmShapes.medium)
+                                        .background(colors.primary.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Folder,
+                                        contentDescription = null,
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            } else {
+                                FileTypeIconBadge(
+                                    fileName = item.originalName,
+                                    extension = item.originalName.substringAfterLast('.', ""),
+                                    category = FileCategory.OTHER,
+                                    size = 36.dp
+                                )
+                            }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.originalName,
@@ -1640,5 +1732,77 @@ private fun VaultPaneContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ColorFilterBar(
+    usedColorIds: Set<String>,
+    selectedColorFilters: Set<String>,
+    typeFilter: ColorItemTypeFilter,
+    onToggleColor: (String) -> Unit,
+    onSelectType: (ColorItemTypeFilter) -> Unit
+) {
+    val colors = LocalVmColors.current
+    val activeOptions = FolderColorOption.entries.filter { it.id in usedColorIds }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surface)
+    ) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = VmDimens.space1),
+            horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            item {
+                FilterChip(
+                    selected = typeFilter == ColorItemTypeFilter.ALL,
+                    onClick = { onSelectType(ColorItemTypeFilter.ALL) },
+                    label = { Text(stringResource(R.string.color_filter_all)) }
+                )
+            }
+            item {
+                FilterChip(
+                    selected = typeFilter == ColorItemTypeFilter.FOLDERS,
+                    onClick = { onSelectType(ColorItemTypeFilter.FOLDERS) },
+                    label = { Text(stringResource(R.string.color_filter_folders)) }
+                )
+            }
+            item {
+                FilterChip(
+                    selected = typeFilter == ColorItemTypeFilter.FILES,
+                    onClick = { onSelectType(ColorItemTypeFilter.FILES) },
+                    label = { Text(stringResource(R.string.color_filter_files)) }
+                )
+            }
+            items(activeOptions, key = { it.id }) { option ->
+                val isSelected = option.id in selectedColorFilters
+                val swatch = Color(option.hex)
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(swatch)
+                        .border(
+                            width = if (isSelected) 2.5.dp else 1.dp,
+                            color = if (isSelected) colors.textPrimary else swatch.copy(alpha = 0.5f),
+                            shape = CircleShape
+                        )
+                        .clickable { onToggleColor(option.id) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = colors.outline)
     }
 }

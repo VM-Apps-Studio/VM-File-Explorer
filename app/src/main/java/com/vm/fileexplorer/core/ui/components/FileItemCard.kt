@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Bluetooth
@@ -27,8 +27,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -41,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.ThemePreferences
@@ -69,6 +70,7 @@ fun FileListRow(
     dragModifier: Modifier = Modifier,
     compact: Boolean = false,
     isLastVisited: Boolean = false,
+    customFolderColor: Color? = null,
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
@@ -81,6 +83,12 @@ fun FileListRow(
         isLastVisited -> colors.textPrimary.copy(alpha = 0.06f)
         else -> colors.surface
     }
+    val folderTint = when {
+        item.isLocked -> colors.error
+        customFolderColor != null -> customFolderColor
+        else -> colors.primary
+    }
+    val iconFootprint = if (compact) 30.dp else 36.dp
 
     Surface(
         modifier = modifier
@@ -110,17 +118,26 @@ fun FileListRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
         ) {
-            val thumbShape = if (item.isDirectory) CircleShape else VmShapes.small
-            val folderBadge = if (item.isDirectory) { if (item.isLocked) Icons.Outlined.Lock else folderBadgeIcon(item.name) } else null
+            val thumbShape = if (item.isDirectory) VmShapes.medium else VmShapes.small
+            val folderBadge = if (item.isDirectory) {
+                if (item.isLocked) Icons.Outlined.Lock else folderBadgeIcon(item.name)
+            } else null
+
             Box(
-                modifier = Modifier.size(if (compact) 32.dp else 38.dp),
+                modifier = Modifier.size(iconFootprint),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(thumbShape)
-                        .background(if (item.isDirectory || thumbnail != null) colors.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent),
+                        .background(
+                            when {
+                                item.isDirectory -> folderTint.copy(alpha = 0.14f)
+                                thumbnail != null -> colors.surfaceVariant
+                                else -> Color.Transparent
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = thumbnail
@@ -136,14 +153,14 @@ fun FileListRow(
                             fileName = item.name,
                             extension = item.extension,
                             category = item.category,
-                            size = if (compact) 28.dp else 34.dp
+                            size = iconFootprint
                         )
                     } else {
                         Icon(
-                            imageVector = FileFormatters.iconForCategory(item.category),
+                            imageVector = Icons.Filled.Folder,
                             contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(if (compact) VmDimens.iconCompact else VmDimens.iconDefault)
+                            tint = folderTint,
+                            modifier = Modifier.size(if (compact) 20.dp else 24.dp)
                         )
                     }
                 }
@@ -151,29 +168,43 @@ fun FileListRow(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .size(16.dp)
+                            .size(if (compact) 14.dp else 15.dp)
                             .clip(CircleShape)
-                            .background(if (item.isLocked) colors.error else colors.primary),
+                            .background(folderTint),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = folderBadge,
                             contentDescription = null,
                             tint = colors.onPrimary,
-                            modifier = Modifier.size(10.dp)
+                            modifier = Modifier.size(if (compact) 9.dp else 10.dp)
                         )
                     }
                 }
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.name,
-                    style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (!item.isDirectory && customFolderColor != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(customFolderColor)
+                        )
+                    }
+                    Text(
+                        text = item.name,
+                        style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
                 val lockedLabel = stringResource(R.string.folder_locked_badge)
                 val meta = if (item.isDirectory) {
                     if (item.isLocked) "$lockedLabel • ${FileFormatters.formatDate(item.lastModifiedMs)}"
@@ -211,11 +242,19 @@ fun FileGridTile(
     modifier: Modifier = Modifier,
     dragModifier: Modifier = Modifier,
     isLastVisited: Boolean = false,
+    customFolderColor: Color? = null,
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
     val context = LocalContext.current
     val thumbnail by rememberFileThumbnail(item = item, context = context)
+    val folderTint = when {
+        item.isLocked -> colors.error
+        customFolderColor != null -> customFolderColor
+        else -> colors.primary
+    }
+    val iconFootprint = 44.dp
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -230,7 +269,8 @@ fun FileGridTile(
         colors = CardDefaults.cardColors(
             containerColor = when {
                 dropTargetHighlighted -> colors.primary.copy(alpha = 0.18f)
-                selected -> colors.primary.copy(alpha = 0.12f)
+                selected -> colors.primary.copy(alpha = 0.14f)
+                isLastVisited -> colors.textPrimary.copy(alpha = 0.06f)
                 else -> colors.surface
             }
         ),
@@ -245,47 +285,91 @@ fun FileGridTile(
                 .padding(VmDimens.space3),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val thumbShape = if (item.isDirectory || selected) CircleShape else VmShapes.small
+            val thumbShape = if (item.isDirectory) VmShapes.medium else VmShapes.small
+            val folderBadge = if (item.isDirectory) {
+                if (item.isLocked) Icons.Outlined.Lock else folderBadgeIcon(item.name)
+            } else null
             Box(
-                modifier = Modifier
-                    .size(VmDimens.space12)
-                    .clip(thumbShape)
-                    .background(if (selected) colors.primary else if (item.isDirectory || thumbnail != null) colors.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent),
+                modifier = Modifier.size(iconFootprint),
                 contentAlignment = Alignment.Center
             ) {
-                val bmp = thumbnail
-                if (!selected && bmp != null) {
-                    Image(
-                        bitmap = bmp,
-                        contentDescription = null,
-                        contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else if (!selected && !item.isDirectory) {
-                    FileTypeIconBadge(
-                        fileName = item.name,
-                        extension = item.extension,
-                        category = item.category,
-                        size = 42.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = if (selected) Icons.Outlined.CheckCircle else FileFormatters.iconForCategory(item.category),
-                        contentDescription = null,
-                        tint = if (selected) colors.onPrimary else colors.primary,
-                        modifier = Modifier.size(VmDimens.iconDefault)
-                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(thumbShape)
+                        .background(
+                            when {
+                                item.isDirectory -> folderTint.copy(alpha = 0.14f)
+                                thumbnail != null -> colors.surfaceVariant
+                                else -> Color.Transparent
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bmp = thumbnail
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = null,
+                            contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else if (!item.isDirectory) {
+                        FileTypeIconBadge(
+                            fileName = item.name,
+                            extension = item.extension,
+                            category = item.category,
+                            size = iconFootprint
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Folder,
+                            contentDescription = null,
+                            tint = folderTint,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+                if (folderBadge != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(folderTint),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = folderBadge,
+                            contentDescription = null,
+                            tint = colors.onPrimary,
+                            modifier = Modifier.size(10.dp)
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(VmDimens.space2))
-            Text(
-                text = item.name,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (!item.isDirectory && customFolderColor != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(customFolderColor)
+                    )
+                }
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
             Spacer(modifier = Modifier.height(VmDimens.space1))
             Text(
                 text = if (item.isDirectory) {

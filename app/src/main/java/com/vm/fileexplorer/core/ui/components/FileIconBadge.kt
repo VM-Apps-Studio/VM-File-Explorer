@@ -188,8 +188,8 @@ fun FileTypeIconBadge(
 ) {
     val spec = FileIconRegistry.specFor(fileName, extension, category)
     val labelSize = when {
-        size <= 32.dp -> if (spec.label.length >= 4) 7.sp else if (spec.label.length == 3) 8.sp else 11.sp
-        spec.label.length >= 4 -> 8.5.sp
+        size <= 32.dp -> if (spec.label.length >= 4) 6.5.sp else if (spec.label.length == 3) 8.sp else 11.sp
+        spec.label.length >= 4 -> 8.sp
         spec.label.length == 3 -> 10.sp
         spec.label.length == 2 -> 12.sp
         else -> 14.sp
@@ -202,31 +202,37 @@ fun FileTypeIconBadge(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = this.size.width
             val h = this.size.height
-            val padX = w * 0.08f
-            val docW = w - padX * 2
-            val fold = docW * 0.28f
+            val padX = w * 0.06f
+            val padY = h * 0.03f
+            val boxW = w - padX * 2
+            val boxH = h - padY * 2
+            val fold = boxW * 0.26f
             val radius = w * 0.14f
 
             when (spec.style) {
                 BadgeStyle.DOCUMENT -> {
+                    val top = padY
+                    val bottom = padY + boxH
+                    val left = padX
+                    val right = padX + boxW
                     val path = Path().apply {
-                        moveTo(padX + radius, 0f)
-                        lineTo(padX + docW - fold, 0f)
-                        lineTo(padX + docW, fold)
-                        lineTo(padX + docW, h - radius)
-                        quadraticTo(padX + docW, h, padX + docW - radius, h)
-                        lineTo(padX + radius, h)
-                        quadraticTo(padX, h, padX, h - radius)
-                        lineTo(padX, radius)
-                        quadraticTo(padX, 0f, padX + radius, 0f)
+                        moveTo(left + radius, top)
+                        lineTo(right - fold, top)
+                        lineTo(right, top + fold)
+                        lineTo(right, bottom - radius)
+                        quadraticTo(right, bottom, right - radius, bottom)
+                        lineTo(left + radius, bottom)
+                        quadraticTo(left, bottom, left, bottom - radius)
+                        lineTo(left, top + radius)
+                        quadraticTo(left, top, left + radius, top)
                         close()
                     }
                     drawPath(path = path, color = spec.bgColor)
 
                     val foldPath = Path().apply {
-                        moveTo(padX + docW - fold, 0f)
-                        lineTo(padX + docW, fold)
-                        lineTo(padX + docW - fold, fold)
+                        moveTo(right - fold, top)
+                        lineTo(right, top + fold)
+                        lineTo(right - fold, top + fold)
                         close()
                     }
                     drawPath(path = foldPath, color = Color.White.copy(alpha = 0.35f))
@@ -234,16 +240,16 @@ fun FileTypeIconBadge(
                 BadgeStyle.ARCHIVE -> {
                     drawRoundRect(
                         color = spec.bgColor,
-                        topLeft = Offset(padX, h * 0.04f),
-                        size = Size(docW, h * 0.92f),
+                        topLeft = Offset(padX, padY),
+                        size = Size(boxW, boxH),
                         cornerRadius = CornerRadius(radius, radius)
                     )
                     // Zipper teeth accent at top center
-                    val toothW = w * 0.12f
-                    val toothH = h * 0.07f
+                    val toothW = w * 0.11f
+                    val toothH = h * 0.065f
                     val cx = w / 2f
                     for (i in 0..2) {
-                        val y = h * (0.10f + i * 0.10f)
+                        val y = padY + boxH * (0.08f + i * 0.10f)
                         val xOff = if (i % 2 == 0) -toothW * 0.8f else -toothW * 0.2f
                         drawRect(
                             color = Color.White.copy(alpha = 0.55f),
@@ -255,9 +261,9 @@ fun FileTypeIconBadge(
                 BadgeStyle.CODE, BadgeStyle.MEDIA_ICON -> {
                     drawRoundRect(
                         color = spec.bgColor,
-                        topLeft = Offset(0f, 0f),
-                        size = Size(w, h),
-                        cornerRadius = CornerRadius(radius * 1.4f, radius * 1.4f)
+                        topLeft = Offset(padX, padY),
+                        size = Size(boxW, boxH),
+                        cornerRadius = CornerRadius(radius, radius)
                     )
                 }
             }

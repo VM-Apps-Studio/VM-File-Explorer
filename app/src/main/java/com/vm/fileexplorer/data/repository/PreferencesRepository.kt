@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 
 class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
     val themePreferences: Flow<ThemePreferences> = dataStore.preferencesFlow
+    val folderColors: Flow<Map<String, String>> = dataStore.folderColorsFlow
 
     private val _resetEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val resetEvents: SharedFlow<Unit> = _resetEvents.asSharedFlow()
@@ -30,6 +31,7 @@ class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
     suspend fun setLanguage(language: AppLanguage) = dataStore.setLanguage(language)
     suspend fun setAppLockPin(pin: String?) = dataStore.setAppLockPin(pin)
     suspend fun setPrivacyPin(pin: String?) = dataStore.setPrivacyPin(pin)
+    suspend fun setFolderColor(path: String, colorId: String?) = dataStore.setFolderColor(path, colorId)
     suspend fun getExplorerViewPrefs(): ExplorerViewPrefs = dataStore.getExplorerViewPrefs()
     suspend fun saveExplorerViewSettings(viewMode: ViewMode, sortField: SortField, sortOrder: SortOrder, showHidden: Boolean) =
         dataStore.saveExplorerViewSettings(viewMode, sortField, sortOrder, showHidden)

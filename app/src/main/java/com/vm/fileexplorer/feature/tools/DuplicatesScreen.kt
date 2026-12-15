@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.vm.fileexplorer.R
@@ -257,7 +258,7 @@ private fun DuplicateGroupCard(
                         fileName = file.name,
                         extension = file.extension,
                         category = file.category,
-                        size = VmDimens.space8
+                        size = 36.dp
                     )
                     Spacer(modifier = Modifier.width(VmDimens.space2))
                     Column(modifier = Modifier.weight(1f)) {

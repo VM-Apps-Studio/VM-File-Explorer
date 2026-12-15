@@ -1,8 +1,18 @@
 package com.vm.fileexplorer.feature.explorer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.FormatColorReset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,6 +71,7 @@ import com.vm.fileexplorer.data.filesystem.BatchRenameEngine
 import com.vm.fileexplorer.data.filesystem.BatchRenameRule
 import com.vm.fileexplorer.data.filesystem.ConflictResolution
 import com.vm.fileexplorer.data.filesystem.FileItem
+import com.vm.fileexplorer.data.filesystem.FolderColorOption
 import com.vm.fileexplorer.data.filesystem.RenameCaseMode
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
@@ -332,6 +343,8 @@ fun ArchivePasswordDialog(
 fun FilePropertiesDialog(
     item: FileItem,
     folderSize: Pair<Long, Int>?,
+    selectedColorId: String? = null,
+    onSelectColor: ((String?) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val colors = LocalVmColors.current
@@ -370,6 +383,22 @@ fun FilePropertiesDialog(
                 }
                 PropertyRow(stringResource(R.string.properties_size), sizeText)
                 PropertyRow(stringResource(R.string.properties_modified), FileFormatters.formatDate(item.lastModifiedMs))
+
+                val canColor = onSelectColor != null &&
+                    !item.path.startsWith("zip://") &&
+                    !item.path.startsWith("trash://")
+                if (canColor && onSelectColor != null) {
+                    Spacer(modifier = Modifier.height(VmDimens.space1))
+                    Text(
+                        text = stringResource(R.string.folder_color_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textSecondary
+                    )
+                    ColorSwatchRow(
+                        selectedColorId = selectedColorId,
+                        onSelectColor = onSelectColor
+                    )
+                }
 
                 if (canHash) {
                     Spacer(modifier = Modifier.height(VmDimens.space1))
@@ -852,6 +881,91 @@ fun LockedFolderActionsDialog(
                 TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.action_cancel))
                 }
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColorSwatchRow(
+    selectedColorId: String?,
+    onSelectColor: (String?) -> Unit
+) {
+    val colors = LocalVmColors.current
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        val isDefault = selectedColorId == null
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceVariant)
+                .border(
+                    width = if (isDefault) 2.dp else 1.dp,
+                    color = if (isDefault) colors.primary else colors.outline,
+                    shape = CircleShape
+                )
+                .clickable { onSelectColor(null) },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.FormatColorReset,
+                contentDescription = stringResource(R.string.folder_color_default),
+                tint = colors.textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        FolderColorOption.entries.forEach { option ->
+            val selected = selectedColorId == option.id
+            val swatch = Color(option.hex)
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(swatch)
+                    .border(
+                        width = if (selected) 2.5.dp else 1.dp,
+                        color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
+                        shape = CircleShape
+                    )
+                    .clickable { onSelectColor(option.id) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Outlined.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ItemColorPickerDialog(
+    selectedColorId: String?,
+    onSelectColor: (String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.folder_color_label), style = MaterialTheme.typography.titleMedium) },
+        text = {
+            ColorSwatchRow(
+                selectedColorId = selectedColorId,
+                onSelectColor = onSelectColor
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
             }
         }
     )

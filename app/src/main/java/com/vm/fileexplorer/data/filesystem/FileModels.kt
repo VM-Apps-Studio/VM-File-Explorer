@@ -74,3 +74,17 @@ data class DuplicateGroup(
     val reclaimableBytes: Long
         get() = sizeBytes * (files.size - 1).coerceAtLeast(0)
 }
+
+enum class FolderColorOption(val id: String, val hex: Long) {
+    BLUE("blue", 0xFF1E88E5),
+    GREEN("green", 0xFF2E7D32),
+    ORANGE("orange", 0xFFE65100),
+    RED("red", 0xFFD32F2F),
+    PURPLE("purple", 0xFF7B1FA2),
+    TEAL("teal", 0xFF00838F),
+    PINK("pink", 0xFFD81B60);
+
+    companion object {
+        fun fromId(id: String?): FolderColorOption? = entries.firstOrNull { it.id == id }
+    }
+}
