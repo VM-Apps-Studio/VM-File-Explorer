@@ -938,7 +938,7 @@ fun ExplorerScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = progress.currentItem,
+                            text = progress.currentFileName,
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textPrimary,
                             maxLines = 1,
@@ -946,16 +946,13 @@ fun ExplorerScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "${progress.processed} / ${progress.total}",
+                            text = "${progress.completedCount} / ${progress.totalCount}",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary
                         )
                     }
                     LinearProgressIndicator(
-                        progress = {
-                            if (progress.total > 0) (progress.processed.toFloat() / progress.total).coerceIn(0f, 1f)
-                            else 0f
-                        },
+                        progress = { progress.fraction },
                         modifier = Modifier.fillMaxWidth(),
                         color = colors.primary
                     )

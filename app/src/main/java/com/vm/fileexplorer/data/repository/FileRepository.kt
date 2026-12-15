@@ -3,6 +3,7 @@ package com.vm.fileexplorer.data.repository
 import com.vm.fileexplorer.core.common.AppResult
 import com.vm.fileexplorer.data.filesystem.BookmarkItem
 import com.vm.fileexplorer.data.filesystem.DuplicateGroup
+import com.vm.fileexplorer.data.filesystem.ConflictResolution
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.FileOperationProgress
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource

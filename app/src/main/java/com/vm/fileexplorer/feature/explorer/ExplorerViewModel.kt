@@ -8,7 +8,9 @@ import com.vm.fileexplorer.core.common.ErrorReason
 import com.vm.fileexplorer.core.common.UiState
 import com.vm.fileexplorer.data.filesystem.BatchRenameEngine
 import com.vm.fileexplorer.data.filesystem.BatchRenameRule
+import com.vm.fileexplorer.data.filesystem.ConflictResolution
 import com.vm.fileexplorer.data.filesystem.FileItem
+import com.vm.fileexplorer.data.filesystem.FileOperationProgress
 import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
