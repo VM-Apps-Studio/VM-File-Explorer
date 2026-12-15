@@ -60,8 +60,8 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.PaletteZip
+import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
