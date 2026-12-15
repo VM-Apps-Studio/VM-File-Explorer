@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class ExplorerViewModel(
     private val fileRepository: FileRepository,
@@ -777,23 +779,23 @@ class ExplorerViewModel(
     private suspend fun <T> runWithDebouncedProgress(
         block: suspend (onProgress: (FileOperationProgress) -> Unit) -> T
     ): T = coroutineScope {
-        @Volatile var latestProgress: FileOperationProgress? = null
-        @Volatile var finished = false
+        val latestProgress = AtomicReference<FileOperationProgress?>(null)
+        val finished = AtomicBoolean(false)
         val progressTimer = launch {
             delay(350L)
-            if (isActive && !finished) {
-                latestProgress?.let { p -> _uiState.update { it.copy(activeProgress = p) } }
+            if (isActive && !finished.get()) {
+                latestProgress.get()?.let { p -> _uiState.update { it.copy(activeProgress = p) } }
             }
         }
         try {
             block { progress ->
-                latestProgress = progress
-                if (!finished && _uiState.value.activeProgress != null) {
+                latestProgress.set(progress)
+                if (!finished.get() && _uiState.value.activeProgress != null) {
                     _uiState.update { it.copy(activeProgress = progress) }
                 }
             }
         } finally {
-            finished = true
+            finished.set(true)
             progressTimer.cancel()
             _uiState.update { it.copy(activeProgress = null) }
         }

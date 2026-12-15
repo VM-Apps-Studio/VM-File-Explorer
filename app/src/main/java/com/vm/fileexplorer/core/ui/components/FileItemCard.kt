@@ -68,6 +68,7 @@ fun FileListRow(
     modifier: Modifier = Modifier,
     dragModifier: Modifier = Modifier,
     compact: Boolean = false,
+    isLastVisited: Boolean = false,
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
@@ -209,6 +210,7 @@ fun FileGridTile(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     dragModifier: Modifier = Modifier,
+    isLastVisited: Boolean = false,
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
