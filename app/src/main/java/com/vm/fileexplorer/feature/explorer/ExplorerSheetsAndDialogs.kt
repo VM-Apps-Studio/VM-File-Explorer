@@ -33,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -681,6 +683,177 @@ fun PasteConflictDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+fun SetPrivacyPinDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val colors = LocalVmColors.current
+    var pin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var errorRes by remember { mutableStateOf<Int?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.privacy_set_pin_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
+                Text(
+                    text = stringResource(R.string.privacy_set_pin_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { v ->
+                        pin = v.filter { it.isDigit() }.take(4)
+                        errorRes = null
+                    },
+                    label = { Text(stringResource(R.string.privacy_pin_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = confirmPin,
+                    onValueChange = { v ->
+                        confirmPin = v.filter { it.isDigit() }.take(4)
+                        errorRes = null
+                    },
+                    label = { Text(stringResource(R.string.privacy_pin_confirm_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                errorRes?.let { res ->
+                    Text(
+                        text = stringResource(res),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                when {
+                    pin.length < 4 -> errorRes = R.string.privacy_pin_length_err
+                    pin != confirmPin -> errorRes = R.string.privacy_pin_mismatch
+                    else -> onConfirm(pin)
+                }
+            }) {
+                Text(stringResource(R.string.action_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+fun EnterPrivacyPinDialog(
+    onDismiss: () -> Unit,
+    onVerify: (String) -> Boolean
+) {
+    val colors = LocalVmColors.current
+    var pin by remember { mutableStateOf("") }
+    var wrongPin by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.privacy_enter_pin_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { v ->
+                        val next = v.filter { it.isDigit() }.take(4)
+                        pin = next
+                        wrongPin = false
+                        if (next.length == 4) {
+                            if (!onVerify(next)) {
+                                wrongPin = true
+                                pin = ""
+                            }
+                        }
+                    },
+                    label = { Text(stringResource(R.string.privacy_pin_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (wrongPin) {
+                    Text(
+                        text = stringResource(R.string.privacy_pin_wrong),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = pin.length == 4,
+                onClick = {
+                    if (!onVerify(pin)) {
+                        wrongPin = true
+                        pin = ""
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.action_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+fun LockedFolderActionsDialog(
+    folderName: String,
+    onDismiss: () -> Unit,
+    onUnlock: () -> Unit,
+    onHideToVault: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.locked_folder_dialog_title)) },
+        text = {
+            Text(
+                text = stringResource(R.string.locked_folder_dialog_body, folderName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary
+            )
+        },
+        confirmButton = {
+            Button(onClick = onUnlock) {
+                Text(stringResource(R.string.explorer_action_unlock_folder))
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+                TextButton(onClick = onHideToVault) {
+                    Text(stringResource(R.string.explorer_action_hide))
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.action_cancel))
+                }
             }
         }
     )

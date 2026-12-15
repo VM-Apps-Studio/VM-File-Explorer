@@ -7,6 +7,8 @@ import com.vm.fileexplorer.data.filesystem.ConflictResolution
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.FileOperationProgress
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource
+import com.vm.fileexplorer.data.filesystem.PrivacyVaultManager
+import com.vm.fileexplorer.data.filesystem.VaultItem
 import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
@@ -24,7 +26,8 @@ class FileRepository(
     private val localDataSource: LocalFileDataSource,
     private val zipEngine: ZipEngine,
     private val bookmarksDataStore: BookmarksDataStore,
-    private val trashManager: TrashManager
+    private val trashManager: TrashManager,
+    private val privacyVaultManager: PrivacyVaultManager
 ) {
     fun getPrimaryRootPath(): String = localDataSource.getPrimaryRootPath()
 
@@ -141,4 +144,36 @@ class FileRepository(
 
     suspend fun findDuplicates(rootPath: String): AppResult<List<DuplicateGroup>> =
         localDataSource.findDuplicates(rootPath)
+
+    suspend fun listVaultItems(): AppResult<List<VaultItem>> =
+        privacyVaultManager.listVaultItems()
+
+    suspend fun hideItems(
+        paths: List<String>,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<Int> = privacyVaultManager.hideItems(paths, onProgress)
+
+    suspend fun unhideItems(
+        items: List<VaultItem>,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<Int> = privacyVaultManager.unhideItems(items, onProgress)
+
+    suspend fun deleteVaultItemsPermanently(items: List<VaultItem>): AppResult<Int> =
+        privacyVaultManager.deleteVaultItemsPermanently(items)
+
+    suspend fun decryptVaultItemForPreview(item: VaultItem, cacheDir: File): AppResult<File> =
+        privacyVaultManager.decryptToCacheForPreview(item, cacheDir)
+
+    fun clearVaultPreviewCache(cacheDir: File) =
+        privacyVaultManager.clearPreviewCache(cacheDir)
+
+    suspend fun lockFolders(
+        folderPaths: List<String>,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<Int> = privacyVaultManager.lockFolders(folderPaths, onProgress)
+
+    suspend fun unlockFolder(
+        folderPath: String,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<Int> = privacyVaultManager.unlockFolder(folderPath, onProgress)
 }

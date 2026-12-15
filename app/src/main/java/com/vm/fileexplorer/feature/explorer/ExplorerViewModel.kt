@@ -16,7 +16,10 @@ import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.StoragePermissionHelper
 import com.vm.fileexplorer.data.filesystem.TrashItem
+import com.vm.fileexplorer.data.filesystem.PrivacyVaultManager
 import com.vm.fileexplorer.data.filesystem.TrashManager
+import com.vm.fileexplorer.data.filesystem.VaultItem
+import com.vm.fileexplorer.data.local.ThemePreferencesDataStore
 import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.data.filesystem.ZipEngine
 import com.vm.fileexplorer.data.repository.FileRepository
@@ -41,6 +44,7 @@ class ExplorerViewModel(
 ) : ViewModel() {
 
     private var nextTabId = 1
+    private var privacyPinHash: String = ""
     private var loadJob: Job? = null
     private var secondaryLoadJob: Job? = null
 
@@ -76,6 +80,12 @@ class ExplorerViewModel(
             )
         }
         observeBookmarks()
+        viewModelScope.launch {
+            preferencesRepository.themePreferences.collect { prefs ->
+                privacyPinHash = prefs.privacyPinHash
+                _uiState.update { it.copy(hasPrivacyPin = prefs.isPrivacyPinSet) }
+            }
+        }
         refreshPermissionAndLoad()
         viewModelScope.launch {
             preferencesRepository.resetEvents.collect {
@@ -93,7 +103,9 @@ class ExplorerViewModel(
                         searchQuery = "",
                         selectedPaths = emptySet(),
                         selectionAnchorPath = null,
-                        clipboard = null
+                        clipboard = null,
+                        selectedVaultIds = emptySet(),
+                        isPrivacyUnlocked = false
                     )
                 }
                 loadActiveTab()
@@ -134,6 +146,21 @@ class ExplorerViewModel(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(filesState = UiState.Loading, selectedPaths = emptySet()) }
+            if (tab.currentPath == PrivacyVaultManager.VAULT_VIRTUAL_PATH) {
+                when (val res = fileRepository.listVaultItems()) {
+                    is AppResult.Success -> _uiState.update {
+                        it.copy(
+                            vaultItems = res.data,
+                            selectedVaultIds = emptySet(),
+                            filesState = if (res.data.isEmpty()) UiState.Empty else UiState.Success(emptyList())
+                        )
+                    }
+                    is AppResult.Failure -> _uiState.update {
+                        it.copy(filesState = UiState.Error(res.reason, res.detail))
+                    }
+                }
+                return@launch
+            }
             if (tab.currentPath == TrashManager.TRASH_VIRTUAL_PATH) {
                 when (val res = fileRepository.listTrash()) {
                     is AppResult.Success -> _uiState.update {
@@ -221,7 +248,7 @@ class ExplorerViewModel(
 
     fun navigateTo(path: String) {
         if (_uiState.value.isDualPane && _uiState.value.activePane == 1 &&
-            path != TrashManager.TRASH_VIRTUAL_PATH && QuickFilter.fromVirtualPath(path) == null
+            path != TrashManager.TRASH_VIRTUAL_PATH && path != PrivacyVaultManager.VAULT_VIRTUAL_PATH && QuickFilter.fromVirtualPath(path) == null
         ) {
             _uiState.update { it.copy(secondaryPath = path) }
             loadSecondaryPane()
@@ -249,7 +276,8 @@ class ExplorerViewModel(
 
     fun canNavigateUp(): Boolean {
         val path = currentActivePanePath() ?: return false
-        if (path == TrashManager.TRASH_VIRTUAL_PATH || QuickFilter.fromVirtualPath(path) != null) return true
+        if (path == TrashManager.TRASH_VIRTUAL_PATH ||
+            path == PrivacyVaultManager.VAULT_VIRTUAL_PATH || path == PrivacyVaultManager.VAULT_VIRTUAL_PATH || QuickFilter.fromVirtualPath(path) != null) return true
         if (ZipEngine.isVirtualZipPath(path)) return true
         val rootPaths = buildSet {
             add(fileRepository.getPrimaryRootPath())
@@ -261,7 +289,7 @@ class ExplorerViewModel(
 
     fun navigateUp(): Boolean {
         val path = currentActivePanePath() ?: return false
-        if (path == TrashManager.TRASH_VIRTUAL_PATH || QuickFilter.fromVirtualPath(path) != null) {
+        if (path == TrashManager.TRASH_VIRTUAL_PATH || path == PrivacyVaultManager.VAULT_VIRTUAL_PATH || QuickFilter.fromVirtualPath(path) != null) {
             navigateTo(fileRepository.getPrimaryRootPath())
             return true
         }
@@ -572,7 +600,7 @@ class ExplorerViewModel(
         val s = _uiState.value
         viewModelScope.launch {
             preferencesRepository.saveExplorerTabs(
-                tabPaths = s.tabs.map { it.currentPath },
+                tabPaths = s.tabs.map { it.currentPath }.filter { it != PrivacyVaultManager.VAULT_VIRTUAL_PATH }.ifEmpty { listOf(fileRepository.getPrimaryRootPath()) },
                 activeTabIndex = s.activeTabIndex
             )
         }
@@ -817,6 +845,205 @@ class ExplorerViewModel(
         }
     }
 
+    fun requestOpenVault() {
+        val state = _uiState.value
+        when {
+            !state.hasPrivacyPin -> showDialog(ExplorerDialog.SetPrivacyPin(PrivacyPendingAction.OpenVault))
+            !state.isPrivacyUnlocked -> showDialog(ExplorerDialog.EnterPrivacyPin(PrivacyPendingAction.OpenVault))
+            else -> navigateTo(PrivacyVaultManager.VAULT_VIRTUAL_PATH)
+        }
+    }
+
+    fun requestHideItems(paths: List<String>) {
+        if (paths.isEmpty()) return
+        if (!_uiState.value.hasPrivacyPin) {
+            showDialog(ExplorerDialog.SetPrivacyPin(PrivacyPendingAction.HideItems(paths)))
+        } else {
+            hideItems(paths)
+        }
+    }
+
+    fun requestLockFolders(paths: List<String>) {
+        if (paths.isEmpty()) return
+        if (!_uiState.value.hasPrivacyPin) {
+            showDialog(ExplorerDialog.SetPrivacyPin(PrivacyPendingAction.LockFolders(paths)))
+        } else {
+            lockFolders(paths)
+        }
+    }
+
+    fun requestLockedFolder(folderPath: String, folderName: String) {
+        val state = _uiState.value
+        when {
+            !state.hasPrivacyPin -> showDialog(
+                ExplorerDialog.SetPrivacyPin(PrivacyPendingAction.UnlockFolder(folderPath, folderName))
+            )
+            !state.isPrivacyUnlocked -> showDialog(
+                ExplorerDialog.EnterPrivacyPin(PrivacyPendingAction.UnlockFolder(folderPath, folderName))
+            )
+            else -> showDialog(ExplorerDialog.LockedFolderActions(folderPath, folderName))
+        }
+    }
+
+    fun submitNewPrivacyPin(pin: String, pendingAction: PrivacyPendingAction) {
+        viewModelScope.launch {
+            preferencesRepository.setPrivacyPin(pin)
+            _uiState.update { it.copy(hasPrivacyPin = true, isPrivacyUnlocked = true, activeDialog = ExplorerDialog.None) }
+            executePrivacyPendingAction(pendingAction)
+        }
+    }
+
+    fun verifyPrivacyPin(pin: String, pendingAction: PrivacyPendingAction): Boolean {
+        val ok = ThemePreferencesDataStore.hashPin(pin) == privacyPinHash
+        if (ok) {
+            _uiState.update { it.copy(isPrivacyUnlocked = true, activeDialog = ExplorerDialog.None) }
+            executePrivacyPendingAction(pendingAction)
+        }
+        return ok
+    }
+
+    private fun executePrivacyPendingAction(action: PrivacyPendingAction) {
+        when (action) {
+            PrivacyPendingAction.OpenVault -> navigateTo(PrivacyVaultManager.VAULT_VIRTUAL_PATH)
+            is PrivacyPendingAction.HideItems -> hideItems(action.paths)
+            is PrivacyPendingAction.LockFolders -> lockFolders(action.paths)
+            is PrivacyPendingAction.UnlockFolder -> showDialog(
+                ExplorerDialog.LockedFolderActions(action.folderPath, action.folderName)
+            )
+        }
+    }
+
+    fun lockPrivacySession(cacheDir: File) {
+        fileRepository.clearVaultPreviewCache(cacheDir)
+        _uiState.update { it.copy(isPrivacyUnlocked = false, selectedVaultIds = emptySet()) }
+        if (_uiState.value.activeTab?.currentPath == PrivacyVaultManager.VAULT_VIRTUAL_PATH) {
+            navigateTo(fileRepository.getPrimaryRootPath())
+        }
+    }
+
+    private fun hideItems(paths: List<String>) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(selectedPaths = emptySet()) }
+            when (val res = fileRepository.hideItems(paths) { progress ->
+                _uiState.update { it.copy(activeProgress = progress) }
+            }) {
+                is AppResult.Success -> {
+                    _uiState.update { it.copy(activeProgress = null) }
+                    _messages.emit("${res.data} item(s) hidden in Private Vault")
+                    refreshAllPanes()
+                }
+                is AppResult.Failure -> {
+                    _uiState.update { it.copy(activeProgress = null) }
+                    _messages.emit(res.detail ?: res.reason.name)
+                }
+            }
+        }
+    }
+
+    fun toggleVaultSelection(id: String) {
+        _uiState.update { state ->
+            val next = if (id in state.selectedVaultIds) state.selectedVaultIds - id else state.selectedVaultIds + id
+            state.copy(selectedVaultIds = next)
+        }
+    }
+
+    fun selectAllVault() {
+        _uiState.update { state ->
+            state.copy(selectedVaultIds = state.vaultItems.map { it.id }.toSet())
+        }
+    }
+
+    fun clearVaultSelection() {
+        _uiState.update { it.copy(selectedVaultIds = emptySet()) }
+    }
+
+    fun unhideVaultItems(items: List<VaultItem>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(selectedVaultIds = emptySet()) }
+            when (val res = fileRepository.unhideItems(items) { progress ->
+                _uiState.update { it.copy(activeProgress = progress) }
+            }) {
+                is AppResult.Success -> {
+                    _uiState.update { it.copy(activeProgress = null) }
+                    _messages.emit("${res.data} item(s) restored")
+                    refreshAllPanes()
+                }
+                is AppResult.Failure -> {
+                    _uiState.update { it.copy(activeProgress = null) }
+                    _messages.emit(res.detail ?: res.reason.name)
+                }
+            }
+        }
+    }
+
+    fun deleteVaultItemsPermanently(items: List<VaultItem>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(selectedVaultIds = emptySet()) }
+            when (val res = fileRepository.deleteVaultItemsPermanently(items)) {
+                is AppResult.Success -> {
+                    _messages.emit("${res.data} hidden item(s) deleted")
+                    loadActiveTab()
+                }
+                is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
+            }
+        }
+    }
+
+    fun openVaultItemPreview(item: VaultItem, cacheDir: File, onReady: (File) -> Unit) {
+        if (item.isDirectory) {
+            viewModelScope.launch {
+                _messages.emit("Restore folder to browse its contents")
+            }
+            return
+        }
+        viewModelScope.launch {
+            when (val res = fileRepository.decryptVaultItemForPreview(item, cacheDir)) {
+                is AppResult.Success -> onReady(res.data)
+                is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
+            }
+        }
+    }
+
+    private fun lockFolders(paths: List<String>) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(selectedPaths = emptySet()) }
+            when (val res = fileRepository.lockFolders(paths) { progress ->
+                _uiState.update { it.copy(activeProgress = progress) }
+            }) {
+                is AppResult.Success -> {
+                    _uiState.update { it.copy(activeProgress = null) }
+                    _messages.emit("${res.data} folder(s) encrypted & locked")
+                    refreshAllPanes()
+                }
+                is AppResult.Failure -> {
+                    _uiState.update { it.copy(activeProgress = null) }
+                    _messages.emit(res.detail ?: res.reason.name)
+                }
+            }
+        }
+    }
+
+    fun unlockFolder(folderPath: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(selectedPaths = emptySet(), activeDialog = ExplorerDialog.None) }
+            when (val res = fileRepository.unlockFolder(folderPath) { progress ->
+                _uiState.update { it.copy(activeProgress = progress) }
+            }) {
+                is AppResult.Success -> {
+                    _uiState.update { it.copy(activeProgress = null) }
+                    _messages.emit("Folder unlocked (${res.data} file(s) restored)")
+                    refreshAllPanes()
+                }
+                is AppResult.Failure -> {
+                    _uiState.update { it.copy(activeProgress = null) }
+                    _messages.emit(res.detail ?: res.reason.name)
+                }
+            }
+        }
+    }
+
     private fun refreshAllPanes() {
         loadActiveTab()
         if (_uiState.value.isDualPane) loadSecondaryPane()
@@ -829,6 +1056,7 @@ class ExplorerViewModel(
 
     private fun tabTitleFor(path: String): String {
         if (path == TrashManager.TRASH_VIRTUAL_PATH) return "Recycle Bin"
+        if (path == PrivacyVaultManager.VAULT_VIRTUAL_PATH) return "Private Vault"
         QuickFilter.fromVirtualPath(path)?.let { f ->
             return f.name.lowercase().replaceFirstChar { it.uppercase() }
         }

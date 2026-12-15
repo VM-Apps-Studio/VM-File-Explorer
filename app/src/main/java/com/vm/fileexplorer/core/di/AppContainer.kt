@@ -2,6 +2,7 @@ package com.vm.fileexplorer.core.di
 
 import android.content.Context
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource
+import com.vm.fileexplorer.data.filesystem.PrivacyVaultManager
 import com.vm.fileexplorer.data.filesystem.StoragePermissionHelper
 import com.vm.fileexplorer.data.filesystem.TrashManager
 import com.vm.fileexplorer.data.filesystem.ZipEngine
@@ -22,5 +23,6 @@ class AppContainer(context: Context) {
     private val zipEngine = ZipEngine()
     private val bookmarksDataStore = BookmarksDataStore(appContext)
     private val trashManager = TrashManager { localFileDataSource.getPrimaryRootPath() }
-    val fileRepository = FileRepository(localFileDataSource, zipEngine, bookmarksDataStore, trashManager)
+    private val privacyVaultManager = PrivacyVaultManager(appContext)
+    val fileRepository = FileRepository(localFileDataSource, zipEngine, bookmarksDataStore, trashManager, privacyVaultManager)
 }

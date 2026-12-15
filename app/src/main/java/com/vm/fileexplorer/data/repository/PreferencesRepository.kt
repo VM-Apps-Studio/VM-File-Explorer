@@ -29,6 +29,7 @@ class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
     suspend fun setTextSize(option: TextSizeOption) = dataStore.setTextSize(option)
     suspend fun setLanguage(language: AppLanguage) = dataStore.setLanguage(language)
     suspend fun setAppLockPin(pin: String?) = dataStore.setAppLockPin(pin)
+    suspend fun setPrivacyPin(pin: String?) = dataStore.setPrivacyPin(pin)
     suspend fun getExplorerViewPrefs(): ExplorerViewPrefs = dataStore.getExplorerViewPrefs()
     suspend fun saveExplorerViewSettings(viewMode: ViewMode, sortField: SortField, sortOrder: SortOrder, showHidden: Boolean) =
         dataStore.saveExplorerViewSettings(viewMode, sortField, sortOrder, showHidden)

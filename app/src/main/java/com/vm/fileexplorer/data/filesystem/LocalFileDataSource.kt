@@ -602,7 +602,8 @@ class LocalFileDataSource(private val context: Context) {
         fun File.toFileItem(): FileItem {
             val ext = if (isDirectory) "" else extension.lowercase(Locale.ROOT)
             val category = if (isDirectory) FileCategory.FOLDER else detectCategory(ext)
-            val children = if (isDirectory && canRead()) list()?.size else null
+            val locked = isDirectory && PrivacyVaultManager.isFolderLocked(this)
+            val children = if (isDirectory && !locked && canRead()) list()?.size else null
             return FileItem(
                 name = name,
                 path = absolutePath,
@@ -612,7 +613,8 @@ class LocalFileDataSource(private val context: Context) {
                 extension = ext,
                 isHidden = isHidden,
                 category = category,
-                childCount = children
+                childCount = children,
+                isLocked = locked
             )
         }
 

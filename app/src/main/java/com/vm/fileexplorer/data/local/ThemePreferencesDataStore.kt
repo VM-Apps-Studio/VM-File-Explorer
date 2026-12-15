@@ -42,6 +42,7 @@ class ThemePreferencesDataStore(private val context: Context) {
         val TEXT_SIZE = stringPreferencesKey("text_size")
         val LANGUAGE = stringPreferencesKey("app_language")
         val APP_LOCK_HASH = stringPreferencesKey("app_lock_pin_hash")
+        val PRIVACY_PIN_HASH = stringPreferencesKey("privacy_pin_hash")
         val VIEW_MODE = stringPreferencesKey("explorer_view_mode")
         val SORT_FIELD = stringPreferencesKey("explorer_sort_field")
         val SORT_ORDER = stringPreferencesKey("explorer_sort_order")
@@ -80,6 +81,13 @@ class ThemePreferencesDataStore(private val context: Context) {
         context.themeDataStore.edit { prefs ->
             if (pin.isNullOrEmpty()) prefs.remove(Keys.APP_LOCK_HASH)
             else prefs[Keys.APP_LOCK_HASH] = hashPin(pin)
+        }
+    }
+
+    suspend fun setPrivacyPin(pin: String?) {
+        context.themeDataStore.edit { prefs ->
+            if (pin.isNullOrEmpty()) prefs.remove(Keys.PRIVACY_PIN_HASH)
+            else prefs[Keys.PRIVACY_PIN_HASH] = hashPin(pin)
         }
     }
 
@@ -138,13 +146,15 @@ class ThemePreferencesDataStore(private val context: Context) {
         val language = this[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
             ?: AppLanguage.SYSTEM
         val appLockPinHash = this[Keys.APP_LOCK_HASH].orEmpty()
+        val privacyPinHash = this[Keys.PRIVACY_PIN_HASH].orEmpty()
         return ThemePreferences(
             mode = mode,
             accent = accent,
             amoled = amoled,
             textSize = textSize,
             language = language,
-            appLockPinHash = appLockPinHash
+            appLockPinHash = appLockPinHash,
+            privacyPinHash = privacyPinHash
         )
     }
 }

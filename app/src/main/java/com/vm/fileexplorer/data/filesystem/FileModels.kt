@@ -25,7 +25,8 @@ data class FileItem(
     val extension: String,
     val isHidden: Boolean,
     val category: FileCategory,
-    val childCount: Int? = null
+    val childCount: Int? = null,
+    val isLocked: Boolean = false
 )
 
 data class StorageRoot(

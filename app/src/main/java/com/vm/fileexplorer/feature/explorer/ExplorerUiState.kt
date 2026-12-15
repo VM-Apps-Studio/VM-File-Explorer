@@ -8,6 +8,7 @@ import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.StorageRoot
 import com.vm.fileexplorer.data.filesystem.TrashItem
+import com.vm.fileexplorer.data.filesystem.VaultItem
 import com.vm.fileexplorer.data.filesystem.ViewMode
 
 data class ExplorerTab(
@@ -20,6 +21,13 @@ data class ClipboardState(
     val paths: List<String>,
     val isCut: Boolean
 )
+
+sealed interface PrivacyPendingAction {
+    data object OpenVault : PrivacyPendingAction
+    data class HideItems(val paths: List<String>) : PrivacyPendingAction
+    data class LockFolders(val paths: List<String>) : PrivacyPendingAction
+    data class UnlockFolder(val folderPath: String, val folderName: String) : PrivacyPendingAction
+}
 
 sealed interface ExplorerDialog {
     data object None : ExplorerDialog
@@ -38,6 +46,9 @@ sealed interface ExplorerDialog {
     ) : ExplorerDialog
     data class Properties(val item: FileItem, val folderSize: Pair<Long, Int>? = null) : ExplorerDialog
     data object SortAndView : ExplorerDialog
+    data class SetPrivacyPin(val pendingAction: PrivacyPendingAction) : ExplorerDialog
+    data class EnterPrivacyPin(val pendingAction: PrivacyPendingAction) : ExplorerDialog
+    data class LockedFolderActions(val folderPath: String, val folderName: String) : ExplorerDialog
     data class PasteConflict(
         val sourcePaths: List<String>,
         val destDirPath: String,
@@ -54,6 +65,10 @@ data class ExplorerUiState(
     val activeTabIndex: Int = 0,
     val filesState: UiState<List<FileItem>> = UiState.Loading,
     val trashItems: List<TrashItem> = emptyList(),
+    val vaultItems: List<VaultItem> = emptyList(),
+    val selectedVaultIds: Set<String> = emptySet(),
+    val isPrivacyUnlocked: Boolean = false,
+    val hasPrivacyPin: Boolean = false,
     val isDualPane: Boolean = false,
     val activePane: Int = 0,
     val secondaryPath: String = "",

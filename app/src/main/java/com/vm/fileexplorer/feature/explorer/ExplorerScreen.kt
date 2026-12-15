@@ -5,7 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +54,14 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.RestoreFromTrash
@@ -134,7 +143,9 @@ import com.vm.fileexplorer.data.filesystem.LocalFileDataSource.Companion.toFileI
 import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.StoragePermissionHelper
 import com.vm.fileexplorer.data.filesystem.TrashItem
+import com.vm.fileexplorer.data.filesystem.PrivacyVaultManager
 import com.vm.fileexplorer.data.filesystem.TrashManager
+import com.vm.fileexplorer.data.filesystem.VaultItem
 import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.data.filesystem.ZipEngine
 import kotlinx.coroutines.launch
@@ -195,10 +206,11 @@ fun ExplorerScreen(
 
     val currentPath = state.activeTab?.currentPath ?: ""
     val isTrash = currentPath == TrashManager.TRASH_VIRTUAL_PATH
+    val isVault = currentPath == PrivacyVaultManager.VAULT_VIRTUAL_PATH
     val isFilter = QuickFilter.fromVirtualPath(currentPath) != null
     val isInsideZip = ZipEngine.isVirtualZipPath(currentPath)
     val isRealZipArchive = isInsideZip && (ZipEngine.parseVirtualPath(currentPath)?.first?.endsWith(".zip", true) == true)
-    val isVirtual = isTrash || isFilter || isInsideZip
+    val isVirtual = isTrash || isVault || isFilter || isInsideZip
     val canGoUp = viewModel.canNavigateUp()
 
     BackHandler(
@@ -215,6 +227,7 @@ fun ExplorerScreen(
     val handleItemClick: (FileItem) -> Unit = { item ->
         when {
             state.selectedPaths.isNotEmpty() -> viewModel.toggleSelection(item.path)
+            item.isDirectory && item.isLocked -> viewModel.requestLockedFolder(item.path, item.name)
             item.isDirectory -> viewModel.navigateTo(item.path)
             ZipEngine.isVirtualZipPath(item.path) -> {
                 viewModel.openVirtualZipEntry(item.path, context.cacheDir) { cachedFile ->
@@ -237,7 +250,8 @@ fun ExplorerScreen(
                 bookmarks = state.bookmarks,
                 onSelectPath = { path ->
                     scope.launch { drawerState.close() }
-                    viewModel.navigateTo(path)
+                    if (path == PrivacyVaultManager.VAULT_VIRTUAL_PATH) viewModel.requestOpenVault()
+                    else viewModel.navigateTo(path)
                 },
                 onRemoveBookmark = viewModel::removeBookmark,
                 onOpenAnalyzer = {
@@ -464,6 +478,14 @@ fun ExplorerScreen(
                                                 viewModel.openNewTab()
                                             }
                                         )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.drawer_private_vault)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                viewModel.requestOpenVault()
+                                            }
+                                        )
                                         if (!isVirtual) {
                                             DropdownMenuItem(
                                                 text = { Text(stringResource(R.string.explorer_action_bookmark)) },
@@ -613,15 +635,25 @@ fun ExplorerScreen(
                             Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.explorer_action_delete))
                         }
                     }
-                } else if (state.selectedPaths.isNotEmpty() && !isInsideZip && !isTrash) {
+                } else if (state.selectedPaths.isNotEmpty() && !isInsideZip && !isTrash && !isVault) {
                     val items = (state.filesState as? UiState.Success)?.data.orEmpty()
                     val selectedItems = items.filter { it.path in state.selectedPaths }
                     val singleItem = selectedItems.singleOrNull()
                     val isSingleArchive = singleItem != null && !singleItem.isDirectory &&
                         ZipEngine.isSupportedArchive(singleItem.name)
                     val hasFilesOnly = selectedItems.any { !it.isDirectory }
+                    val allFolders = selectedItems.isNotEmpty() && selectedItems.all { it.isDirectory }
+                    val unlockedFolders = selectedItems.filter { it.isDirectory && !it.isLocked }
+                    val singleLockedFolder = singleItem?.takeIf { it.isDirectory && it.isLocked }
 
                     BottomAppBar(containerColor = colors.surface) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                         IconButton(onClick = { viewModel.copySelected(cut = false) }) {
                             Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.explorer_action_copy))
                         }
@@ -669,6 +701,22 @@ fun ExplorerScreen(
                             IconButton(onClick = { viewModel.showDialog(ExplorerDialog.BatchRename(selectedItems)) }) {
                                 Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
                             }
+                        }
+                        if (!isVirtual) {
+                            IconButton(onClick = { viewModel.requestHideItems(state.selectedPaths.toList()) }) {
+                                Icon(Icons.Outlined.VisibilityOff, contentDescription = stringResource(R.string.explorer_action_hide))
+                            }
+                            if (allFolders && unlockedFolders.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.requestLockFolders(unlockedFolders.map { it.path }) }) {
+                                    Icon(Icons.Outlined.Lock, contentDescription = stringResource(R.string.explorer_action_lock_folder))
+                                }
+                            }
+                            if (singleLockedFolder != null) {
+                                IconButton(onClick = { viewModel.requestLockedFolder(singleLockedFolder.path, singleLockedFolder.name) }) {
+                                    Icon(Icons.Outlined.LockOpen, contentDescription = stringResource(R.string.explorer_action_unlock_folder))
+                                }
+                            }
+                        }
                         }
                     }
                 } else if (state.hasPermission) {
@@ -809,7 +857,27 @@ fun ExplorerScreen(
                         onRefresh = viewModel::pullToRefresh,
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        if (isTrash) {
+                        if (isVault) {
+                            VaultPaneContent(
+                                vaultItems = state.vaultItems,
+                                selectedIds = state.selectedVaultIds,
+                                onToggleSelect = viewModel::toggleVaultSelection,
+                                onSelectAll = viewModel::selectAllVault,
+                                onClearSelection = viewModel::clearVaultSelection,
+                                onItemClick = { item ->
+                                    if (state.selectedVaultIds.isNotEmpty()) {
+                                        viewModel.toggleVaultSelection(item.id)
+                                    } else {
+                                        viewModel.openVaultItemPreview(item, context.cacheDir) { cached ->
+                                            onOpenFile(cached.toFileItem())
+                                        }
+                                    }
+                                },
+                                onRestoreItems = viewModel::unhideVaultItems,
+                                onDeleteItems = viewModel::deleteVaultItemsPermanently,
+                                onLockVault = { viewModel.lockPrivacySession(context.cacheDir) }
+                            )
+                        } else if (isTrash) {
                             TrashPaneContent(
                                 trashItems = state.trashItems,
                                 onRestore = viewModel::restoreTrashItem,
@@ -1036,6 +1104,23 @@ fun ExplorerScreen(
             onSortSelected = viewModel::setSort,
             onShowHiddenChanged = viewModel::setShowHidden,
             onDismiss = viewModel::dismissDialog
+        )
+        is ExplorerDialog.SetPrivacyPin -> SetPrivacyPinDialog(
+            onDismiss = viewModel::dismissDialog,
+            onConfirm = { pin -> viewModel.submitNewPrivacyPin(pin, dlg.pendingAction) }
+        )
+        is ExplorerDialog.EnterPrivacyPin -> EnterPrivacyPinDialog(
+            onDismiss = viewModel::dismissDialog,
+            onVerify = { pin -> viewModel.verifyPrivacyPin(pin, dlg.pendingAction) }
+        )
+        is ExplorerDialog.LockedFolderActions -> LockedFolderActionsDialog(
+            folderName = dlg.folderName,
+            onDismiss = viewModel::dismissDialog,
+            onUnlock = { viewModel.unlockFolder(dlg.folderPath) },
+            onHideToVault = {
+                viewModel.dismissDialog()
+                viewModel.requestHideItems(listOf(dlg.folderPath))
+            }
         )
         is ExplorerDialog.PasteConflict -> PasteConflictDialog(
             conflictNames = dlg.conflictNames,
@@ -1364,5 +1449,170 @@ private fun TwoLineMenuIcon(tint: androidx.compose.ui.graphics.Color) {
                 .height(2.dp)
                 .background(tint, shape = VmShapes.small)
         )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun VaultPaneContent(
+    vaultItems: List<VaultItem>,
+    selectedIds: Set<String>,
+    onToggleSelect: (String) -> Unit,
+    onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
+    onItemClick: (VaultItem) -> Unit,
+    onRestoreItems: (List<VaultItem>) -> Unit,
+    onDeleteItems: (List<VaultItem>) -> Unit,
+    onLockVault: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    val selectedList = remember(vaultItems, selectedIds) {
+        vaultItems.filter { it.id in selectedIds }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = VmDimens.space4, vertical = VmDimens.space2),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.vault_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = stringResource(R.string.vault_subtitle),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                TextButton(onClick = onLockVault) {
+                    Icon(
+                        Icons.Outlined.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.vault_lock_now))
+                }
+            }
+        }
+
+        if (selectedIds.isNotEmpty()) {
+            Surface(color = colors.primary.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = VmDimens.space2, vertical = VmDimens.space1),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onClearSelection) {
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.explorer_clear_selection))
+                    }
+                    Text(
+                        text = stringResource(R.string.explorer_selected_count, selectedIds.size),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onSelectAll) {
+                        Icon(Icons.Outlined.SelectAll, contentDescription = stringResource(R.string.explorer_select_all))
+                    }
+                    IconButton(onClick = { onRestoreItems(selectedList) }) {
+                        Icon(
+                            Icons.Outlined.Visibility,
+                            contentDescription = stringResource(R.string.explorer_action_show),
+                            tint = colors.primary
+                        )
+                    }
+                    IconButton(onClick = { onDeleteItems(selectedList) }) {
+                        Icon(
+                            Icons.Outlined.DeleteForever,
+                            contentDescription = stringResource(R.string.trash_delete_forever),
+                            tint = colors.error
+                        )
+                    }
+                }
+            }
+        }
+
+        if (vaultItems.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                contentAlignment = Alignment.Center
+            ) {
+                EmptyStateView(message = stringResource(R.string.vault_empty))
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(VmDimens.space3),
+                verticalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(vaultItems, key = { it.id }) { item ->
+                    val isSelected = item.id in selectedIds
+                    Surface(
+                        shape = VmShapes.medium,
+                        color = if (isSelected) colors.primary.copy(alpha = 0.12f) else colors.surface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .combinedClickable(
+                                onClick = { onItemClick(item) },
+                                onLongClick = { onToggleSelect(item.id) }
+                            )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(VmDimens.space3),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    isSelected -> Icons.Outlined.CheckCircle
+                                    item.isDirectory -> Icons.Outlined.Folder
+                                    else -> Icons.Outlined.InsertDriveFile
+                                },
+                                contentDescription = null,
+                                tint = colors.primary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.originalName,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${FileFormatters.formatBytes(item.sizeBytes)} • ${FileFormatters.formatDate(item.hiddenAtMs)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            IconButton(onClick = { onRestoreItems(listOf(item)) }) {
+                                Icon(
+                                    Icons.Outlined.Visibility,
+                                    contentDescription = stringResource(R.string.explorer_action_show),
+                                    tint = colors.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

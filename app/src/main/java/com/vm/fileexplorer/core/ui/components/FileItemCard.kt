@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -108,7 +109,7 @@ fun FileListRow(
             horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
         ) {
             val thumbShape = if (item.isDirectory || selected) CircleShape else VmShapes.small
-            val folderBadge = if (!selected && item.isDirectory) folderBadgeIcon(item.name) else null
+            val folderBadge = if (!selected && item.isDirectory) { if (item.isLocked) Icons.Outlined.Lock else folderBadgeIcon(item.name) } else null
             Box(
                 modifier = Modifier.size(if (compact) 32.dp else 38.dp),
                 contentAlignment = Alignment.Center
@@ -150,7 +151,7 @@ fun FileListRow(
                             .align(Alignment.BottomEnd)
                             .size(16.dp)
                             .clip(CircleShape)
-                            .background(colors.primary),
+                            .background(if (item.isLocked) colors.error else colors.primary),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -171,8 +172,10 @@ fun FileListRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val lockedLabel = stringResource(R.string.folder_locked_badge)
                 val meta = if (item.isDirectory) {
-                    FileFormatters.formatDate(item.lastModifiedMs)
+                    if (item.isLocked) "$lockedLabel • ${FileFormatters.formatDate(item.lastModifiedMs)}"
+                    else FileFormatters.formatDate(item.lastModifiedMs)
                 } else {
                     "${FileFormatters.formatBytes(item.sizeBytes)} • ${FileFormatters.formatDate(item.lastModifiedMs)}"
                 }
@@ -283,7 +286,8 @@ fun FileGridTile(
             Spacer(modifier = Modifier.height(VmDimens.space1))
             Text(
                 text = if (item.isDirectory) {
-                    item.childCount?.let {
+                    if (item.isLocked) stringResource(R.string.folder_locked_badge)
+                    else item.childCount?.let {
                         stringResource(R.string.folder_items_count, FileFormatters.formatIndianCount(it))
                     } ?: ""
                 } else {

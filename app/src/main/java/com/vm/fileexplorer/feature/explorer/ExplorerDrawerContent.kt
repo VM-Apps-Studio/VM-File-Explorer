@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Storage
@@ -47,6 +48,7 @@ import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.filesystem.BookmarkItem
 import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.StorageRoot
+import com.vm.fileexplorer.data.filesystem.PrivacyVaultManager
 import com.vm.fileexplorer.data.filesystem.TrashManager
 
 @Composable
@@ -129,6 +131,7 @@ fun ExplorerDrawerContent(
             val quickItems = listOf(
                 Triple(QuickFilter.toVirtualPath(QuickFilter.RECENT), R.string.filter_recent, Icons.Outlined.History to Color(0xFF1976D2)),
                 Triple(TrashManager.TRASH_VIRTUAL_PATH, R.string.filter_trash, Icons.Outlined.DeleteOutline to Color(0xFFD32F2F)),
+                Triple(PrivacyVaultManager.VAULT_VIRTUAL_PATH, R.string.drawer_private_vault, Icons.Outlined.Lock to Color(0xFF5E35B1)),
                 Triple(QuickFilter.toVirtualPath(QuickFilter.IMAGE), R.string.cat_images, Icons.Outlined.Image to Color(0xFFD81B60)),
                 Triple(QuickFilter.toVirtualPath(QuickFilter.VIDEO), R.string.cat_videos, Icons.Outlined.VideoFile to Color(0xFF8E24AA)),
                 Triple(QuickFilter.toVirtualPath(QuickFilter.AUDIO), R.string.cat_audio, Icons.Outlined.AudioFile to Color(0xFFF4511E)),
