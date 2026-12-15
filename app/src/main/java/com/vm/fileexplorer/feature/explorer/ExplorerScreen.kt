@@ -504,7 +504,7 @@ fun ExplorerScreen(
                             IconButton(onClick = { viewModel.openProperties(singleItem) }) {
                                 Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.explorer_action_properties))
                             }
-                        } else if (selectedItems.size >= 2 && !isVirtualZip && !isTrashMode && !isQuickFilter) {
+                        } else if (selectedItems.size >= 2 && !isVirtual) {
                             IconButton(onClick = { viewModel.showDialog(ExplorerDialog.BatchRename(selectedItems)) }) {
                                 Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
                             }

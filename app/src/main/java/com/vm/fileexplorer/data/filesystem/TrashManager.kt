@@ -22,7 +22,7 @@ class TrashManager(private val primaryRootProvider: () -> String) {
 
     companion object {
         const val TRASH_VIRTUAL_PATH = "trash://root"
-        private const val TRASH_DIR_NAME = ".VM_Trash"
+        const val TRASH_DIR_NAME = ".VM_Trash"
         private const val INDEX_FILE_NAME = "trash_index.tsv"
     }
 

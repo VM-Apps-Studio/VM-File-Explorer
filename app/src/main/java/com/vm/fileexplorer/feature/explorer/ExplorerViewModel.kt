@@ -484,10 +484,7 @@ class ExplorerViewModel(
                 }
             }
             clearSelection()
-            loadDirectory(_uiState.value.currentPath)
-            if (renamedCount > 0) {
-                emitMessage(UiMessage.Resource(R.string.batch_rename_done, listOf(renamedCount)))
-            }
+            refreshAllPanes()
         }
     }
 
