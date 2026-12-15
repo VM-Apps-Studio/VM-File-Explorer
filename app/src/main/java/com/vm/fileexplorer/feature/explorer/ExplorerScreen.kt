@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -89,12 +90,18 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -834,8 +841,15 @@ fun ExplorerScreen(
                                         },
                                         onItemLongClick = {
                                             viewModel.setActivePane(0)
-                                            if (!isInsideZip || isRealZipArchive) viewModel.toggleSelection(it.path)
-                                        }
+                                            if (!isInsideZip || isRealZipArchive) {
+                                                if (state.selectedPaths.isNotEmpty() && it.path !in state.selectedPaths) {
+                                                    viewModel.selectRangeTo(it.path)
+                                                } else {
+                                                    viewModel.toggleSelection(it.path)
+                                                }
+                                            }
+                                        },
+                                        onDropToFolder = if (!isVirtual) viewModel::moveSelectedToFolder else null
                                     )
                                 }
                                 HorizontalDivider(color = colors.outline)
@@ -883,8 +897,15 @@ fun ExplorerScreen(
                                 onRetry = viewModel::loadActiveTab,
                                 onItemClick = handleItemClick,
                                 onItemLongClick = { item ->
-                                    if (!isInsideZip || isRealZipArchive) viewModel.toggleSelection(item.path)
-                                }
+                                    if (!isInsideZip || isRealZipArchive) {
+                                        if (state.selectedPaths.isNotEmpty() && item.path !in state.selectedPaths) {
+                                            viewModel.selectRangeTo(item.path)
+                                        } else {
+                                            viewModel.toggleSelection(item.path)
+                                        }
+                                    }
+                                },
+                                onDropToFolder = if (!isVirtual) viewModel::moveSelectedToFolder else null
                             )
                         }
                     }
@@ -985,8 +1006,14 @@ private fun FilePaneBody(
     isSearchActive: Boolean,
     onRetry: () -> Unit,
     onItemClick: (FileItem) -> Unit,
-    onItemLongClick: (FileItem) -> Unit
+    onItemLongClick: (FileItem) -> Unit,
+    onDropToFolder: ((String) -> Unit)? = null
 ) {
+    val colors = LocalVmColors.current
+    val folderBounds = remember { mutableStateMapOf<String, Rect>() }
+    var dragActive by remember { mutableStateOf(false) }
+    var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
+    var hoveredFolderPath by remember { mutableStateOf<String?>(null) }
     when (filesState) {
         UiState.Loading -> LoadingStateView()
         UiState.Empty -> Box(
@@ -1011,36 +1038,109 @@ private fun FilePaneBody(
         }
         is UiState.Success -> {
             val items = filesState.data
-            if (viewMode == ViewMode.GRID) {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 112.dp),
-                    contentPadding = PaddingValues(VmDimens.space3),
-                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
-                    verticalArrangement = Arrangement.spacedBy(VmDimens.space2),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(items, key = { it.path }) { item ->
-                        FileGridTile(
-                            item = item,
-                            selected = item.path in selectedPaths,
-                            onClick = { onItemClick(item) },
-                            onLongClick = { onItemLongClick(item) }
+            Box(modifier = Modifier.fillMaxSize()) {
+                val buildItemModifier: (FileItem) -> Modifier = { item ->
+                    val isSelected = item.path in selectedPaths
+                    var itemOrigin by remember(item.path) { mutableStateOf(Offset.Zero) }
+                    Modifier
+                        .onGloballyPositioned { coords ->
+                            val bounds = coords.boundsInRoot()
+                            itemOrigin = bounds.topLeft
+                            if (item.isDirectory && !isSelected) {
+                                folderBounds[item.path] = bounds
+                            } else {
+                                folderBounds.remove(item.path)
+                            }
+                        }
+                        .then(
+                            if (isSelected && onDropToFolder != null) {
+                                Modifier.pointerInput(selectedPaths, item.path) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { localOffset ->
+                                            dragActive = true
+                                            dragPointerRoot = itemOrigin + localOffset
+                                            hoveredFolderPath = folderBounds.entries
+                                                .firstOrNull { it.value.contains(dragPointerRoot) }?.key
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragPointerRoot += dragAmount
+                                            hoveredFolderPath = folderBounds.entries
+                                                .firstOrNull { it.value.contains(dragPointerRoot) }?.key
+                                        },
+                                        onDragEnd = {
+                                            val target = hoveredFolderPath
+                                            dragActive = false
+                                            hoveredFolderPath = null
+                                            if (target != null) onDropToFolder(target)
+                                        },
+                                        onDragCancel = {
+                                            dragActive = false
+                                            hoveredFolderPath = null
+                                        }
+                                    )
+                                }
+                            } else Modifier
                         )
+                }
+
+                if (viewMode == ViewMode.GRID) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 112.dp),
+                        contentPadding = PaddingValues(VmDimens.space3),
+                        horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                        verticalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(items, key = { it.path }) { item ->
+                            FileGridTile(
+                                item = item,
+                                selected = item.path in selectedPaths,
+                                onClick = { onItemClick(item) },
+                                onLongClick = { onItemLongClick(item) },
+                                modifier = buildItemModifier(item),
+                                dropTargetHighlighted = dragActive && hoveredFolderPath == item.path
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = VmDimens.space2),
+                        verticalArrangement = Arrangement.spacedBy(VmDimens.space1),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(items, key = { it.path }) { item ->
+                            FileListRow(
+                                item = item,
+                                selected = item.path in selectedPaths,
+                                compact = viewMode == ViewMode.COMPACT,
+                                onClick = { onItemClick(item) },
+                                onLongClick = { onItemLongClick(item) },
+                                modifier = buildItemModifier(item),
+                                dropTargetHighlighted = dragActive && hoveredFolderPath == item.path
+                            )
+                        }
                     }
                 }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = VmDimens.space2),
-                    verticalArrangement = Arrangement.spacedBy(VmDimens.space1),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(items, key = { it.path }) { item ->
-                        FileListRow(
-                            item = item,
-                            selected = item.path in selectedPaths,
-                            compact = viewMode == ViewMode.COMPACT,
-                            onClick = { onItemClick(item) },
-                            onLongClick = { onItemLongClick(item) }
+
+                if (dragActive) {
+                    val targetName = hoveredFolderPath?.let { File(it).name }
+                    Surface(
+                        shape = VmShapes.large,
+                        color = colors.primary,
+                        contentColor = colors.onPrimary,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = VmDimens.space2)
+                    ) {
+                        Text(
+                            text = if (targetName != null) {
+                                stringResource(R.string.explorer_drop_into, targetName)
+                            } else {
+                                stringResource(R.string.explorer_moving_items, selectedPaths.size)
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = VmDimens.space4, vertical = VmDimens.space2)
                         )
                     }
                 }

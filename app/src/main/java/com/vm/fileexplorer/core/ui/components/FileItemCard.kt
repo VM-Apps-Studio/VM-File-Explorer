@@ -65,14 +65,15 @@ fun FileListRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    compact: Boolean = false,
+    dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
     val context = LocalContext.current
     val thumbnail by rememberFileThumbnail(item = item, context = context)
     val selectedStateDesc = if (selected) stringResource(R.string.item_selected_cd, item.name) else ""
-    val rowBg = if (selected) colors.surfaceVariant else colors.surface
-    val borderColor = if (selected) colors.primary else colors.outline
+    val rowBg = if (selected || dropTargetHighlighted) colors.surfaceVariant else colors.surface
+    val borderColor = if (selected || dropTargetHighlighted) colors.primary else colors.outline
 
     Surface(
         modifier = modifier
@@ -86,7 +87,7 @@ fun FileListRow(
             .alpha(if (item.isHidden) 0.72f else 1f),
         shape = VmShapes.medium,
         color = rowBg,
-        border = if (selected) BorderStroke(VmDimens.borderWidth, borderColor) else null
+        border = if (selected || dropTargetHighlighted) BorderStroke(if (dropTargetHighlighted) VmDimens.borderWidth * 2 else VmDimens.borderWidth, borderColor) else null
     ) {
         Row(
             modifier = Modifier
@@ -187,7 +188,8 @@ fun FileGridTile(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
     val context = LocalContext.current
@@ -200,11 +202,11 @@ fun FileGridTile(
             .alpha(if (item.isHidden) 0.72f else 1f),
         shape = VmShapes.medium,
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) colors.surfaceVariant else colors.surface
+            containerColor = if (selected || dropTargetHighlighted) colors.surfaceVariant else colors.surface
         ),
         border = BorderStroke(
-            width = if (selected) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
-            color = if (selected) colors.primary else colors.outline
+            width = if (selected || dropTargetHighlighted) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
+            color = if (selected || dropTargetHighlighted) colors.primary else colors.outline
         )
     ) {
         Column(

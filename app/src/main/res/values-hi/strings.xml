@@ -327,4 +327,7 @@
     <string name="dialog_archive_result_preview">फ़ाइल: %1$s</string>
     <string name="explorer_paste_count">पेस्ट (%1$d)</string>
     <string name="explorer_clear_clipboard">क्लिपबोर्ड साफ करें</string>
+    <string name="explorer_moved_to_folder">%1$d आइटम %2$s में मूव हो गए</string>
+    <string name="explorer_moving_items">%1$d आइटम मूव हो रहे हैं — फ़ोल्डर पर छोड़ें</string>
+    <string name="explorer_drop_into">%1$s में छोड़ें</string>
 </resources>

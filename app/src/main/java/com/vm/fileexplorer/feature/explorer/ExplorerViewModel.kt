@@ -414,6 +414,7 @@ class ExplorerViewModel(
             state.copy(tabs = remaining, activeTabIndex = newIndex, selectedPaths = emptySet())
         }
         loadActiveTab()
+        persistTabs()
     }
 
     fun toggleSearch(active: Boolean) {
@@ -429,18 +430,85 @@ class ExplorerViewModel(
     fun toggleSelection(path: String) {
         _uiState.update { state ->
             val next = state.selectedPaths.toMutableSet()
-            if (!next.add(path)) next.remove(path)
-            state.copy(selectedPaths = next)
+            val added = next.add(path)
+            if (!added) next.remove(path)
+            val nextAnchor = when {
+                added -> path
+                next.isEmpty() -> null
+                else -> state.selectionAnchorPath
+            }
+            state.copy(selectedPaths = next, selectionAnchorPath = nextAnchor)
+        }
+    }
+
+    fun selectRangeTo(targetPath: String) {
+        val items = (_uiState.value.filesState as? UiState.Success)?.data ?: return
+        val targetIdx = items.indexOfFirst { it.path == targetPath }
+        if (targetIdx < 0) return
+        _uiState.update { state ->
+            val anchorIdx = state.selectionAnchorPath?.let { anchor ->
+                items.indexOfFirst { it.path == anchor }
+            } ?: -1
+            val next = state.selectedPaths.toMutableSet()
+            if (anchorIdx >= 0) {
+                val start = minOf(anchorIdx, targetIdx)
+                val end = maxOf(anchorIdx, targetIdx)
+                for (i in start..end) {
+                    next.add(items[i].path)
+                }
+            } else {
+                next.add(targetPath)
+            }
+            state.copy(selectedPaths = next, selectionAnchorPath = targetPath)
         }
     }
 
     fun selectAll() {
         val items = (_uiState.value.filesState as? UiState.Success)?.data ?: return
-        _uiState.update { it.copy(selectedPaths = items.map { item -> item.path }.toSet()) }
+        _uiState.update {
+            it.copy(
+                selectedPaths = items.map { item -> item.path }.toSet(),
+                selectionAnchorPath = items.lastOrNull()?.path
+            )
+        }
     }
 
     fun clearSelection() {
-        _uiState.update { it.copy(selectedPaths = emptySet()) }
+        _uiState.update { it.copy(selectedPaths = emptySet(), selectionAnchorPath = null) }
+    }
+
+    fun moveSelectedToFolder(targetFolderPath: String) {
+        val paths = _uiState.value.selectedPaths.filter { it != targetFolderPath }
+        if (paths.isEmpty() || isVirtualLocation(targetFolderPath)) return
+        viewModelScope.launch {
+            val res = fileRepository.copyOrMovePaths(
+                sourcePaths = paths,
+                destDirPath = targetFolderPath,
+                move = true
+            ) { progress ->
+                _uiState.update { it.copy(activeProgress = progress) }
+            }
+            _uiState.update {
+                it.copy(
+                    activeProgress = null,
+                    selectedPaths = emptySet(),
+                    selectionAnchorPath = null
+                )
+            }
+            when (res) {
+                is AppResult.Success -> {
+                    refreshAllPanes()
+                    _messages.emit(
+                        appContext.getString(
+                            R.string.explorer_moved_to_folder,
+                            paths.size,
+                            File(targetFolderPath).name
+                        )
+                    )
+                }
+                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+            }
+        }
     }
 
     fun setSort(field: SortField, order: SortOrder) {
