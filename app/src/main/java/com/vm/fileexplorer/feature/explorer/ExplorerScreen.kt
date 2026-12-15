@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -367,35 +369,51 @@ fun ExplorerScreen(
                                 .background(colors.surface),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            ScrollableTabRow(
-                                selectedTabIndex = state.activeTabIndex,
-                                containerColor = colors.surface,
-                                contentColor = colors.primary,
-                                edgePadding = VmDimens.space2,
-                                modifier = Modifier.weight(1f)
+                            LazyRow(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = VmDimens.space2, vertical = VmDimens.space1),
+                                horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                state.tabs.forEachIndexed { index, tab ->
-                                    Tab(
-                                        selected = index == state.activeTabIndex,
+                                itemsIndexed(state.tabs, key = { _, tab -> tab.id }) { index, tab ->
+                                    val isSelected = index == state.activeTabIndex
+                                    Surface(
                                         onClick = { viewModel.selectTab(index) },
-                                        text = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(VmDimens.space1)
-                                            ) {
-                                                Text(text = tab.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                if (state.tabs.size > 1) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.Close,
-                                                        contentDescription = stringResource(R.string.explorer_close_tab),
-                                                        modifier = Modifier
-                                                            .size(16.dp)
-                                                            .clickable { viewModel.closeTab(index) }
-                                                    )
-                                                }
+                                        shape = VmShapes.pill,
+                                        color = if (isSelected) colors.surfaceVariant else colors.surface,
+                                        border = BorderStroke(
+                                            width = VmDimens.borderWidth,
+                                            color = if (isSelected) colors.primary else colors.outline
+                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(
+                                                horizontal = VmDimens.space3,
+                                                vertical = VmDimens.space2
+                                            ),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(VmDimens.space1)
+                                        ) {
+                                            Text(
+                                                text = tab.title,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (isSelected) colors.primary else colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (state.tabs.size > 1) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Close,
+                                                    contentDescription = stringResource(R.string.explorer_close_tab),
+                                                    tint = colors.textSecondary,
+                                                    modifier = Modifier
+                                                        .size(16.dp)
+                                                        .clickable { viewModel.closeTab(index) }
+                                                )
                                             }
                                         }
-                                    )
+                                    }
                                 }
                             }
                             IconButton(onClick = { viewModel.openNewTab() }) {

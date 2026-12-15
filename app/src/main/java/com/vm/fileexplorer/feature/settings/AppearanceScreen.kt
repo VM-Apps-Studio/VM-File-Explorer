@@ -132,7 +132,7 @@ fun AppearanceScreen(
                         ThemeMode.LIGHT to R.string.appearance_mode_light,
                         ThemeMode.DARK to R.string.appearance_mode_dark
                     )
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().height(VmDimens.buttonHeight)) {
                         modes.forEachIndexed { index, (mode, labelRes) ->
                             SegmentedButton(
                                 selected = prefs.mode == mode,
@@ -142,6 +142,7 @@ fun AppearanceScreen(
                                 Text(
                                     text = stringResource(labelRes),
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -168,7 +169,10 @@ fun AppearanceScreen(
                             Text(
                                 text = stringResource(R.string.appearance_amoled_subtitle),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary
+                                color = colors.textSecondary,
+                                minLines = 2,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Switch(
@@ -215,14 +219,14 @@ fun AppearanceScreen(
                         TextSizeOption.DEFAULT to R.string.text_size_default,
                         TextSizeOption.LARGE to R.string.text_size_large
                     )
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().height(VmDimens.buttonHeight)) {
                         sizes.forEachIndexed { index, (option, labelRes) ->
                             SegmentedButton(
                                 selected = prefs.textSize == option,
                                 onClick = { viewModel.onTextSizeSelected(option) },
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = sizes.size)
                             ) {
-                                Text(text = stringResource(labelRes), maxLines = 1)
+                                Text(text = stringResource(labelRes), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -241,7 +245,7 @@ fun AppearanceScreen(
                         AppLanguage.ENGLISH to R.string.language_english,
                         AppLanguage.HINDI to R.string.language_hindi
                     )
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().height(VmDimens.buttonHeight)) {
                         languages.forEachIndexed { index, (lang, labelRes) ->
                             SegmentedButton(
                                 selected = prefs.language == lang,
@@ -251,6 +255,7 @@ fun AppearanceScreen(
                                 Text(
                                     text = stringResource(labelRes),
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -305,7 +310,10 @@ fun AppearanceScreen(
                                     else R.string.applock_subtitle_off
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
+                                color = colors.textSecondary,
+                                minLines = 2,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Switch(
@@ -434,6 +442,7 @@ private fun AccentSwatchItem(
 
     Column(
         modifier = modifier
+            .height(VmDimens.space12 + VmDimens.space6)
             .clip(VmShapes.small)
             .border(
                 width = if (selected) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
