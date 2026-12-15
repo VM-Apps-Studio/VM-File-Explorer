@@ -3,6 +3,8 @@ package com.vm.fileexplorer.feature.tools
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -11,10 +13,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,9 +26,9 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -44,8 +44,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -86,6 +88,23 @@ fun AppsManagerScreen(
     val scope = rememberCoroutineScope()
     val shareTitle = stringResource(R.string.explorer_action_share)
 
+    var pendingUninstallApp by remember { mutableStateOf<InstalledAppItem?>(null) }
+    val uninstallLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        val target = pendingUninstallApp
+        pendingUninstallApp = null
+        if (target != null) {
+            viewModel.onUninstallReturned(target) { appName ->
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.apps_uninstalled_msg, appName)
+                    )
+                }
+            }
+        }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = colors.background,
@@ -96,11 +115,6 @@ fun AppsManagerScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.nav_back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = viewModel::loadApps) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = null)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -145,7 +159,13 @@ fun AppsManagerScreen(
                     .padding(horizontal = VmDimens.space3, vertical = VmDimens.space2)
             )
 
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { viewModel.loadApps(pullRefresh = true) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
                 when (val s = state.appsState) {
                     UiState.Loading -> LoadingStateView()
                     UiState.Empty -> EmptyStateView(
@@ -154,7 +174,7 @@ fun AppsManagerScreen(
                     )
                     is UiState.Error -> ErrorStateView(
                         message = s.detail ?: stringResource(R.string.state_error_generic),
-                        onRetry = viewModel::loadApps
+                        onRetry = { viewModel.loadApps(pullRefresh = false) }
                     )
                     is UiState.Success -> {
                         val filtered = state.filteredApps()
@@ -201,10 +221,12 @@ fun AppsManagerScreen(
                                             context.startActivity(intent)
                                         },
                                         onUninstall = {
+                                            pendingUninstallApp = app
                                             val intent = Intent(Intent.ACTION_DELETE).apply {
                                                 data = Uri.parse("package:${app.packageName}")
+                                                putExtra(Intent.EXTRA_RETURN_RESULT, true)
                                             }
-                                            context.startActivity(intent)
+                                            uninstallLauncher.launch(intent)
                                         }
                                     )
                                 }
@@ -214,6 +236,43 @@ fun AppsManagerScreen(
                 }
             }
         }
+    }
+
+    state.pendingLeftover?.let { leftover ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissLeftoverDialog,
+            title = { Text(stringResource(R.string.apps_leftover_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.apps_leftover_body,
+                        leftover.appName,
+                        FileFormatters.formatBytes(leftover.totalBytes)
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.cleanPendingLeftovers { freed ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                context.getString(
+                                    R.string.apps_leftover_cleaned,
+                                    FileFormatters.formatBytes(freed)
+                                )
+                            )
+                        }
+                    }
+                }) {
+                    Text(stringResource(R.string.apps_leftover_clean))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissLeftoverDialog) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 }
 

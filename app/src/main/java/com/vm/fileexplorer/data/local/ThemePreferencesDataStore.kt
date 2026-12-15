@@ -12,12 +12,26 @@ import com.vm.fileexplorer.core.ui.theme.AppLanguage
 import com.vm.fileexplorer.core.ui.theme.TextSizeOption
 import com.vm.fileexplorer.core.ui.theme.ThemeMode
 import com.vm.fileexplorer.core.ui.theme.ThemePreferences
+import com.vm.fileexplorer.data.filesystem.SortField
+import com.vm.fileexplorer.data.filesystem.SortOrder
+import com.vm.fileexplorer.data.filesystem.ViewMode
+import androidx.datastore.preferences.core.intPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.security.MessageDigest
 
 private val Context.themeDataStore: DataStore<Preferences> by preferencesDataStore(name = "vm_theme_prefs")
+
+
+data class ExplorerViewPrefs(
+    val viewMode: ViewMode = ViewMode.LIST,
+    val sortField: SortField = SortField.DATE,
+    val sortOrder: SortOrder = SortOrder.DESCENDING,
+    val showHidden: Boolean = false,
+    val tabPaths: List<String> = emptyList(),
+    val activeTabIndex: Int = 0
+)
 
 class ThemePreferencesDataStore(private val context: Context) {
 
@@ -28,6 +42,12 @@ class ThemePreferencesDataStore(private val context: Context) {
         val TEXT_SIZE = stringPreferencesKey("text_size")
         val LANGUAGE = stringPreferencesKey("app_language")
         val APP_LOCK_HASH = stringPreferencesKey("app_lock_pin_hash")
+        val VIEW_MODE = stringPreferencesKey("explorer_view_mode")
+        val SORT_FIELD = stringPreferencesKey("explorer_sort_field")
+        val SORT_ORDER = stringPreferencesKey("explorer_sort_order")
+        val SHOW_HIDDEN = booleanPreferencesKey("explorer_show_hidden")
+        val TAB_PATHS = stringPreferencesKey("explorer_tab_paths")
+        val ACTIVE_TAB_INDEX = intPreferencesKey("explorer_active_tab_index")
     }
 
     val preferencesFlow: Flow<ThemePreferences> = context.themeDataStore.data.map { prefs ->
@@ -67,6 +87,39 @@ class ThemePreferencesDataStore(private val context: Context) {
         fun hashPin(pin: String): String {
             val md = MessageDigest.getInstance("SHA-256")
             return md.digest(pin.toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+    }
+
+
+    suspend fun getExplorerViewPrefs(): ExplorerViewPrefs {
+        val p = context.themeDataStore.data.first()
+        val viewMode = p[Keys.VIEW_MODE]?.let { runCatching { ViewMode.valueOf(it) }.getOrNull() } ?: ViewMode.LIST
+        val sortField = p[Keys.SORT_FIELD]?.let { runCatching { SortField.valueOf(it) }.getOrNull() } ?: SortField.DATE
+        val sortOrder = p[Keys.SORT_ORDER]?.let { runCatching { SortOrder.valueOf(it) }.getOrNull() } ?: SortOrder.DESCENDING
+        val showHidden = p[Keys.SHOW_HIDDEN] ?: false
+        val tabPaths = p[Keys.TAB_PATHS]?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
+        val activeIdx = p[Keys.ACTIVE_TAB_INDEX] ?: 0
+        return ExplorerViewPrefs(viewMode, sortField, sortOrder, showHidden, tabPaths, activeIdx)
+    }
+
+    suspend fun saveExplorerViewSettings(
+        viewMode: ViewMode,
+        sortField: SortField,
+        sortOrder: SortOrder,
+        showHidden: Boolean
+    ) {
+        context.themeDataStore.edit {
+            it[Keys.VIEW_MODE] = viewMode.name
+            it[Keys.SORT_FIELD] = sortField.name
+            it[Keys.SORT_ORDER] = sortOrder.name
+            it[Keys.SHOW_HIDDEN] = showHidden
+        }
+    }
+
+    suspend fun saveExplorerTabs(tabPaths: List<String>, activeTabIndex: Int) {
+        context.themeDataStore.edit {
+            it[Keys.TAB_PATHS] = tabPaths.joinToString("\n")
+            it[Keys.ACTIVE_TAB_INDEX] = activeTabIndex
         }
     }
 

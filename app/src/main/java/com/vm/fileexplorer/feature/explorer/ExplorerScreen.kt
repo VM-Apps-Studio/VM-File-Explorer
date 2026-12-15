@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -73,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -607,85 +609,91 @@ fun ExplorerScreen(
                         }
                     }
 
-                    if (isTrash) {
-                        TrashPaneContent(
-                            trashItems = state.trashItems,
-                            onRestore = viewModel::restoreTrashItem,
-                            onDeleteForever = viewModel::deleteTrashPermanently,
-                            onEmptyTrash = { viewModel.showDialog(ExplorerDialog.EmptyTrashConfirm) }
-                        )
-                    } else if (state.isDualPane) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.setActivePane(0) },
-                                border = BorderStroke(
-                                    width = if (state.activePane == 0) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
-                                    color = if (state.activePane == 0) colors.primary else colors.outline
-                                )
-                            ) {
-                                FilePaneBody(
-                                    filesState = state.filesState,
-                                    viewMode = state.viewMode,
-                                    selectedPaths = state.selectedPaths,
-                                    isSearchActive = state.isSearchActive,
-                                    onRetry = viewModel::loadActiveTab,
-                                    onItemClick = {
-                                        viewModel.setActivePane(0)
-                                        handleItemClick(it)
-                                    },
-                                    onItemLongClick = {
-                                        viewModel.setActivePane(0)
-                                        if (!isInsideZip || isRealZipArchive) viewModel.toggleSelection(it.path)
-                                    }
-                                )
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.setActivePane(1) },
-                                border = BorderStroke(
-                                    width = if (state.activePane == 1) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
-                                    color = if (state.activePane == 1) colors.primary else colors.outline
-                                )
-                            ) {
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    BreadcrumbBar(
-                                        path = state.secondaryPath,
-                                        onNavigateTo = viewModel::navigateSecondaryTo
+                    PullToRefreshBox(
+                        isRefreshing = state.isRefreshing,
+                        onRefresh = viewModel::pullToRefresh,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        if (isTrash) {
+                            TrashPaneContent(
+                                trashItems = state.trashItems,
+                                onRestore = viewModel::restoreTrashItem,
+                                onDeleteForever = viewModel::deleteTrashPermanently,
+                                onEmptyTrash = { viewModel.showDialog(ExplorerDialog.EmptyTrashConfirm) }
+                            )
+                        } else if (state.isDualPane) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .clickable { viewModel.setActivePane(0) },
+                                    border = BorderStroke(
+                                        width = if (state.activePane == 0) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
+                                        color = if (state.activePane == 0) colors.primary else colors.outline
                                     )
-                                    HorizontalDivider(color = colors.outline)
+                                ) {
                                     FilePaneBody(
-                                        filesState = state.secondaryFilesState,
+                                        filesState = state.filesState,
                                         viewMode = state.viewMode,
-                                        selectedPaths = emptySet(),
-                                        isSearchActive = false,
-                                        onRetry = viewModel::loadSecondaryPane,
-                                        onItemClick = { item ->
-                                            viewModel.setActivePane(1)
-                                            if (item.isDirectory) viewModel.navigateSecondaryTo(item.path)
-                                            else onOpenFile(item)
+                                        selectedPaths = state.selectedPaths,
+                                        isSearchActive = state.isSearchActive,
+                                        onRetry = viewModel::loadActiveTab,
+                                        onItemClick = {
+                                            viewModel.setActivePane(0)
+                                            handleItemClick(it)
                                         },
-                                        onItemLongClick = {}
+                                        onItemLongClick = {
+                                            viewModel.setActivePane(0)
+                                            if (!isInsideZip || isRealZipArchive) viewModel.toggleSelection(it.path)
+                                        }
                                     )
                                 }
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .clickable { viewModel.setActivePane(1) },
+                                    border = BorderStroke(
+                                        width = if (state.activePane == 1) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
+                                        color = if (state.activePane == 1) colors.primary else colors.outline
+                                    )
+                                ) {
+                                    Column(modifier = Modifier.fillMaxSize()) {
+                                        BreadcrumbBar(
+                                            path = state.secondaryPath,
+                                            onNavigateTo = viewModel::navigateSecondaryTo
+                                        )
+                                        HorizontalDivider(color = colors.outline)
+                                        FilePaneBody(
+                                            filesState = state.secondaryFilesState,
+                                            viewMode = state.viewMode,
+                                            selectedPaths = emptySet(),
+                                            isSearchActive = false,
+                                            onRetry = viewModel::loadSecondaryPane,
+                                            onItemClick = { item ->
+                                                viewModel.setActivePane(1)
+                                                if (item.isDirectory) viewModel.navigateSecondaryTo(item.path)
+                                                else onOpenFile(item)
+                                            },
+                                            onItemLongClick = {}
+                                        )
+                                    }
+                                }
                             }
+                        } else {
+                            FilePaneBody(
+                                filesState = state.filesState,
+                                viewMode = state.viewMode,
+                                selectedPaths = state.selectedPaths,
+                                isSearchActive = state.isSearchActive,
+                                onRetry = viewModel::loadActiveTab,
+                                onItemClick = handleItemClick,
+                                onItemLongClick = { item ->
+                                    if (!isInsideZip || isRealZipArchive) viewModel.toggleSelection(item.path)
+                                }
+                            )
                         }
-                    } else {
-                        FilePaneBody(
-                            filesState = state.filesState,
-                            viewMode = state.viewMode,
-                            selectedPaths = state.selectedPaths,
-                            isSearchActive = state.isSearchActive,
-                            onRetry = viewModel::loadActiveTab,
-                            onItemClick = handleItemClick,
-                            onItemLongClick = { item ->
-                                if (!isInsideZip || isRealZipArchive) viewModel.toggleSelection(item.path)
-                            }
-                        )
                     }
                 }
             }
@@ -788,11 +796,18 @@ private fun FilePaneBody(
 ) {
     when (filesState) {
         UiState.Loading -> LoadingStateView()
-        UiState.Empty -> EmptyStateView(
-            message = stringResource(
-                if (isSearchActive) R.string.state_empty_search else R.string.state_empty_folder
+        UiState.Empty -> Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.Center
+        ) {
+            EmptyStateView(
+                message = stringResource(
+                    if (isSearchActive) R.string.state_empty_search else R.string.state_empty_folder
+                )
             )
-        )
+        }
         is UiState.Error -> {
             val msg = when (filesState.reason) {
                 ErrorReason.PERMISSION_DENIED -> stringResource(R.string.state_error_permission)
@@ -872,7 +887,14 @@ private fun TrashPaneContent(
         }
 
         if (trashItems.isEmpty()) {
-            EmptyStateView(message = stringResource(R.string.trash_empty_state))
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                contentAlignment = Alignment.Center
+            ) {
+                EmptyStateView(message = stringResource(R.string.trash_empty_state))
+            }
         } else {
             LazyColumn(
                 contentPadding = PaddingValues(VmDimens.space3),

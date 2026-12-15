@@ -18,6 +18,8 @@ import com.vm.fileexplorer.data.filesystem.TrashManager
 import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.data.filesystem.ZipEngine
 import com.vm.fileexplorer.data.repository.FileRepository
+import com.vm.fileexplorer.data.repository.PreferencesRepository
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +33,8 @@ import java.io.File
 
 class ExplorerViewModel(
     private val fileRepository: FileRepository,
-    private val permissionHelper: StoragePermissionHelper
+    private val permissionHelper: StoragePermissionHelper,
+    private val preferencesRepository: PreferencesRepository
 ) : ViewModel() {
 
     private var nextTabId = 1
@@ -46,12 +49,27 @@ class ExplorerViewModel(
 
     init {
         val rootPath = fileRepository.getPrimaryRootPath()
+        val saved = runBlocking { preferencesRepository.getExplorerViewPrefs() }
+        val restoredPaths = saved.tabPaths.filter {
+            it == TrashManager.TRASH_VIRTUAL_PATH ||
+                QuickFilter.fromVirtualPath(it) != null ||
+                ZipEngine.isVirtualZipPath(it) ||
+                File(it).exists()
+        }.ifEmpty { listOf(rootPath) }
+        val restoredTabs = restoredPaths.map { p ->
+            ExplorerTab(id = nextTabId++, title = tabTitleFor(p), currentPath = p)
+        }
+        val safeIdx = saved.activeTabIndex.coerceIn(0, restoredTabs.lastIndex)
         _uiState.update {
             it.copy(
                 hasPermission = permissionHelper.hasFullStorageAccess(),
-                tabs = listOf(ExplorerTab(id = nextTabId++, title = tabTitleFor(rootPath), currentPath = rootPath)),
-                activeTabIndex = 0,
-                secondaryPath = rootPath
+                tabs = restoredTabs,
+                activeTabIndex = safeIdx,
+                secondaryPath = rootPath,
+                viewMode = saved.viewMode,
+                sortField = saved.sortField,
+                sortOrder = saved.sortOrder,
+                showHidden = saved.showHidden
             )
         }
         observeBookmarks()
@@ -375,6 +393,7 @@ class ExplorerViewModel(
             state.copy(tabs = newTabs, activeTabIndex = newTabs.lastIndex, selectedPaths = emptySet())
         }
         loadActiveTab()
+        persistTabs()
     }
 
     fun selectTab(index: Int) {
@@ -383,6 +402,7 @@ class ExplorerViewModel(
             it.copy(activeTabIndex = index, isSearchActive = false, searchQuery = "", selectedPaths = emptySet())
         }
         loadActiveTab()
+        persistTabs()
     }
 
     fun closeTab(index: Int) {
@@ -425,18 +445,52 @@ class ExplorerViewModel(
 
     fun setSort(field: SortField, order: SortOrder) {
         _uiState.update { it.copy(sortField = field, sortOrder = order) }
+        persistViewSettings()
         loadActiveTab()
         if (_uiState.value.isDualPane) loadSecondaryPane()
     }
 
     fun setViewMode(mode: ViewMode) {
         _uiState.update { it.copy(viewMode = mode) }
+        persistViewSettings()
     }
 
     fun setShowHidden(show: Boolean) {
         _uiState.update { it.copy(showHidden = show) }
+        persistViewSettings()
         loadActiveTab()
         if (_uiState.value.isDualPane) loadSecondaryPane()
+    }
+
+    fun pullToRefresh() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true) }
+            refreshAllPanes()
+            loadJob?.join()
+            _uiState.update { it.copy(isRefreshing = false) }
+        }
+    }
+
+    private fun persistViewSettings() {
+        val s = _uiState.value
+        viewModelScope.launch {
+            preferencesRepository.saveExplorerViewSettings(
+                viewMode = s.viewMode,
+                sortField = s.sortField,
+                sortOrder = s.sortOrder,
+                showHidden = s.showHidden
+            )
+        }
+    }
+
+    private fun persistTabs() {
+        val s = _uiState.value
+        viewModelScope.launch {
+            preferencesRepository.saveExplorerTabs(
+                tabPaths = s.tabs.map { it.currentPath },
+                activeTabIndex = s.activeTabIndex
+            )
+        }
     }
 
     fun showDialog(dialog: ExplorerDialog) {
@@ -638,11 +692,12 @@ class ExplorerViewModel(
     companion object {
         fun factory(
             fileRepository: FileRepository,
-            permissionHelper: StoragePermissionHelper
+            permissionHelper: StoragePermissionHelper,
+            preferencesRepository: PreferencesRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return ExplorerViewModel(fileRepository, permissionHelper) as T
+                return ExplorerViewModel(fileRepository, permissionHelper, preferencesRepository) as T
             }
         }
     }

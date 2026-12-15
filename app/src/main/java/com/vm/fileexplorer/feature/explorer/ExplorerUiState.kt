@@ -55,13 +55,14 @@ data class ExplorerUiState(
     val archivePasswords: Map<String, String> = emptyMap(),
     val isSearchActive: Boolean = false,
     val searchQuery: String = "",
-    val sortField: SortField = SortField.NAME,
-    val sortOrder: SortOrder = SortOrder.ASCENDING,
+    val sortField: SortField = SortField.DATE,
+    val sortOrder: SortOrder = SortOrder.DESCENDING,
     val viewMode: ViewMode = ViewMode.LIST,
     val showHidden: Boolean = false,
     val storageRoots: List<StorageRoot> = emptyList(),
     val bookmarks: List<BookmarkItem> = emptyList(),
     val activeProgress: FileOperationProgress? = null,
+    val isRefreshing: Boolean = false,
     val activeDialog: ExplorerDialog = ExplorerDialog.None
 ) {
     val activeTab: ExplorerTab?

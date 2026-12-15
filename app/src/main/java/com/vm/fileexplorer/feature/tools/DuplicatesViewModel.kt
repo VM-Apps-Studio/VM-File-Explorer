@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
 data class DuplicatesUiState(
     val scanState: UiState<List<DuplicateGroup>> = UiState.Loading,
     val selectedPaths: Set<String> = emptySet(),
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val isRefreshing: Boolean = false
 )
 
 class DuplicatesViewModel(
@@ -30,17 +31,24 @@ class DuplicatesViewModel(
         scan()
     }
 
-    fun scan() {
+    fun scan(pullRefresh: Boolean = false) {
         viewModelScope.launch {
-            _uiState.update { it.copy(scanState = UiState.Loading, selectedPaths = emptySet()) }
+            _uiState.update {
+                if (pullRefresh) it.copy(isRefreshing = true, selectedPaths = emptySet())
+                else it.copy(scanState = UiState.Loading, selectedPaths = emptySet())
+            }
             when (val res = fileRepository.findDuplicates(fileRepository.getPrimaryRootPath())) {
                 is AppResult.Success -> _uiState.update {
                     it.copy(
+                        isRefreshing = false,
                         scanState = if (res.data.isEmpty()) UiState.Empty else UiState.Success(res.data)
                     )
                 }
                 is AppResult.Failure -> _uiState.update {
-                    it.copy(scanState = UiState.Error(res.reason, res.detail))
+                    it.copy(
+                        isRefreshing = false,
+                        scanState = UiState.Error(res.reason, res.detail)
+                    )
                 }
             }
         }

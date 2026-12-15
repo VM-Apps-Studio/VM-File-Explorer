@@ -19,18 +19,26 @@ class AnalyzerViewModel(
     private val _uiState = MutableStateFlow<UiState<StorageBreakdown>>(UiState.Loading)
     val uiState: StateFlow<UiState<StorageBreakdown>> = _uiState.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     init {
         analyze()
     }
 
-    fun analyze() {
+    fun analyze(pullRefresh: Boolean = false) {
         viewModelScope.launch {
-            _uiState.value = UiState.Loading
+            if (pullRefresh) {
+                _isRefreshing.value = true
+            } else {
+                _uiState.value = UiState.Loading
+            }
             val root = fileRepository.getPrimaryRootPath()
             _uiState.value = when (val res = fileRepository.analyzeStorage(root)) {
                 is AppResult.Success -> UiState.Success(res.data)
                 is AppResult.Failure -> UiState.Error(res.reason, res.detail)
             }
+            _isRefreshing.value = false
         }
     }
 

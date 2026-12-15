@@ -310,4 +310,10 @@
     <string name="batch_rename_preview">प्रीव्यू</string>
     <string name="batch_rename_apply">सभी बदलें</string>
     <string name="batch_rename_done">%1$d आइटम का नाम बदला गया</string>
+    <!-- Option 7: एडवांस अनइंस्टॉलर और पॉलिश -->
+    <string name="apps_uninstalled_msg">%1$s अनइंस्टॉल हो गया</string>
+    <string name="apps_leftover_title">ऐप की बची हुई फ़ाइलें मिलीं</string>
+    <string name="apps_leftover_body">%1$s (%2$s) के बचे हुए फ़ोल्डर स्टोरेज में मौजूद हैं। अभी साफ़ करें?</string>
+    <string name="apps_leftover_clean">बची फ़ाइलें साफ़ करें</string>
+    <string name="apps_leftover_cleaned">%1$s बची हुई फ़ाइलें साफ़ हो गईं</string>
 </resources>

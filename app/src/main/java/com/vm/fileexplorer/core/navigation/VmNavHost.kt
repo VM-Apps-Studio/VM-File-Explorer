@@ -42,7 +42,8 @@ fun VmNavHost(
             val viewModel: ExplorerViewModel = viewModel(
                 factory = ExplorerViewModel.factory(
                     fileRepository = container.fileRepository,
-                    permissionHelper = container.storagePermissionHelper
+                    permissionHelper = container.storagePermissionHelper,
+                    preferencesRepository = container.preferencesRepository
                 )
             )
             ExplorerScreen(

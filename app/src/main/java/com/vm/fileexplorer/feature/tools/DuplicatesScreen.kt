@@ -27,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -87,11 +88,7 @@ fun DuplicatesScreen(
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.nav_back))
                     }
                 },
-                actions = {
-                    IconButton(onClick = viewModel::scan) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.duplicates_scan))
-                    }
-                },
+
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.surface,
                     titleContentColor = colors.textPrimary,
@@ -101,7 +98,9 @@ fun DuplicatesScreen(
             )
         }
     ) { innerPadding ->
-        Box(
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { viewModel.scan(pullRefresh = true) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
@@ -114,7 +113,7 @@ fun DuplicatesScreen(
                 )
                 is UiState.Error -> ErrorStateView(
                     message = s.detail ?: stringResource(R.string.state_error_generic),
-                    onRetry = viewModel::scan
+                    onRetry = { viewModel.scan(pullRefresh = false) }
                 )
                 is UiState.Success -> {
                     val groups = s.data
@@ -149,11 +148,15 @@ fun DuplicatesScreen(
                                 ) {
                                     OutlinedButton(
                                         onClick = viewModel::selectAllCopiesKeepFirst,
+                                        contentPadding = PaddingValues(horizontal = VmDimens.space2),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Icon(Icons.Outlined.DoneAll, contentDescription = null)
-                                        Spacer(modifier = Modifier.width(VmDimens.space1))
-                                        Text(stringResource(R.string.duplicates_select_copies), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            text = stringResource(R.string.duplicates_select_copies),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                     Button(
                                         onClick = {
@@ -167,13 +170,13 @@ fun DuplicatesScreen(
                                         },
                                         enabled = state.selectedPaths.isNotEmpty(),
                                         colors = ButtonDefaults.buttonColors(containerColor = colors.error),
+                                        contentPadding = PaddingValues(horizontal = VmDimens.space2),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null)
-                                        Spacer(modifier = Modifier.width(VmDimens.space1))
                                         Text(
-                                            stringResource(R.string.duplicates_delete_selected, state.selectedPaths.size),
+                                            text = stringResource(R.string.duplicates_delete_selected, state.selectedPaths.size),
                                             maxLines = 1,
+                                            softWrap = false,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }

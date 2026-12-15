@@ -33,12 +33,21 @@ data class InstalledAppItem(
     val icon: ImageBitmap?
 )
 
+data class LeftoverInfo(
+    val appName: String,
+    val packageName: String,
+    val folders: List<File>,
+    val totalBytes: Long
+)
+
 enum class AppFilterTab { USER, SYSTEM }
 
 data class AppsManagerUiState(
     val appsState: UiState<List<InstalledAppItem>> = UiState.Loading,
     val selectedTab: AppFilterTab = AppFilterTab.USER,
-    val searchQuery: String = ""
+    val searchQuery: String = "",
+    val isRefreshing: Boolean = false,
+    val pendingLeftover: LeftoverInfo? = null
 ) {
     fun filteredApps(): List<InstalledAppItem> {
         val list = (appsState as? UiState.Success)?.data ?: return emptyList()
@@ -67,9 +76,12 @@ class AppsManagerViewModel(
     }
 
     @Suppress("DEPRECATION")
-    fun loadApps() {
+    fun loadApps(pullRefresh: Boolean = false) {
         viewModelScope.launch {
-            _uiState.update { it.copy(appsState = UiState.Loading) }
+            _uiState.update {
+                if (pullRefresh) it.copy(isRefreshing = true)
+                else it.copy(appsState = UiState.Loading)
+            }
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val pm = context.packageManager
@@ -101,14 +113,102 @@ class AppsManagerViewModel(
             }
             result.onSuccess { list ->
                 _uiState.update {
-                    it.copy(appsState = if (list.isEmpty()) UiState.Empty else UiState.Success(list))
+                    it.copy(
+                        isRefreshing = false,
+                        appsState = if (list.isEmpty()) UiState.Empty else UiState.Success(list)
+                    )
                 }
             }.onFailure { err ->
                 _uiState.update {
-                    it.copy(appsState = UiState.Error(ErrorReason.IO_ERROR, err.message))
+                    it.copy(
+                        isRefreshing = false,
+                        appsState = UiState.Error(ErrorReason.IO_ERROR, err.message)
+                    )
                 }
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    fun onUninstallReturned(app: InstalledAppItem, onUninstalled: (String) -> Unit) {
+        viewModelScope.launch {
+            val stillInstalled = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.packageManager.getPackageInfo(app.packageName, 0)
+                    true
+                }.getOrDefault(false)
+            }
+            if (stillInstalled) return@launch
+
+            // Immediately remove from current list without waiting for a full reload
+            _uiState.update { state ->
+                val current = (state.appsState as? UiState.Success)?.data.orEmpty()
+                val updated = current.filterNot { it.packageName == app.packageName }
+                state.copy(
+                    appsState = if (updated.isEmpty()) UiState.Empty else UiState.Success(updated)
+                )
+            }
+            onUninstalled(app.appName)
+
+            // Scan for leftover residual app folders (Advanced Uninstaller)
+            val leftovers = withContext(Dispatchers.IO) {
+                findResidualFolders(app.packageName)
+            }
+            if (leftovers.first.isNotEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        pendingLeftover = LeftoverInfo(
+                            appName = app.appName,
+                            packageName = app.packageName,
+                            folders = leftovers.first,
+                            totalBytes = leftovers.second
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun cleanPendingLeftovers(onCleaned: (Long) -> Unit) {
+        val info = _uiState.value.pendingLeftover ?: return
+        _uiState.update { it.copy(pendingLeftover = null) }
+        viewModelScope.launch {
+            val freed = withContext(Dispatchers.IO) {
+                var bytes = 0L
+                info.folders.forEach { folder ->
+                    bytes += folderSize(folder)
+                    folder.deleteRecursively()
+                }
+                bytes
+            }
+            onCleaned(freed)
+        }
+    }
+
+    fun dismissLeftoverDialog() {
+        _uiState.update { it.copy(pendingLeftover = null) }
+    }
+
+    private fun findResidualFolders(packageName: String): Pair<List<File>, Long> {
+        val root = File(fileRepository.getPrimaryRootPath())
+        val candidates = listOf(
+            File(root, "Android/data/$packageName"),
+            File(root, "Android/obb/$packageName"),
+            File(root, "Android/media/$packageName")
+        )
+        val existing = candidates.filter { it.exists() && it.canWrite() }
+        val total = existing.sumOf { folderSize(it) }
+        return existing to total
+    }
+
+    private fun folderSize(dir: File): Long {
+        if (!dir.exists()) return 0L
+        if (dir.isFile) return dir.length()
+        var sum = 0L
+        dir.listFiles()?.forEach { child ->
+            sum += if (child.isDirectory) folderSize(child) else child.length()
+        }
+        return sum
     }
 
     fun selectTab(tab: AppFilterTab) {
