@@ -54,7 +54,7 @@ import com.vm.fileexplorer.core.ui.components.EmptyStateView
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
-import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
+import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.DuplicateGroup
@@ -70,7 +70,7 @@ fun DuplicatesScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
-    val colors = LocalVmColorTokens.current
+    val colors = LocalVmColors.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -213,7 +213,7 @@ private fun DuplicateGroupCard(
     onToggleSelect: (String) -> Unit,
     onOpenFile: (FileItem) -> Unit
 ) {
-    val colors = LocalVmColorTokens.current
+    val colors = LocalVmColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = VmShapes.medium,

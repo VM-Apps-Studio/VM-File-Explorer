@@ -50,7 +50,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import com.vm.fileexplorer.R
-import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
+import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import kotlinx.coroutines.launch
@@ -63,7 +63,7 @@ fun WifiShareScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalVmColorTokens.current
+    val colors = LocalVmColors.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }

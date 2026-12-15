@@ -38,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -65,7 +66,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
-import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
+import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.TextSizeOption
 import com.vm.fileexplorer.core.ui.theme.ThemeMode
 import com.vm.fileexplorer.core.ui.theme.ThemePreferences
@@ -81,7 +82,7 @@ fun AppearanceScreen(
     modifier: Modifier = Modifier
 ) {
     val prefs by viewModel.uiState.collectAsStateWithLifecycle()
-    val colors = LocalVmColorTokens.current
+    val colors = LocalVmColors.current
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -397,7 +398,7 @@ private fun SectionBlock(
     title: String,
     content: @Composable () -> Unit
 ) {
-    val colors = LocalVmColorTokens.current
+    val colors = LocalVmColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = VmShapes.medium,
@@ -424,7 +425,7 @@ private fun AccentSwatchItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalVmColorTokens.current
+    val colors = LocalVmColors.current
     val cd = if (selected) {
         stringResource(R.string.accent_selected_cd, label)
     } else {
@@ -483,7 +484,7 @@ private fun ThemePreviewCard(
         forceDark = forceDark,
         updateSystemBars = false
     ) {
-        val c = LocalVmColorTokens.current
+        val c = LocalVmColors.current
         Card(
             modifier = modifier,
             shape = VmShapes.medium,

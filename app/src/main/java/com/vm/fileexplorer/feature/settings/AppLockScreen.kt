@@ -34,7 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.vm.fileexplorer.R
-import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
+import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.local.ThemePreferencesDataStore
 
@@ -44,7 +44,7 @@ fun AppLockScreen(
     onUnlocked: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalVmColorTokens.current
+    val colors = LocalVmColors.current
     var entered by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
 
@@ -180,7 +180,7 @@ fun AppLockScreen(
 
 @Composable
 private fun PinDigitButton(digit: String, onClick: () -> Unit) {
-    val colors = LocalVmColorTokens.current
+    val colors = LocalVmColors.current
     FilledTonalButton(
         onClick = onClick,
         shape = CircleShape,

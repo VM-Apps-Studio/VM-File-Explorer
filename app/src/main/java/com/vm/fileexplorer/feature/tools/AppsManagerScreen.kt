@@ -66,7 +66,7 @@ import com.vm.fileexplorer.core.ui.components.EmptyStateView
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
-import com.vm.fileexplorer.core.ui.theme.LocalVmColorTokens
+import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.FileShareHelper
@@ -80,7 +80,7 @@ fun AppsManagerScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
-    val colors = LocalVmColorTokens.current
+    val colors = LocalVmColors.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -225,7 +225,7 @@ private fun InstalledAppRow(
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit
 ) {
-    val colors = LocalVmColorTokens.current
+    val colors = LocalVmColors.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     Card(
