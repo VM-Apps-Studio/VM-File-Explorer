@@ -27,6 +27,10 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -70,6 +74,7 @@ fun FileListRow(
     dragModifier: Modifier = Modifier,
     compact: Boolean = false,
     isLastVisited: Boolean = false,
+    isPinned: Boolean = false,
     customFolderColor: Color? = null,
     dropTargetHighlighted: Boolean = false
 ) {
@@ -100,13 +105,24 @@ fun FileListRow(
                 onLongClick = if (selected) null else onLongClick
             )
             .then(dragModifier)
+            .drawWithContent {
+                drawContent()
+                if (dropTargetHighlighted) {
+                    val strokePx = 1.5.dp.toPx()
+                    val r = 12.dp.toPx()
+                    drawRoundRect(
+                        color = colors.primary,
+                        cornerRadius = CornerRadius(r, r),
+                        style = Stroke(width = strokePx)
+                    )
+                }
+            }
             .semantics {
                 if (selected) stateDescription = selectedStateDesc
             }
             .alpha(if (item.isHidden) 0.72f else 1f),
         shape = VmShapes.medium,
-        color = rowBg,
-        border = if (dropTargetHighlighted) BorderStroke(VmDimens.borderWidth * 2, colors.primary) else null
+        color = rowBg
     ) {
         Row(
             modifier = Modifier
@@ -220,6 +236,14 @@ fun FileListRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (isPinned) {
+                Icon(
+                    imageVector = Icons.Outlined.PushPin,
+                    contentDescription = null,
+                    tint = colors.primary.copy(alpha = 0.8f),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
             if (item.isDirectory && item.childCount != null) {
                 Text(
                     text = "(${FileFormatters.formatIndianCount(item.childCount)})",
@@ -242,6 +266,7 @@ fun FileGridTile(
     modifier: Modifier = Modifier,
     dragModifier: Modifier = Modifier,
     isLastVisited: Boolean = false,
+    isPinned: Boolean = false,
     customFolderColor: Color? = null,
     dropTargetHighlighted: Boolean = false
 ) {
@@ -275,10 +300,22 @@ fun FileGridTile(
             }
         ),
         border = BorderStroke(
-            width = if (dropTargetHighlighted) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
+            width = VmDimens.borderWidth,
             color = if (dropTargetHighlighted) colors.primary else colors.outline
         )
     ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (isPinned) {
+                Icon(
+                    imageVector = Icons.Outlined.PushPin,
+                    contentDescription = null,
+                    tint = colors.primary.copy(alpha = 0.8f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(13.dp)
+                )
+            }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -385,6 +422,7 @@ fun FileGridTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
         }
     }
 }

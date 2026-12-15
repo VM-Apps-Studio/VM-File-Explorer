@@ -54,6 +54,7 @@ class ExplorerViewModel(
     private var privacyPinHash: String = ""
     private var loadJob: Job? = null
     private var secondaryLoadJob: Job? = null
+    private var moveNoticeJob: Job? = null
 
     private val _uiState = MutableStateFlow(ExplorerUiState())
     val uiState: StateFlow<ExplorerUiState> = _uiState.asStateFlow()
@@ -100,6 +101,20 @@ class ExplorerViewModel(
                 if (_uiState.value.activeTab?.currentPath == COLOR_FOLDERS_VIRTUAL_PATH) {
                     loadActiveTab(silent = true)
                 }
+            }
+        }
+        viewModelScope.launch {
+            preferencesRepository.pinnedPaths.collect { pinned ->
+                _uiState.update { it.copy(pinnedPaths = pinned) }
+                val activePath = _uiState.value.activeTab?.currentPath
+                if (activePath != null && !isVirtualLocation(activePath)) {
+                    loadActiveTab(silent = true)
+                }
+            }
+        }
+        viewModelScope.launch {
+            preferencesRepository.customOrders.collect { orders ->
+                _uiState.update { it.copy(customOrdersByParent = orders) }
             }
         }
         refreshPermissionAndLoad()
@@ -240,7 +255,12 @@ class ExplorerViewModel(
                 )
             }
             val newUiState = when (result) {
-                is AppResult.Success -> if (result.data.isEmpty()) UiState.Empty else UiState.Success(result.data)
+                is AppResult.Success -> {
+                    val ordered = if (!isVirtualLocation(tab.currentPath) && !state.isSearchActive) {
+                        applyOrdering(tab.currentPath, result.data)
+                    } else result.data
+                    if (ordered.isEmpty()) UiState.Empty else UiState.Success(ordered)
+                }
                 is AppResult.Failure -> {
                     if (result.detail == ZipEngine.PASSWORD_REQUIRED_TOKEN) {
                         ZipEngine.parseVirtualPath(tab.currentPath)?.first?.let { archivePath ->
@@ -618,6 +638,10 @@ class ExplorerViewModel(
     }
 
     fun setSort(field: SortField, order: SortOrder) {
+        val current = _uiState.value.activeTab?.currentPath
+        if (current != null && _uiState.value.customOrdersByParent.containsKey(current)) {
+            viewModelScope.launch { preferencesRepository.setCustomOrder(current, emptyList()) }
+        }
         _uiState.update { it.copy(sortField = field, sortOrder = order) }
         persistViewSettings()
         loadActiveTab()
@@ -809,8 +833,12 @@ class ExplorerViewModel(
                 is AppResult.Success -> {
                     if (move && res.data > 0) optimisticallyRemovePaths(sourcePaths)
                     refreshAllPanes(silent = true)
-                    if (res.data > 0 && !silentSuccess) {
-                        _messages.emit(if (move) "${res.data} item(s) moved" else "${res.data} item(s) pasted")
+                    if (res.data > 0) {
+                        if (silentSuccess && move) {
+                            showTransientMoveNotice("→ ${File(destDirPath).name}")
+                        } else if (!silentSuccess) {
+                            _messages.emit(if (move) "${res.data} item(s) moved" else "${res.data} item(s) pasted")
+                        }
                     }
                 }
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
@@ -1175,6 +1203,64 @@ class ExplorerViewModel(
                     selectedPaths = if (closePicker) emptySet() else state.selectedPaths
                 )
             }
+        }
+    }
+
+    private fun applyOrdering(parentPath: String, items: List<FileItem>): List<FileItem> {
+        val state = _uiState.value
+        val customOrder = state.customOrdersByParent[parentPath]
+        val base = if (!customOrder.isNullOrEmpty()) {
+            val rank = customOrder.withIndex().associate { it.value to it.index }
+            items.sortedWith(compareBy { rank[it.path] ?: Int.MAX_VALUE })
+        } else {
+            items
+        }
+        val pinned = state.pinnedPaths
+        if (pinned.isEmpty()) return base
+        val (pinnedItems, unpinnedItems) = base.partition { it.path in pinned }
+        return pinnedItems + unpinnedItems
+    }
+
+    private fun showTransientMoveNotice(notice: String) {
+        moveNoticeJob?.cancel()
+        moveNoticeJob = viewModelScope.launch {
+            _uiState.update { it.copy(transientMoveNotice = notice) }
+            delay(1400L)
+            _uiState.update { it.copy(transientMoveNotice = null) }
+        }
+    }
+
+    fun togglePinPaths(paths: List<String>) {
+        if (paths.isEmpty()) return
+        val currentlyPinned = _uiState.value.pinnedPaths
+        val shouldPin = paths.any { it !in currentlyPinned }
+        viewModelScope.launch {
+            preferencesRepository.setPinnedPaths(paths, shouldPin)
+            _uiState.update { it.copy(selectedPaths = emptySet(), selectionAnchorPath = null) }
+        }
+    }
+
+    fun reorderItemsInCurrentFolder(selectedPaths: Set<String>, insertIndex: Int) {
+        val parentPath = _uiState.value.activeTab?.currentPath ?: return
+        if (isVirtualLocation(parentPath)) return
+        val items = (_uiState.value.filesState as? UiState.Success)?.data ?: return
+        if (selectedPaths.isEmpty()) return
+        val moving = items.filter { it.path in selectedPaths }
+        if (moving.isEmpty()) return
+        val removedBefore = items.take(insertIndex.coerceIn(0, items.size)).count { it.path in selectedPaths }
+        val remaining = items.filterNot { it.path in selectedPaths }.toMutableList()
+        val safeTarget = (insertIndex - removedBefore).coerceIn(0, remaining.size)
+        remaining.addAll(safeTarget, moving)
+        val orderedList = applyOrdering(parentPath, remaining)
+        _uiState.update {
+            it.copy(
+                filesState = UiState.Success(orderedList),
+                selectedPaths = emptySet(),
+                selectionAnchorPath = null
+            )
+        }
+        viewModelScope.launch {
+            preferencesRepository.setCustomOrder(parentPath, orderedList.map { it.path })
         }
     }
 

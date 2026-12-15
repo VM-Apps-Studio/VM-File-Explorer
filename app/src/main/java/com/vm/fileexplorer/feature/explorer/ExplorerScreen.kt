@@ -3,7 +3,11 @@ package com.vm.fileexplorer.feature.explorer
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
@@ -63,6 +67,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
@@ -777,6 +782,24 @@ fun ExplorerScreen(
                                                 }
                                             )
                                         }
+                                        if (!isVirtual) {
+                                            val allPinned = state.selectedPaths.all { it in state.pinnedPaths }
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        stringResource(
+                                                            if (allPinned) R.string.explorer_action_unpin
+                                                            else R.string.explorer_action_pin
+                                                        )
+                                                    )
+                                                },
+                                                leadingIcon = { Icon(Icons.Outlined.PushPin, null) },
+                                                onClick = {
+                                                    showSelectionMoreMenu = false
+                                                    viewModel.togglePinPaths(state.selectedPaths.toList())
+                                                }
+                                            )
+                                        }
                                         if (singleItem != null) {
                                             DropdownMenuItem(
                                                 text = { Text(stringResource(R.string.explorer_action_properties)) },
@@ -1027,6 +1050,7 @@ fun ExplorerScreen(
                                         viewMode = state.viewMode,
                                         selectedPaths = state.selectedPaths,
                                         lastVisitedPath = state.lastVisitedChildByParent[currentPath],
+                                        pinnedPaths = state.pinnedPaths,
                                         folderColors = state.folderColors,
                                         emptyMessageRes = if (isColorFolders) R.string.color_folders_empty else R.string.state_empty_folder,
                                         isSearchActive = state.isSearchActive,
@@ -1045,7 +1069,10 @@ fun ExplorerScreen(
                                                 }
                                             }
                                         },
-                                        onDropToFolder = if (!isVirtual) viewModel::moveSelectedToFolder else null
+                                        onDropToFolder = if (!isVirtual) viewModel::moveSelectedToFolder else null,
+                                        onReorderItems = if (!isVirtual && !state.isSearchActive) { idx ->
+                                            viewModel.reorderItemsInCurrentFolder(state.selectedPaths, idx)
+                                        } else null
                                     )
                                 }
                                 HorizontalDivider(color = colors.outline)
@@ -1091,6 +1118,7 @@ fun ExplorerScreen(
                                 viewMode = state.viewMode,
                                 selectedPaths = state.selectedPaths,
                                 lastVisitedPath = state.lastVisitedChildByParent[currentPath],
+                                pinnedPaths = state.pinnedPaths,
                                 folderColors = state.folderColors,
                                 emptyMessageRes = if (isColorFolders) R.string.color_folders_empty else R.string.state_empty_folder,
                                 isSearchActive = state.isSearchActive,
@@ -1105,11 +1133,43 @@ fun ExplorerScreen(
                                         }
                                     }
                                 },
-                                onDropToFolder = if (!isVirtual) viewModel::moveSelectedToFolder else null
+                                onDropToFolder = if (!isVirtual) viewModel::moveSelectedToFolder else null,
+                                onReorderItems = if (!isVirtual && !state.isSearchActive) { idx ->
+                                    viewModel.reorderItemsInCurrentFolder(state.selectedPaths, idx)
+                                } else null
                             )
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = 76.dp),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        AnimatedVisibility(
+            visible = state.transientMoveNotice != null,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Surface(
+                shape = VmShapes.large,
+                color = colors.surfaceVariant.copy(alpha = 0.96f),
+                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.35f)),
+                shadowElevation = 2.dp
+            ) {
+                Text(
+                    text = state.transientMoveNotice.orEmpty(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = VmDimens.space4, vertical = 6.dp)
+                )
             }
         }
     }
@@ -1280,21 +1340,26 @@ private fun FilePaneBody(
     viewMode: ViewMode,
     selectedPaths: Set<String>,
     lastVisitedPath: String? = null,
+    pinnedPaths: Set<String> = emptySet(),
     folderColors: Map<String, String> = emptyMap(),
     emptyMessageRes: Int = R.string.state_empty_folder,
     isSearchActive: Boolean,
     onRetry: () -> Unit,
     onItemClick: (FileItem) -> Unit,
     onItemLongClick: (FileItem) -> Unit,
-    onDropToFolder: ((String) -> Unit)? = null
+    onDropToFolder: ((String) -> Unit)? = null,
+    onReorderItems: ((Int) -> Unit)? = null
 ) {
     val colors = LocalVmColors.current
     val haptics = LocalHapticFeedback.current
     var dragActive by remember { mutableStateOf(false) }
     var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
     var hoveredFolderPath by remember { mutableStateOf<String?>(null) }
+    var reorderInsertIndex by remember { mutableStateOf<Int?>(null) }
+    var reorderLineY by remember { mutableStateOf<Float?>(null) }
     var paneOrigin by remember { mutableStateOf(Offset.Zero) }
     var paneWidthPx by remember { mutableStateOf(0f) }
+
     when (filesState) {
         UiState.Loading -> LoadingStateView()
         UiState.Empty -> Box(
@@ -1319,8 +1384,55 @@ private fun FilePaneBody(
         }
         is UiState.Success -> {
             val items = filesState.data
-            val folderBounds = remember(items) { mutableStateMapOf<String, Rect>() }
+            val itemIndexByPath = remember(items) { items.withIndex().associate { it.value.path to it.index } }
+            val itemBounds = remember(items) { mutableStateMapOf<String, Rect>() }
             val itemOrigins = remember(items) { mutableStateMapOf<String, Offset>() }
+
+            fun updateDragTarget(pointerRoot: Offset) {
+                val hit = itemBounds.entries.firstOrNull { it.value.contains(pointerRoot) }
+                if (hit == null) {
+                    hoveredFolderPath = null
+                    reorderInsertIndex = null
+                    reorderLineY = null
+                    return
+                }
+                val targetPath = hit.key
+                val rect = hit.value
+                val targetIdx = itemIndexByPath[targetPath] ?: return
+                val targetItem = items.getOrNull(targetIdx) ?: return
+                val relY = if (rect.height > 0f) (pointerRoot.y - rect.top) / rect.height else 0.5f
+
+                if (targetItem.isDirectory && targetPath !in selectedPaths && onDropToFolder != null) {
+                    val canReorderEdge = onReorderItems != null && viewMode != ViewMode.GRID
+                    if (canReorderEdge && relY < 0.20f) {
+                        hoveredFolderPath = null
+                        reorderInsertIndex = targetIdx
+                        reorderLineY = rect.top - paneOrigin.y
+                    } else if (canReorderEdge && relY > 0.80f) {
+                        hoveredFolderPath = null
+                        reorderInsertIndex = targetIdx + 1
+                        reorderLineY = rect.bottom - paneOrigin.y
+                    } else {
+                        hoveredFolderPath = targetPath
+                        reorderInsertIndex = null
+                        reorderLineY = null
+                    }
+                } else if (onReorderItems != null && viewMode != ViewMode.GRID) {
+                    hoveredFolderPath = null
+                    if (relY < 0.50f) {
+                        reorderInsertIndex = targetIdx
+                        reorderLineY = rect.top - paneOrigin.y
+                    } else {
+                        reorderInsertIndex = targetIdx + 1
+                        reorderLineY = rect.bottom - paneOrigin.y
+                    }
+                } else {
+                    hoveredFolderPath = null
+                    reorderInsertIndex = null
+                    reorderLineY = null
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1330,43 +1442,44 @@ private fun FilePaneBody(
                     }
             ) {
                 val buildPositionModifier: (FileItem) -> Modifier = { item ->
-                    val isSelected = item.path in selectedPaths
                     Modifier.onGloballyPositioned { coords ->
                         val bounds = coords.boundsInRoot()
                         itemOrigins[item.path] = bounds.topLeft
-                        if (item.isDirectory && !isSelected) {
-                            folderBounds[item.path] = bounds
-                        } else {
-                            folderBounds.remove(item.path)
-                        }
+                        itemBounds[item.path] = bounds
                     }
                 }
                 val buildDragModifier: (FileItem) -> Modifier = { item ->
-                    if (item.path in selectedPaths && onDropToFolder != null) {
-                        Modifier.pointerInput(selectedPaths, item.path) {
+                    if (item.path in selectedPaths && (onDropToFolder != null || onReorderItems != null)) {
+                        Modifier.pointerInput(selectedPaths, item.path, items) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { localOffset ->
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     dragActive = true
                                     dragPointerRoot = (itemOrigins[item.path] ?: Offset.Zero) + localOffset
-                                    hoveredFolderPath = folderBounds.entries
-                                        .firstOrNull { it.value.contains(dragPointerRoot) }?.key
+                                    updateDragTarget(dragPointerRoot)
                                 },
                                 onDrag = { change, dragAmount ->
                                     change.consume()
                                     dragPointerRoot += dragAmount
-                                    hoveredFolderPath = folderBounds.entries
-                                        .firstOrNull { it.value.contains(dragPointerRoot) }?.key
+                                    updateDragTarget(dragPointerRoot)
                                 },
                                 onDragEnd = {
-                                    val target = hoveredFolderPath
+                                    val folderTarget = hoveredFolderPath
+                                    val insertIdx = reorderInsertIndex
                                     dragActive = false
                                     hoveredFolderPath = null
-                                    if (target != null) onDropToFolder(target)
+                                    reorderInsertIndex = null
+                                    reorderLineY = null
+                                    when {
+                                        folderTarget != null -> onDropToFolder?.invoke(folderTarget)
+                                        insertIdx != null -> onReorderItems?.invoke(insertIdx)
+                                    }
                                 },
                                 onDragCancel = {
                                     dragActive = false
                                     hoveredFolderPath = null
+                                    reorderInsertIndex = null
+                                    reorderLineY = null
                                 }
                             )
                         }
@@ -1384,7 +1497,7 @@ private fun FilePaneBody(
                         items(items, key = { it.path }) { item ->
                             DisposableEffect(item.path) {
                                 onDispose {
-                                    folderBounds.remove(item.path)
+                                    itemBounds.remove(item.path)
                                     itemOrigins.remove(item.path)
                                 }
                             }
@@ -1393,6 +1506,7 @@ private fun FilePaneBody(
                                 item = item,
                                 selected = item.path in selectedPaths,
                                 isLastVisited = item.path == lastVisitedPath,
+                                isPinned = item.path in pinnedPaths,
                                 customFolderColor = itemColor,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
@@ -1411,7 +1525,7 @@ private fun FilePaneBody(
                         items(items, key = { it.path }) { item ->
                             DisposableEffect(item.path) {
                                 onDispose {
-                                    folderBounds.remove(item.path)
+                                    itemBounds.remove(item.path)
                                     itemOrigins.remove(item.path)
                                 }
                             }
@@ -1420,6 +1534,7 @@ private fun FilePaneBody(
                                 item = item,
                                 selected = item.path in selectedPaths,
                                 isLastVisited = item.path == lastVisitedPath,
+                                isPinned = item.path in pinnedPaths,
                                 customFolderColor = itemColor,
                                 compact = viewMode == ViewMode.COMPACT,
                                 onClick = { onItemClick(item) },
@@ -1432,12 +1547,30 @@ private fun FilePaneBody(
                     }
                 }
 
+                val lineY = reorderLineY
+                if (dragActive && lineY != null) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val pad = 16.dp.toPx()
+                        val y = lineY.coerceIn(4f, size.height - 4f)
+                        drawLine(
+                            color = colors.secondary,
+                            start = Offset(pad, y),
+                            end = Offset(size.width - pad, y),
+                            strokeWidth = 2.5.dp.toPx()
+                        )
+                        drawCircle(color = colors.secondary, radius = 4.dp.toPx(), center = Offset(pad, y))
+                        drawCircle(color = colors.secondary, radius = 4.dp.toPx(), center = Offset(size.width - pad, y))
+                    }
+                }
+
                 if (dragActive) {
                     val localPos = dragPointerRoot - paneOrigin
+                    val isReorderMode = reorderInsertIndex != null
+                    val badgeColor = if (isReorderMode) colors.secondary else colors.primary
                     Surface(
                         shape = CircleShape,
-                        color = colors.primary.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
+                        color = badgeColor.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.45f)),
                         modifier = Modifier.offset {
                             val rightSideX = localPos.x + 36.dp.toPx()
                             val leftSideX = localPos.x - 72.dp.toPx()
@@ -1455,7 +1588,7 @@ private fun FilePaneBody(
                         Text(
                             text = "${selectedPaths.size}",
                             style = MaterialTheme.typography.labelLarge,
-                            color = colors.primary,
+                            color = badgeColor,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }

@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import org.json.JSONArray
 import androidx.datastore.preferences.preferencesDataStore
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
@@ -51,6 +53,8 @@ class ThemePreferencesDataStore(private val context: Context) {
         val TAB_PATHS = stringPreferencesKey("explorer_tab_paths")
         val ACTIVE_TAB_INDEX = intPreferencesKey("explorer_active_tab_index")
         val FOLDER_COLORS = stringPreferencesKey("explorer_folder_colors")
+        val PINNED_PATHS = stringSetPreferencesKey("explorer_pinned_paths")
+        val CUSTOM_ORDERS = stringPreferencesKey("explorer_custom_orders")
     }
 
     val preferencesFlow: Flow<ThemePreferences> = context.themeDataStore.data.map { prefs ->
@@ -157,6 +161,57 @@ class ThemePreferencesDataStore(private val context: Context) {
                     val k = keys.next()
                     val v = obj.optString(k, "")
                     if (v.isNotEmpty()) put(k, v)
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    val pinnedPathsFlow: Flow<Set<String>> = context.themeDataStore.data.map { prefs ->
+        prefs[Keys.PINNED_PATHS] ?: emptySet()
+    }
+
+    suspend fun setPinnedPaths(paths: List<String>, pin: Boolean) {
+        context.themeDataStore.edit { prefs ->
+            val current = (prefs[Keys.PINNED_PATHS] ?: emptySet()).toMutableSet()
+            if (pin) current.addAll(paths) else current.removeAll(paths.toSet())
+            if (current.isEmpty()) prefs.remove(Keys.PINNED_PATHS) else prefs[Keys.PINNED_PATHS] = current
+        }
+    }
+
+    val customOrdersFlow: Flow<Map<String, List<String>>> = context.themeDataStore.data.map { prefs ->
+        parseCustomOrders(prefs[Keys.CUSTOM_ORDERS])
+    }
+
+    suspend fun setCustomOrder(parentPath: String, orderedPaths: List<String>) {
+        context.themeDataStore.edit { prefs ->
+            val map = parseCustomOrders(prefs[Keys.CUSTOM_ORDERS]).toMutableMap()
+            if (orderedPaths.isEmpty()) map.remove(parentPath) else map[parentPath] = orderedPaths
+            if (map.isEmpty()) {
+                prefs.remove(Keys.CUSTOM_ORDERS)
+            } else {
+                val root = JSONObject()
+                map.forEach { (k, v) -> root.put(k, JSONArray(v)) }
+                prefs[Keys.CUSTOM_ORDERS] = root.toString()
+            }
+        }
+    }
+
+    private fun parseCustomOrders(raw: String?): Map<String, List<String>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            buildMap {
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val arr = obj.optJSONArray(k) ?: continue
+                    val list = buildList {
+                        for (i in 0 until arr.length()) {
+                            val v = arr.optString(i, "")
+                            if (v.isNotEmpty()) add(v)
+                        }
+                    }
+                    if (list.isNotEmpty()) put(k, list)
                 }
             }
         }.getOrDefault(emptyMap())
