@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -1218,11 +1221,10 @@ private fun FilePaneBody(
 ) {
     val colors = LocalVmColors.current
     val haptics = LocalHapticFeedback.current
-    val folderBounds = remember { mutableStateMapOf<String, Rect>() }
-    val itemOrigins = remember { mutableStateMapOf<String, Offset>() }
     var dragActive by remember { mutableStateOf(false) }
     var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
     var hoveredFolderPath by remember { mutableStateOf<String?>(null) }
+    var paneOrigin by remember { mutableStateOf(Offset.Zero) }
     when (filesState) {
         UiState.Loading -> LoadingStateView()
         UiState.Empty -> Box(
@@ -1247,7 +1249,13 @@ private fun FilePaneBody(
         }
         is UiState.Success -> {
             val items = filesState.data
-            Box(modifier = Modifier.fillMaxSize()) {
+            val folderBounds = remember(items) { mutableStateMapOf<String, Rect>() }
+            val itemOrigins = remember(items) { mutableStateMapOf<String, Offset>() }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { paneOrigin = it.boundsInRoot().topLeft }
+            ) {
                 val buildPositionModifier: (FileItem) -> Modifier = { item ->
                     val isSelected = item.path in selectedPaths
                     Modifier.onGloballyPositioned { coords ->
@@ -1301,6 +1309,12 @@ private fun FilePaneBody(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(items, key = { it.path }) { item ->
+                            DisposableEffect(item.path) {
+                                onDispose {
+                                    folderBounds.remove(item.path)
+                                    itemOrigins.remove(item.path)
+                                }
+                            }
                             val itemColor = folderColors[item.path]?.let { FolderColorOption.fromId(it)?.hex }?.let { Color(it) }
                             FileGridTile(
                                 item = item,
@@ -1322,6 +1336,12 @@ private fun FilePaneBody(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(items, key = { it.path }) { item ->
+                            DisposableEffect(item.path) {
+                                onDispose {
+                                    folderBounds.remove(item.path)
+                                    itemOrigins.remove(item.path)
+                                }
+                            }
                             val itemColor = folderColors[item.path]?.let { FolderColorOption.fromId(it)?.hex }?.let { Color(it) }
                             FileListRow(
                                 item = item,
@@ -1340,23 +1360,23 @@ private fun FilePaneBody(
                 }
 
                 if (dragActive) {
-                    val targetName = hoveredFolderPath?.let { File(it).name }
+                    val localPos = dragPointerRoot - paneOrigin
                     Surface(
-                        shape = VmShapes.large,
-                        color = colors.primary,
-                        contentColor = colors.onPrimary,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = VmDimens.space2)
+                        shape = CircleShape,
+                        color = colors.primary.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
+                        modifier = Modifier.offset {
+                            IntOffset(
+                                x = (localPos.x - 18.dp.toPx()).roundToInt().coerceAtLeast(8),
+                                y = (localPos.y - 48.dp.toPx()).roundToInt().coerceAtLeast(8)
+                            )
+                        }
                     ) {
                         Text(
-                            text = if (targetName != null) {
-                                stringResource(R.string.explorer_drop_into, targetName)
-                            } else {
-                                stringResource(R.string.explorer_moving_items, selectedPaths.size)
-                            },
+                            text = "${selectedPaths.size}",
                             style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = VmDimens.space4, vertical = VmDimens.space2)
+                            color = colors.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
                 }

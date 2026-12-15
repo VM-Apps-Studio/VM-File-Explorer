@@ -291,6 +291,13 @@ class LocalFileDataSource(private val context: Context) {
                 val src = File(srcPath)
                 if (!src.exists()) return@forEachIndexed
                 onProgress(FileOperationProgress(src.name, index + 1, total))
+                val srcCanon = runCatching { src.canonicalPath }.getOrNull()
+                val destDirCanon = runCatching { destDir.canonicalPath }.getOrNull()
+                if (src.isDirectory && srcCanon != null && destDirCanon != null &&
+                    (destDirCanon == srcCanon || destDirCanon.startsWith(srcCanon + File.separator))
+                ) {
+                    return@forEachIndexed
+                }
                 val directTarget = File(destDir, src.name)
                 val sameLocation = runCatching { directTarget.canonicalPath == src.canonicalPath }.getOrDefault(false)
 
@@ -299,8 +306,11 @@ class LocalFileDataSource(private val context: Context) {
                         count++
                     } else {
                         copyRecursive(src, directTarget)
-                        if (move) src.deleteRecursively()
-                        count++
+                        val copiedOk = directTarget.exists() && (src.isDirectory || directTarget.length() == src.length())
+                        if (copiedOk) {
+                            if (move) src.deleteRecursively()
+                            count++
+                        }
                     }
                 } else {
                     when (conflictResolution) {

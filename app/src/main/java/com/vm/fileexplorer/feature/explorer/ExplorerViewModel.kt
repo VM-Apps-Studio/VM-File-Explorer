@@ -611,7 +611,8 @@ class ExplorerViewModel(
                 destDirPath = targetFolderPath,
                 move = true,
                 resolution = ConflictResolution.KEEP_BOTH,
-                clearClipboardOnFinish = false
+                clearClipboardOnFinish = false,
+                silentSuccess = true
             )
         }
     }
@@ -784,7 +785,8 @@ class ExplorerViewModel(
         destDirPath: String,
         move: Boolean,
         resolution: ConflictResolution,
-        clearClipboardOnFinish: Boolean
+        clearClipboardOnFinish: Boolean,
+        silentSuccess: Boolean = false
     ) {
         viewModelScope.launch {
             val res = runWithDebouncedProgress { onProgress ->
@@ -807,7 +809,7 @@ class ExplorerViewModel(
                 is AppResult.Success -> {
                     if (move && res.data > 0) optimisticallyRemovePaths(sourcePaths)
                     refreshAllPanes(silent = true)
-                    if (res.data > 0) {
+                    if (res.data > 0 && !silentSuccess) {
                         _messages.emit(if (move) "${res.data} item(s) moved" else "${res.data} item(s) pasted")
                     }
                 }
