@@ -22,7 +22,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VideoFile
@@ -144,38 +144,31 @@ fun ExplorerDrawerContent(
                 )
             }
 
-            HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = VmDimens.space2))
-            DrawerSectionTitle(stringResource(R.string.drawer_bookmarks_section))
-            bookmarks.forEach { bm ->
-                NavigationDrawerItem(
-                    selected = currentPath == bm.path,
-                    onClick = { onSelectPath(bm.path) },
-                    icon = { Icon(Icons.Outlined.BookmarkBorder, contentDescription = null) },
-                    label = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+            val customBookmarks = bookmarks.filter { !it.isDefault }
+            if (customBookmarks.isNotEmpty()) {
+                customBookmarks.forEach { bm ->
+                    NavigationDrawerItem(
+                        selected = currentPath == bm.path,
+                        onClick = { onSelectPath(bm.path) },
+                        icon = { Icon(Icons.Outlined.BookmarkBorder, contentDescription = null) },
+                        label = {
                             Text(
                                 text = bm.label,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                                overflow = TextOverflow.Ellipsis
                             )
-                        }
-                    },
-                    badge = if (!bm.isDefault) {
-                        {
+                        },
+                        badge = {
                             IconButton(onClick = { onRemoveBookmark(bm.path) }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
                                     contentDescription = stringResource(R.string.drawer_remove_bookmark)
                                 )
                             }
-                        }
-                    } else null,
-                    modifier = Modifier.padding(horizontal = VmDimens.space3)
-                )
+                        },
+                        modifier = Modifier.padding(horizontal = VmDimens.space3)
+                    )
+                }
             }
 
             HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = VmDimens.space2))
@@ -209,11 +202,12 @@ fun ExplorerDrawerContent(
                 label = { Text(stringResource(R.string.action_open_wifi_share)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
+            HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = VmDimens.space2))
             NavigationDrawerItem(
                 selected = false,
                 onClick = onOpenAppearance,
-                icon = { Icon(Icons.Outlined.Palette, contentDescription = null) },
-                label = { Text(stringResource(R.string.action_open_appearance)) },
+                icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+                label = { Text(stringResource(R.string.action_open_settings)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
             if (onOpenGallery != null) {

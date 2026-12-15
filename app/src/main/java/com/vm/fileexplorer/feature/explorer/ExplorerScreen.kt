@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -25,11 +27,19 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.FileCopy
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -57,13 +67,11 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SnackbarHost
@@ -87,6 +95,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -145,6 +154,8 @@ fun ExplorerScreen(
 
     var showCreateMenu by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
+    var showTabMenu by remember { mutableStateOf(false) }
+    var showToolsMenu by remember { mutableStateOf(false) }
 
     val shareTitle = stringResource(R.string.explorer_action_share)
     val openWithTitle = stringResource(R.string.explorer_action_open_with)
@@ -282,13 +293,60 @@ fun ExplorerScreen(
                     } else if (state.isSearchActive) {
                         TopAppBar(
                             title = {
-                                OutlinedTextField(
-                                    value = state.searchQuery,
-                                    onValueChange = viewModel::onSearchQueryChanged,
-                                    placeholder = { Text(stringResource(R.string.explorer_search_hint)) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                                Surface(
+                                    shape = VmShapes.large,
+                                    color = colors.surfaceVariant,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(40.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = VmDimens.space3),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Search,
+                                            contentDescription = null,
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(VmDimens.space2))
+                                        Box(
+                                            modifier = Modifier.weight(1f),
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            if (state.searchQuery.isEmpty()) {
+                                                Text(
+                                                    text = stringResource(R.string.explorer_search_hint),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = colors.textSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            BasicTextField(
+                                                value = state.searchQuery,
+                                                onValueChange = viewModel::onSearchQueryChanged,
+                                                singleLine = true,
+                                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
+                                                cursorBrush = SolidColor(colors.primary),
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                        if (state.searchQuery.isNotEmpty()) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Close,
+                                                contentDescription = stringResource(R.string.action_close),
+                                                tint = colors.textSecondary,
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .clickable { viewModel.onSearchQueryChanged("") }
+                                            )
+                                        }
+                                    }
+                                }
                             },
                             navigationIcon = {
                                 IconButton(onClick = { viewModel.toggleSearch(false) }) {
@@ -298,14 +356,28 @@ fun ExplorerScreen(
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.surface)
                         )
                     } else {
+                        val itemCount = (state.filesState as? UiState.Success)?.data?.size
                         TopAppBar(
                             title = {
-                                Text(
-                                    text = state.activeTab?.title ?: stringResource(R.string.explorer_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Column {
+                                    Text(
+                                        text = state.activeTab?.title ?: stringResource(R.string.explorer_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (itemCount != null) {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.folder_items_count,
+                                                FileFormatters.formatIndianCount(itemCount)
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textSecondary,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             },
                             navigationIcon = {
                                 IconButton(onClick = { scope.launch { drawerState.open() } }) {
@@ -313,12 +385,6 @@ fun ExplorerScreen(
                                 }
                             },
                             actions = {
-                                IconButton(onClick = { viewModel.toggleSearch(true) }) {
-                                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.explorer_search_cd))
-                                }
-                                IconButton(onClick = { viewModel.showDialog(ExplorerDialog.SortAndView) }) {
-                                    Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.explorer_sort_view_cd))
-                                }
                                 IconButton(onClick = viewModel::toggleDualPane) {
                                     Icon(
                                         imageVector = Icons.Outlined.ViewAgenda,
@@ -352,6 +418,14 @@ fun ExplorerScreen(
                                                 }
                                             )
                                         }
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.action_open_settings)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Settings, null) },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                onOpenAppearance()
+                                            }
+                                        )
                                     }
                                 }
                             },
@@ -368,39 +442,67 @@ fun ExplorerScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(36.dp)
                                 .background(colors.surface),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Box {
+                                IconButton(
+                                    onClick = { showTabMenu = true },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ArrowDropDown,
+                                        contentDescription = stringResource(R.string.explorer_tab_menu_cd),
+                                        tint = colors.textSecondary
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showTabMenu,
+                                    onDismissRequest = { showTabMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.explorer_new_tab)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                                        onClick = {
+                                            showTabMenu = false
+                                            viewModel.openNewTab()
+                                        }
+                                    )
+                                    if (state.tabs.size > 1) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.explorer_close_tab)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Close, null) },
+                                            onClick = {
+                                                showTabMenu = false
+                                                viewModel.closeTab(state.activeTabIndex)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                             LazyRow(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = VmDimens.space2, vertical = VmDimens.space1),
+                                modifier = Modifier.weight(1f),
                                 horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 itemsIndexed(state.tabs, key = { _, tab -> tab.id }) { index, tab ->
                                     val isSelected = index == state.activeTabIndex
-                                    Surface(
-                                        onClick = { viewModel.selectTab(index) },
-                                        shape = VmShapes.medium,
-                                        color = if (isSelected) colors.surfaceVariant else colors.surface,
-                                        border = BorderStroke(
-                                            width = VmDimens.borderWidth,
-                                            color = if (isSelected) colors.primary else colors.outline
-                                        )
+                                    Column(
+                                        modifier = Modifier
+                                            .clickable { viewModel.selectTab(index) }
+                                            .padding(horizontal = VmDimens.space2),
+                                        horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(
-                                                horizontal = VmDimens.space3,
-                                                vertical = VmDimens.space2
-                                            ),
+                                            modifier = Modifier.height(33.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(VmDimens.space1)
                                         ) {
                                             Text(
                                                 text = tab.title,
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = if (isSelected) colors.primary else colors.textPrimary,
+                                                color = if (isSelected) colors.primary else colors.textSecondary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -410,56 +512,25 @@ fun ExplorerScreen(
                                                     contentDescription = stringResource(R.string.explorer_close_tab),
                                                     tint = colors.textSecondary,
                                                     modifier = Modifier
-                                                        .size(16.dp)
+                                                        .size(14.dp)
                                                         .clickable { viewModel.closeTab(index) }
                                                 )
                                             }
                                         }
+                                        Box(
+                                            modifier = Modifier
+                                                .width(48.dp)
+                                                .height(2.dp)
+                                                .background(if (isSelected) colors.primary else colors.surface)
+                                        )
                                     }
                                 }
-                            }
-                            IconButton(onClick = { viewModel.openNewTab() }) {
-                                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_tab))
                             }
                         }
                         if (!isTrash && !isFilter) {
                             BreadcrumbBar(path = currentPath, onNavigateTo = viewModel::navigateTo)
                         }
                         HorizontalDivider(color = colors.outline)
-                    }
-                }
-            },
-            floatingActionButton = {
-                if (state.hasPermission && state.selectedPaths.isEmpty() && !isVirtual) {
-                    Box {
-                        FloatingActionButton(
-                            onClick = { showCreateMenu = true },
-                            containerColor = colors.primary,
-                            contentColor = colors.onPrimary
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_item_cd))
-                        }
-                        DropdownMenu(
-                            expanded = showCreateMenu,
-                            onDismissRequest = { showCreateMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.dialog_new_folder_title)) },
-                                leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
-                                onClick = {
-                                    showCreateMenu = false
-                                    viewModel.showDialog(ExplorerDialog.NewFolder)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.dialog_new_file_title)) },
-                                leadingIcon = { Icon(Icons.Outlined.NoteAdd, null) },
-                                onClick = {
-                                    showCreateMenu = false
-                                    viewModel.showDialog(ExplorerDialog.NewFile)
-                                }
-                            )
-                        }
                     }
                 }
             },
@@ -527,6 +598,115 @@ fun ExplorerScreen(
                         } else if (selectedItems.size >= 2 && !isVirtual) {
                             IconButton(onClick = { viewModel.showDialog(ExplorerDialog.BatchRename(selectedItems)) }) {
                                 Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
+                            }
+                        }
+                    }
+                } else if (state.hasPermission) {
+                    BottomAppBar(
+                        containerColor = colors.surface,
+                        contentColor = colors.textPrimary,
+                        modifier = Modifier.height(54.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { viewModel.toggleSearch(true) }) {
+                                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.explorer_search_cd))
+                            }
+                            IconButton(onClick = { viewModel.showDialog(ExplorerDialog.SortAndView) }) {
+                                Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.explorer_sort_view_cd))
+                            }
+                            Box {
+                                IconButton(onClick = { showCreateMenu = true }) {
+                                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_item_cd))
+                                }
+                                DropdownMenu(
+                                    expanded = showCreateMenu,
+                                    onDismissRequest = { showCreateMenu = false }
+                                ) {
+                                    if (!isVirtual) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.dialog_new_folder_title)) },
+                                            leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
+                                            onClick = {
+                                                showCreateMenu = false
+                                                viewModel.showDialog(ExplorerDialog.NewFolder)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.dialog_new_file_title)) },
+                                            leadingIcon = { Icon(Icons.Outlined.NoteAdd, null) },
+                                            onClick = {
+                                                showCreateMenu = false
+                                                viewModel.showDialog(ExplorerDialog.NewFile)
+                                            }
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.explorer_new_tab)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                                        onClick = {
+                                            showCreateMenu = false
+                                            viewModel.openNewTab()
+                                        }
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { viewModel.navigateTo(QuickFilter.toVirtualPath(QuickFilter.RECENT)) }) {
+                                Icon(Icons.Outlined.History, contentDescription = stringResource(R.string.filter_recent))
+                            }
+                            Box {
+                                IconButton(onClick = { showToolsMenu = true }) {
+                                    Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.explorer_tools_cd))
+                                }
+                                DropdownMenu(
+                                    expanded = showToolsMenu,
+                                    onDismissRequest = { showToolsMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_open_analyzer)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Analytics, null) },
+                                        onClick = {
+                                            showToolsMenu = false
+                                            onOpenAnalyzer()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_open_duplicates)) },
+                                        leadingIcon = { Icon(Icons.Outlined.FileCopy, null) },
+                                        onClick = {
+                                            showToolsMenu = false
+                                            onOpenDuplicates()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_open_apps)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Apps, null) },
+                                        onClick = {
+                                            showToolsMenu = false
+                                            onOpenApps()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_open_wifi_share)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Wifi, null) },
+                                        onClick = {
+                                            showToolsMenu = false
+                                            onOpenWifiShare()
+                                        }
+                                    )
+                                    HorizontalDivider(color = colors.outline)
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_open_settings)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Settings, null) },
+                                        onClick = {
+                                            showToolsMenu = false
+                                            onOpenAppearance()
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.vm.fileexplorer.BuildConfig
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
@@ -91,7 +93,7 @@ fun AppearanceScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.appearance_title),
+                        text = stringResource(R.string.settings_title),
                         style = MaterialTheme.typography.titleMedium
                     )
                 },
@@ -380,7 +382,27 @@ fun AppearanceScreen(
                     )
                 }
 
-                // 6. Reset to default
+                // 6. About
+                SectionBlock(title = stringResource(R.string.settings_section_about)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_version_label, BuildConfig.VERSION_NAME),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary
+                        )
+                    }
+                }
+
+                // 7. Reset to default
                 OutlinedButton(
                     onClick = viewModel::onResetDefaults,
                     modifier = Modifier
@@ -575,10 +597,15 @@ private fun ThemePreviewCard(
                             )
                         }
                     )
-                    Button(onClick = {}) {
+                    Button(
+                        onClick = {},
+                        contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = VmDimens.space1)
+                    ) {
                         Text(
                             text = stringResource(R.string.preview_button_label),
-                            style = MaterialTheme.typography.labelSmall
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

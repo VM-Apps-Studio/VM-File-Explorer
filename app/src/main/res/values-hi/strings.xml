@@ -154,7 +154,7 @@
     <string name="appearance_section_language">भाषा</string>
     <string name="language_system">सिस्टम</string>
     <string name="language_english">English</string>
-    <string name="language_hindi">हिन्दी (Hindi)</string>
+    <string name="language_hindi">Hindi</string>
 
     <string name="appearance_section_preview">लाइव प्रीव्यू</string>
     <string name="preview_light_label">लाइट</string>
@@ -316,4 +316,10 @@
     <string name="apps_leftover_body">%1$s (%2$s) के बचे हुए फ़ोल्डर स्टोरेज में मौजूद हैं। अभी साफ़ करें?</string>
     <string name="apps_leftover_clean">बची फ़ाइलें साफ़ करें</string>
     <string name="apps_leftover_cleaned">%1$s बची हुई फ़ाइलें साफ़ हो गईं</string>
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="action_open_settings">सेटिंग्स</string>
+    <string name="settings_section_about">ऐप के बारे में</string>
+    <string name="settings_version_label">वर्ज़न %1$s</string>
+    <string name="explorer_tab_menu_cd">टैब विकल्प</string>
+    <string name="explorer_tools_cd">टूल्स और सेटिंग्स</string>
 </resources>
