@@ -380,4 +380,10 @@
     <string name="color_filter_all">All</string>
     <string name="color_filter_folders">Folders</string>
     <string name="color_filter_files">Files</string>
+    <string name="privacy_set_pin_hide_title">Hide to Private Vault — Set PIN</string>
+    <string name="privacy_set_pin_hide_desc">Selected items will be encrypted and hidden from the main list and other apps.</string>
+    <string name="privacy_set_pin_lock_title">Lock Folder in Place — Set PIN</string>
+    <string name="privacy_set_pin_lock_desc">Folder stays visible in the list with a lock badge, while its files are encrypted.</string>
+    <string name="custom_color_label">Custom color</string>
+    <string name="custom_color_apply">Apply</string>
 </resources>

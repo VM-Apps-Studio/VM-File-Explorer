@@ -8,8 +8,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FormatColorReset
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
+import com.vm.fileexplorer.core.ui.theme.VmShapes
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -344,6 +352,7 @@ fun FilePropertiesDialog(
     item: FileItem,
     folderSize: Pair<Long, Int>?,
     selectedColorId: String? = null,
+    recentCustomColors: List<String> = emptyList(),
     onSelectColor: ((String?) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
@@ -396,6 +405,7 @@ fun FilePropertiesDialog(
                     )
                     ColorSwatchRow(
                         selectedColorId = selectedColorId,
+                        recentCustomColors = recentCustomColors,
                         onSelectColor = onSelectColor
                     )
                 }
@@ -717,6 +727,7 @@ fun PasteConflictDialog(
 
 @Composable
 fun SetPrivacyPinDialog(
+    pendingAction: PrivacyPendingAction,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
@@ -724,14 +735,19 @@ fun SetPrivacyPinDialog(
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var errorRes by remember { mutableStateOf<Int?>(null) }
+    val (titleRes, descRes) = when (pendingAction) {
+        is PrivacyPendingAction.HideItems -> R.string.privacy_set_pin_hide_title to R.string.privacy_set_pin_hide_desc
+        is PrivacyPendingAction.LockFolders -> R.string.privacy_set_pin_lock_title to R.string.privacy_set_pin_lock_desc
+        else -> R.string.privacy_set_pin_title to R.string.privacy_set_pin_desc
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.privacy_set_pin_title)) },
+        title = { Text(stringResource(titleRes), style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
                 Text(
-                    text = stringResource(R.string.privacy_set_pin_desc),
+                    text = stringResource(descRes),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -890,59 +906,203 @@ fun LockedFolderActionsDialog(
 @Composable
 private fun ColorSwatchRow(
     selectedColorId: String?,
+    recentCustomColors: List<String> = emptyList(),
     onSelectColor: (String?) -> Unit
 ) {
     val colors = LocalVmColors.current
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        val isDefault = selectedColorId == null
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(colors.surfaceVariant)
-                .border(
-                    width = if (isDefault) 2.dp else 1.dp,
-                    color = if (isDefault) colors.primary else colors.outline,
-                    shape = CircleShape
-                )
-                .clickable { onSelectColor(null) },
-            contentAlignment = Alignment.Center
+    val initialHex = remember(selectedColorId) {
+        FolderColorOption.parseHex(selectedColorId)?.let { Color(it) } ?: Color(0xFF1E88E5)
+    }
+    val initialHsv = remember(initialHex) {
+        FloatArray(3).also { android.graphics.Color.colorToHSV(initialHex.toArgb(), it) }
+    }
+    var hue by remember(selectedColorId) { mutableFloatStateOf(initialHsv[0]) }
+    var brightness by remember(selectedColorId) { mutableFloatStateOf(initialHsv[2].coerceIn(0.35f, 0.95f)) }
+    val liveArgb = android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.78f, brightness))
+    val liveColor = Color(liveArgb)
+    val liveHexId = String.format("#%08X", liveArgb)
+    val customSwatches = (recentCustomColors + listOfNotNull(selectedColorId?.takeIf { it.startsWith("#") }))
+        .distinct()
+        .take(5)
+
+    Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Outlined.FormatColorReset,
-                contentDescription = stringResource(R.string.folder_color_default),
-                tint = colors.textSecondary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        FolderColorOption.entries.forEach { option ->
-            val selected = selectedColorId == option.id
-            val swatch = Color(option.hex)
+            val isDefault = selectedColorId == null
             Box(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(swatch)
+                    .background(colors.surfaceVariant)
                     .border(
-                        width = if (selected) 2.5.dp else 1.dp,
-                        color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
+                        width = if (isDefault) 2.dp else 1.dp,
+                        color = if (isDefault) colors.primary else colors.outline,
                         shape = CircleShape
                     )
-                    .clickable { onSelectColor(option.id) },
+                    .clickable { onSelectColor(null) },
                 contentAlignment = Alignment.Center
             ) {
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Outlined.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
+                Icon(
+                    imageVector = Icons.Outlined.FormatColorReset,
+                    contentDescription = stringResource(R.string.folder_color_default),
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            FolderColorOption.entries.forEach { option ->
+                val selected = selectedColorId == option.id
+                val swatch = Color(option.hex)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(swatch)
+                        .border(
+                            width = if (selected) 2.5.dp else 1.dp,
+                            color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
+                            shape = CircleShape
+                        )
+                        .clickable { onSelectColor(option.id) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+            customSwatches.forEach { hexId ->
+                val parsed = FolderColorOption.parseHex(hexId) ?: return@forEach
+                val selected = selectedColorId.equals(hexId, ignoreCase = true)
+                val swatch = Color(parsed)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(swatch)
+                        .border(
+                            width = if (selected) 2.5.dp else 1.dp,
+                            color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
+                            shape = CircleShape
+                        )
+                        .clickable { onSelectColor(hexId) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space1)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(VmShapes.medium)
+                            .background(liveColor.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Folder,
+                            contentDescription = null,
+                            tint = liveColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.custom_color_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textPrimary
                     )
                 }
+                TextButton(onClick = { onSelectColor(liveHexId) }) {
+                    Text(stringResource(R.string.custom_color_apply))
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(CircleShape)
+                ) {
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                Color.Red, Color.Yellow, Color.Green,
+                                Color.Cyan, Color.Blue, Color.Magenta, Color.Red
+                            )
+                        )
+                    )
+                }
+                Slider(
+                    value = hue,
+                    onValueChange = { hue = it },
+                    valueRange = 0f..360f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = liveColor,
+                        activeTrackColor = Color.Transparent,
+                        inactiveTrackColor = Color.Transparent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val darkEnd = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.78f, 0.35f)))
+                val brightEnd = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.78f, 0.95f)))
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(CircleShape)
+                ) {
+                    drawRect(brush = Brush.horizontalGradient(listOf(darkEnd, brightEnd)))
+                }
+                Slider(
+                    value = brightness,
+                    onValueChange = { brightness = it },
+                    valueRange = 0.35f..0.95f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = liveColor,
+                        activeTrackColor = Color.Transparent,
+                        inactiveTrackColor = Color.Transparent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
@@ -951,6 +1111,7 @@ private fun ColorSwatchRow(
 @Composable
 fun ItemColorPickerDialog(
     selectedColorId: String?,
+    recentCustomColors: List<String> = emptyList(),
     onSelectColor: (String?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -960,6 +1121,7 @@ fun ItemColorPickerDialog(
         text = {
             ColorSwatchRow(
                 selectedColorId = selectedColorId,
+                recentCustomColors = recentCustomColors,
                 onSelectColor = onSelectColor
             )
         },

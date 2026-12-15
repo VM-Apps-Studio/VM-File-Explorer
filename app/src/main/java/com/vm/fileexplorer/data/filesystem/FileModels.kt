@@ -86,5 +86,14 @@ enum class FolderColorOption(val id: String, val hex: Long) {
 
     companion object {
         fun fromId(id: String?): FolderColorOption? = entries.firstOrNull { it.id == id }
+
+        fun parseHex(id: String?): Long? {
+            if (id.isNullOrBlank()) return null
+            fromId(id)?.let { return it.hex }
+            if (id.startsWith("#")) {
+                return id.removePrefix("#").toLongOrNull(16)
+            }
+            return null
+        }
     }
 }

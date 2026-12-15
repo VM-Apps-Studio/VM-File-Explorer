@@ -380,4 +380,10 @@
     <string name="color_filter_all">सभी</string>
     <string name="color_filter_folders">फ़ोल्डर</string>
     <string name="color_filter_files">फ़ाइलें</string>
+    <string name="privacy_set_pin_hide_title">Private Vault में छिपाएं — पिन सेट करें</string>
+    <string name="privacy_set_pin_hide_desc">चुने गए आइटम एन्क्रिप्ट होकर मुख्य लिस्ट और अन्य ऐप्स से पूरी तरह छिप जाएँगे।</string>
+    <string name="privacy_set_pin_lock_title">फ़ोल्डर को अपनी जगह लॉक करें — पिन सेट करें</string>
+    <string name="privacy_set_pin_lock_desc">फ़ोल्डर लॉक निशान के साथ लिस्ट में दिखेगा, लेकिन अंदर की फ़ाइलें एन्क्रिप्ट रहेंगी।</string>
+    <string name="custom_color_label">कस्टम रंग</string>
+    <string name="custom_color_apply">लागू करें</string>
 </resources>

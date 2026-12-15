@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.IntOffset
@@ -191,6 +192,7 @@ fun ExplorerScreen(
     var showTabMenu by remember { mutableStateOf(false) }
     var showToolsMenu by remember { mutableStateOf(false) }
     var showPasteMenu by remember { mutableStateOf(false) }
+    var showSelectionMoreMenu by remember { mutableStateOf(false) }
 
     val shareTitle = stringResource(R.string.explorer_action_share)
     val openWithTitle = stringResource(R.string.explorer_action_open_with)
@@ -664,11 +666,23 @@ fun ExplorerScreen(
             },
             bottomBar = {
                 if (state.selectedPaths.isNotEmpty() && isRealZipArchive) {
-                    BottomAppBar(containerColor = colors.surface, modifier = Modifier.height(54.dp)) {
-                        IconButton(onClick = {
-                            viewModel.showDialog(ExplorerDialog.DeleteZipEntriesConfirm(state.selectedPaths.toList()))
-                        }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.explorer_action_delete))
+                    Surface(color = colors.surface, contentColor = colors.textPrimary) {
+                        Column {
+                            HorizontalDivider(color = colors.outline)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .height(56.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = {
+                                    viewModel.showDialog(ExplorerDialog.DeleteZipEntriesConfirm(state.selectedPaths.toList()))
+                                }) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.explorer_action_delete))
+                                }
+                            }
                         }
                     }
                 } else if (state.selectedPaths.isNotEmpty() && !isInsideZip && !isTrash && !isVault) {
@@ -682,193 +696,245 @@ fun ExplorerScreen(
                     val unlockedFolders = selectedItems.filter { it.isDirectory && !it.isLocked }
                     val singleLockedFolder = singleItem?.takeIf { it.isDirectory && it.isLocked }
 
-                    BottomAppBar(containerColor = colors.surface, modifier = Modifier.height(54.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                        IconButton(onClick = { viewModel.copySelected(cut = false) }) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.explorer_action_copy))
-                        }
-                        IconButton(onClick = { viewModel.copySelected(cut = true) }) {
-                            Icon(Icons.Outlined.ContentCut, contentDescription = stringResource(R.string.explorer_action_cut))
-                        }
-                        if (hasFilesOnly) {
-                            IconButton(onClick = {
-                                FileShareHelper.shareFiles(context, state.selectedPaths.toList(), shareTitle)
-                                viewModel.clearSelection()
-                            }) {
-                                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.explorer_action_share))
-                            }
-                        }
-                        IconButton(onClick = {
-                            viewModel.showDialog(ExplorerDialog.DeleteConfirm(state.selectedPaths.toList()))
-                        }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.explorer_action_delete))
-                        }
-                        IconButton(onClick = {
-                            viewModel.showDialog(ExplorerDialog.ZipName(state.selectedPaths.toList()))
-                        }) {
-                            Icon(Icons.Outlined.FolderZip, contentDescription = stringResource(R.string.explorer_action_zip))
-                        }
-                        if (isSingleArchive && singleItem != null) {
-                            IconButton(onClick = { viewModel.extractZip(singleItem.path) }) {
-                                Icon(Icons.Outlined.Unarchive, contentDescription = stringResource(R.string.explorer_action_extract_archive))
-                            }
-                        }
-                        if (singleItem != null) {
-                            if (!singleItem.isDirectory) {
+                    Surface(color = colors.surface, contentColor = colors.textPrimary) {
+                        Column {
+                            HorizontalDivider(color = colors.outline)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .height(56.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = { viewModel.copySelected(cut = false) }) {
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.explorer_action_copy))
+                                }
+                                IconButton(onClick = { viewModel.copySelected(cut = true) }) {
+                                    Icon(Icons.Outlined.ContentCut, contentDescription = stringResource(R.string.explorer_action_cut))
+                                }
                                 IconButton(onClick = {
-                                    FileShareHelper.openWith(context, singleItem.path, openWithTitle)
+                                    viewModel.showDialog(ExplorerDialog.DeleteConfirm(state.selectedPaths.toList()))
                                 }) {
-                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.explorer_action_open_with))
+                                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.explorer_action_delete))
+                                }
+                                if (singleItem != null) {
+                                    IconButton(onClick = { viewModel.showDialog(ExplorerDialog.Rename(singleItem)) }) {
+                                        Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
+                                    }
+                                } else if (selectedItems.size >= 2 && !isVirtual) {
+                                    IconButton(onClick = { viewModel.showDialog(ExplorerDialog.BatchRename(selectedItems)) }) {
+                                        Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
+                                    }
+                                }
+                                IconButton(onClick = { viewModel.showDialog(ExplorerDialog.ColorPicker(state.selectedPaths.toList())) }) {
+                                    Icon(Icons.Outlined.Palette, contentDescription = stringResource(R.string.explorer_action_color))
+                                }
+                                Box {
+                                    IconButton(onClick = { showSelectionMoreMenu = true }) {
+                                        Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.explorer_more_cd))
+                                    }
+                                    DropdownMenu(
+                                        expanded = showSelectionMoreMenu,
+                                        onDismissRequest = { showSelectionMoreMenu = false }
+                                    ) {
+                                        if (hasFilesOnly) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.explorer_action_share)) },
+                                                leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                                                onClick = {
+                                                    showSelectionMoreMenu = false
+                                                    FileShareHelper.shareFiles(context, state.selectedPaths.toList(), shareTitle)
+                                                    viewModel.clearSelection()
+                                                }
+                                            )
+                                        }
+                                        if (singleItem != null && !singleItem.isDirectory) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.explorer_action_open_with)) },
+                                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
+                                                onClick = {
+                                                    showSelectionMoreMenu = false
+                                                    FileShareHelper.openWith(context, singleItem.path, openWithTitle)
+                                                }
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.explorer_action_zip)) },
+                                            leadingIcon = { Icon(Icons.Outlined.FolderZip, null) },
+                                            onClick = {
+                                                showSelectionMoreMenu = false
+                                                viewModel.showDialog(ExplorerDialog.ZipName(state.selectedPaths.toList()))
+                                            }
+                                        )
+                                        if (isSingleArchive && singleItem != null) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.explorer_action_extract_archive)) },
+                                                leadingIcon = { Icon(Icons.Outlined.Unarchive, null) },
+                                                onClick = {
+                                                    showSelectionMoreMenu = false
+                                                    viewModel.extractZip(singleItem.path)
+                                                }
+                                            )
+                                        }
+                                        if (singleItem != null) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.explorer_action_properties)) },
+                                                leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                                                onClick = {
+                                                    showSelectionMoreMenu = false
+                                                    viewModel.openProperties(singleItem)
+                                                }
+                                            )
+                                        }
+                                        if (!isVirtual) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.explorer_action_hide)) },
+                                                leadingIcon = { Icon(Icons.Outlined.VisibilityOff, null) },
+                                                onClick = {
+                                                    showSelectionMoreMenu = false
+                                                    viewModel.requestHideItems(state.selectedPaths.toList())
+                                                }
+                                            )
+                                            if (allFolders && unlockedFolders.isNotEmpty()) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.explorer_action_lock_folder)) },
+                                                    leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                                                    onClick = {
+                                                        showSelectionMoreMenu = false
+                                                        viewModel.requestLockFolders(unlockedFolders.map { it.path })
+                                                    }
+                                                )
+                                            }
+                                            if (singleLockedFolder != null) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.explorer_action_unlock_folder)) },
+                                                    leadingIcon = { Icon(Icons.Outlined.LockOpen, null) },
+                                                    onClick = {
+                                                        showSelectionMoreMenu = false
+                                                        viewModel.requestLockedFolder(singleLockedFolder.path, singleLockedFolder.name)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                            IconButton(onClick = { viewModel.showDialog(ExplorerDialog.Rename(singleItem)) }) {
-                                Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
-                            }
-                            IconButton(onClick = { viewModel.openProperties(singleItem) }) {
-                                Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.explorer_action_properties))
-                            }
-                        } else if (selectedItems.size >= 2 && !isVirtual) {
-                            IconButton(onClick = { viewModel.showDialog(ExplorerDialog.BatchRename(selectedItems)) }) {
-                                Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
-                            }
-                        }
-                        IconButton(onClick = { viewModel.showDialog(ExplorerDialog.ColorPicker(state.selectedPaths.toList())) }) {
-                            Icon(Icons.Outlined.Palette, contentDescription = stringResource(R.string.explorer_action_color))
-                        }
-                        if (!isVirtual) {
-                            IconButton(onClick = { viewModel.requestHideItems(state.selectedPaths.toList()) }) {
-                                Icon(Icons.Outlined.VisibilityOff, contentDescription = stringResource(R.string.explorer_action_hide))
-                            }
-                            if (allFolders && unlockedFolders.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.requestLockFolders(unlockedFolders.map { it.path }) }) {
-                                    Icon(Icons.Outlined.Lock, contentDescription = stringResource(R.string.explorer_action_lock_folder))
-                                }
-                            }
-                            if (singleLockedFolder != null) {
-                                IconButton(onClick = { viewModel.requestLockedFolder(singleLockedFolder.path, singleLockedFolder.name) }) {
-                                    Icon(Icons.Outlined.LockOpen, contentDescription = stringResource(R.string.explorer_action_unlock_folder))
-                                }
-                            }
-                        }
                         }
                     }
                 } else if (state.hasPermission) {
-                    BottomAppBar(
-                        containerColor = colors.surface,
-                        contentColor = colors.textPrimary,
-                        modifier = Modifier.height(54.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(onClick = { viewModel.showDialog(ExplorerDialog.SortAndView) }) {
-                                Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.explorer_sort_view_cd))
-                            }
-                            Box {
-                                IconButton(onClick = { showCreateMenu = true }) {
-                                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_item_cd))
+                    Surface(color = colors.surface, contentColor = colors.textPrimary) {
+                        Column {
+                            HorizontalDivider(color = colors.outline)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .height(56.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = { viewModel.showDialog(ExplorerDialog.SortAndView) }) {
+                                    Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.explorer_sort_view_cd))
                                 }
-                                DropdownMenu(
-                                    expanded = showCreateMenu,
-                                    onDismissRequest = { showCreateMenu = false }
-                                ) {
-                                    if (!isVirtual) {
+                                Box {
+                                    IconButton(onClick = { showCreateMenu = true }) {
+                                        Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_item_cd))
+                                    }
+                                    DropdownMenu(
+                                        expanded = showCreateMenu,
+                                        onDismissRequest = { showCreateMenu = false }
+                                    ) {
+                                        if (!isVirtual) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.dialog_new_folder_title)) },
+                                                leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
+                                                onClick = {
+                                                    showCreateMenu = false
+                                                    viewModel.showDialog(ExplorerDialog.NewFolder)
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.dialog_new_file_title)) },
+                                                leadingIcon = { Icon(Icons.Outlined.NoteAdd, null) },
+                                                onClick = {
+                                                    showCreateMenu = false
+                                                    viewModel.showDialog(ExplorerDialog.NewFile)
+                                                }
+                                            )
+                                        }
                                         DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.dialog_new_folder_title)) },
-                                            leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
+                                            text = { Text(stringResource(R.string.explorer_new_tab)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Add, null) },
                                             onClick = {
                                                 showCreateMenu = false
-                                                viewModel.showDialog(ExplorerDialog.NewFolder)
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.dialog_new_file_title)) },
-                                            leadingIcon = { Icon(Icons.Outlined.NoteAdd, null) },
-                                            onClick = {
-                                                showCreateMenu = false
-                                                viewModel.showDialog(ExplorerDialog.NewFile)
+                                                viewModel.openNewTab()
                                             }
                                         )
                                     }
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.explorer_new_tab)) },
-                                        leadingIcon = { Icon(Icons.Outlined.Add, null) },
-                                        onClick = {
-                                            showCreateMenu = false
-                                            viewModel.openNewTab()
-                                        }
-                                    )
                                 }
-                            }
-                            IconButton(onClick = { viewModel.navigateTo(QuickFilter.toVirtualPath(QuickFilter.RECENT)) }) {
-                                Icon(Icons.Outlined.History, contentDescription = stringResource(R.string.filter_recent))
-                            }
-                            if (state.folderColors.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.navigateTo(ExplorerViewModel.COLOR_FOLDERS_VIRTUAL_PATH) }) {
-                                    Icon(
-                                        Icons.Outlined.Palette,
-                                        contentDescription = stringResource(R.string.explorer_color_folders_cd),
-                                        tint = if (isColorFolders) colors.primary else colors.textPrimary
-                                    )
+                                IconButton(onClick = { viewModel.navigateTo(QuickFilter.toVirtualPath(QuickFilter.RECENT)) }) {
+                                    Icon(Icons.Outlined.History, contentDescription = stringResource(R.string.filter_recent))
                                 }
-                            }
-                            Box {
-                                IconButton(onClick = { showToolsMenu = true }) {
-                                    Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.explorer_tools_cd))
+                                if (state.folderColors.isNotEmpty()) {
+                                    IconButton(onClick = { viewModel.navigateTo(ExplorerViewModel.COLOR_FOLDERS_VIRTUAL_PATH) }) {
+                                        Icon(
+                                            Icons.Outlined.Palette,
+                                            contentDescription = stringResource(R.string.explorer_color_folders_cd),
+                                            tint = if (isColorFolders) colors.primary else colors.textPrimary
+                                        )
+                                    }
                                 }
-                                DropdownMenu(
-                                    expanded = showToolsMenu,
-                                    onDismissRequest = { showToolsMenu = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_open_analyzer)) },
-                                        leadingIcon = { Icon(Icons.Outlined.Analytics, null) },
-                                        onClick = {
-                                            showToolsMenu = false
-                                            onOpenAnalyzer()
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_open_duplicates)) },
-                                        leadingIcon = { Icon(Icons.Outlined.FileCopy, null) },
-                                        onClick = {
-                                            showToolsMenu = false
-                                            onOpenDuplicates()
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_open_apps)) },
-                                        leadingIcon = { Icon(Icons.Outlined.Apps, null) },
-                                        onClick = {
-                                            showToolsMenu = false
-                                            onOpenApps()
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_open_wifi_share)) },
-                                        leadingIcon = { Icon(Icons.Outlined.Wifi, null) },
-                                        onClick = {
-                                            showToolsMenu = false
-                                            onOpenWifiShare()
-                                        }
-                                    )
-                                    HorizontalDivider(color = colors.outline)
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_open_settings)) },
-                                        leadingIcon = { Icon(Icons.Outlined.Settings, null) },
-                                        onClick = {
-                                            showToolsMenu = false
-                                            onOpenAppearance()
-                                        }
-                                    )
+                                Box {
+                                    IconButton(onClick = { showToolsMenu = true }) {
+                                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.explorer_tools_cd))
+                                    }
+                                    DropdownMenu(
+                                        expanded = showToolsMenu,
+                                        onDismissRequest = { showToolsMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.action_open_analyzer)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Analytics, null) },
+                                            onClick = {
+                                                showToolsMenu = false
+                                                onOpenAnalyzer()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.action_open_duplicates)) },
+                                            leadingIcon = { Icon(Icons.Outlined.FileCopy, null) },
+                                            onClick = {
+                                                showToolsMenu = false
+                                                onOpenDuplicates()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.action_open_apps)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Apps, null) },
+                                            onClick = {
+                                                showToolsMenu = false
+                                                onOpenApps()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.action_open_wifi_share)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Wifi, null) },
+                                            onClick = {
+                                                showToolsMenu = false
+                                                onOpenWifiShare()
+                                            }
+                                        )
+                                        HorizontalDivider(color = colors.outline)
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.action_open_settings)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Settings, null) },
+                                            onClick = {
+                                                showToolsMenu = false
+                                                onOpenAppearance()
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1158,6 +1224,7 @@ fun ExplorerScreen(
             item = dlg.item,
             folderSize = dlg.folderSize,
             selectedColorId = state.folderColors[dlg.item.path],
+            recentCustomColors = state.folderColors.values.filter { it.startsWith("#") }.distinct(),
             onSelectColor = { colorId -> viewModel.setItemColors(listOf(dlg.item.path), colorId) },
             onDismiss = viewModel::dismissDialog
         )
@@ -1165,6 +1232,7 @@ fun ExplorerScreen(
             val currentColor = dlg.paths.mapNotNull { state.folderColors[it] }.distinct().singleOrNull()
             ItemColorPickerDialog(
                 selectedColorId = currentColor,
+                recentCustomColors = state.folderColors.values.filter { it.startsWith("#") }.distinct(),
                 onSelectColor = { colorId -> viewModel.setItemColors(dlg.paths, colorId) },
                 onDismiss = viewModel::dismissDialog
             )
@@ -1180,6 +1248,7 @@ fun ExplorerScreen(
             onDismiss = viewModel::dismissDialog
         )
         is ExplorerDialog.SetPrivacyPin -> SetPrivacyPinDialog(
+            pendingAction = dlg.pendingAction,
             onDismiss = viewModel::dismissDialog,
             onConfirm = { pin -> viewModel.submitNewPrivacyPin(pin, dlg.pendingAction) }
         )
@@ -1225,6 +1294,7 @@ private fun FilePaneBody(
     var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
     var hoveredFolderPath by remember { mutableStateOf<String?>(null) }
     var paneOrigin by remember { mutableStateOf(Offset.Zero) }
+    var paneWidthPx by remember { mutableStateOf(0f) }
     when (filesState) {
         UiState.Loading -> LoadingStateView()
         UiState.Empty -> Box(
@@ -1254,7 +1324,10 @@ private fun FilePaneBody(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .onGloballyPositioned { paneOrigin = it.boundsInRoot().topLeft }
+                    .onGloballyPositioned {
+                        paneOrigin = it.boundsInRoot().topLeft
+                        paneWidthPx = it.size.width.toFloat()
+                    }
             ) {
                 val buildPositionModifier: (FileItem) -> Modifier = { item ->
                     val isSelected = item.path in selectedPaths
@@ -1315,7 +1388,7 @@ private fun FilePaneBody(
                                     itemOrigins.remove(item.path)
                                 }
                             }
-                            val itemColor = folderColors[item.path]?.let { FolderColorOption.fromId(it)?.hex }?.let { Color(it) }
+                            val itemColor = folderColors[item.path]?.let { FolderColorOption.parseHex(it) }?.let { Color(it) }
                             FileGridTile(
                                 item = item,
                                 selected = item.path in selectedPaths,
@@ -1342,7 +1415,7 @@ private fun FilePaneBody(
                                     itemOrigins.remove(item.path)
                                 }
                             }
-                            val itemColor = folderColors[item.path]?.let { FolderColorOption.fromId(it)?.hex }?.let { Color(it) }
+                            val itemColor = folderColors[item.path]?.let { FolderColorOption.parseHex(it) }?.let { Color(it) }
                             FileListRow(
                                 item = item,
                                 selected = item.path in selectedPaths,
@@ -1366,9 +1439,16 @@ private fun FilePaneBody(
                         color = colors.primary.copy(alpha = 0.18f),
                         border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
                         modifier = Modifier.offset {
+                            val rightSideX = localPos.x + 36.dp.toPx()
+                            val leftSideX = localPos.x - 72.dp.toPx()
+                            val badgeX = if (paneWidthPx > 0f && rightSideX + 44.dp.toPx() > paneWidthPx) {
+                                leftSideX.roundToInt().coerceAtLeast(8)
+                            } else {
+                                rightSideX.roundToInt().coerceAtLeast(8)
+                            }
                             IntOffset(
-                                x = (localPos.x - 18.dp.toPx()).roundToInt().coerceAtLeast(8),
-                                y = (localPos.y - 48.dp.toPx()).roundToInt().coerceAtLeast(8)
+                                x = badgeX,
+                                y = (localPos.y - 44.dp.toPx()).roundToInt().coerceAtLeast(8)
                             )
                         }
                     ) {
@@ -1764,7 +1844,11 @@ private fun ColorFilterBar(
     onSelectType: (ColorItemTypeFilter) -> Unit
 ) {
     val colors = LocalVmColors.current
-    val activeOptions = FolderColorOption.entries.filter { it.id in usedColorIds }
+    val presetPairs = FolderColorOption.entries.filter { it.id in usedColorIds }.map { it.id to it.hex }
+    val customPairs = usedColorIds.filter { it.startsWith("#") }.mapNotNull { id ->
+        FolderColorOption.parseHex(id)?.let { hex -> id to hex }
+    }
+    val activeColorPairs = presetPairs + customPairs
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1796,9 +1880,9 @@ private fun ColorFilterBar(
                     label = { Text(stringResource(R.string.color_filter_files)) }
                 )
             }
-            items(activeOptions, key = { it.id }) { option ->
-                val isSelected = option.id in selectedColorFilters
-                val swatch = Color(option.hex)
+            items(activeColorPairs, key = { it.first }) { (colorId, hex) ->
+                val isSelected = colorId in selectedColorFilters
+                val swatch = Color(hex)
                 Box(
                     modifier = Modifier
                         .size(28.dp)
@@ -1809,7 +1893,7 @@ private fun ColorFilterBar(
                             color = if (isSelected) colors.textPrimary else swatch.copy(alpha = 0.5f),
                             shape = CircleShape
                         )
-                        .clickable { onToggleColor(option.id) },
+                        .clickable { onToggleColor(colorId) },
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSelected) {
