@@ -113,7 +113,7 @@ fun DuplicatesScreen(
                     icon = Icons.Outlined.FileCopy
                 )
                 is UiState.Error -> ErrorStateView(
-                    message = s.detail ?: stringResource(R.string.error_io),
+                    message = s.detail ?: stringResource(R.string.state_error_generic),
                     onRetry = viewModel::scan
                 )
                 is UiState.Success -> {

@@ -153,7 +153,7 @@ fun AppsManagerScreen(
                         icon = Icons.Outlined.Android
                     )
                     is UiState.Error -> ErrorStateView(
-                        message = s.detail ?: stringResource(R.string.error_io),
+                        message = s.detail ?: stringResource(R.string.state_error_generic),
                         onRetry = viewModel::loadApps
                     )
                     is UiState.Success -> {
