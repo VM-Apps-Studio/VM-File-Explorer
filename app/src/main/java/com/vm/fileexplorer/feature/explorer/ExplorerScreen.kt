@@ -1553,20 +1553,20 @@ private fun FilePaneBody(
                         val pad = 16.dp.toPx()
                         val y = lineY.coerceIn(4f, size.height - 4f)
                         drawLine(
-                            color = colors.secondary,
+                            color = colors.warning,
                             start = Offset(pad, y),
                             end = Offset(size.width - pad, y),
                             strokeWidth = 2.5.dp.toPx()
                         )
-                        drawCircle(color = colors.secondary, radius = 4.dp.toPx(), center = Offset(pad, y))
-                        drawCircle(color = colors.secondary, radius = 4.dp.toPx(), center = Offset(size.width - pad, y))
+                        drawCircle(color = colors.warning, radius = 4.dp.toPx(), center = Offset(pad, y))
+                        drawCircle(color = colors.warning, radius = 4.dp.toPx(), center = Offset(size.width - pad, y))
                     }
                 }
 
                 if (dragActive) {
                     val localPos = dragPointerRoot - paneOrigin
                     val isReorderMode = reorderInsertIndex != null
-                    val badgeColor = if (isReorderMode) colors.secondary else colors.primary
+                    val badgeColor = if (isReorderMode) colors.warning else colors.primary
                     Surface(
                         shape = CircleShape,
                         color = badgeColor.copy(alpha = 0.18f),
