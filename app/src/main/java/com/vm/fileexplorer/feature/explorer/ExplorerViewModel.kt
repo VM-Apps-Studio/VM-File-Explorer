@@ -1251,16 +1251,22 @@ class ExplorerViewModel(
         val remaining = items.filterNot { it.path in selectedPaths }.toMutableList()
         val safeTarget = (insertIndex - removedBefore).coerceIn(0, remaining.size)
         remaining.addAll(safeTarget, moving)
-        val orderedList = applyOrdering(parentPath, remaining)
+        val pinned = _uiState.value.pinnedPaths
+        val finalOrder = if (pinned.isEmpty()) remaining else {
+            val (p, u) = remaining.partition { it.path in pinned }
+            p + u
+        }
+        val orderedPaths = finalOrder.map { it.path }
         _uiState.update {
             it.copy(
-                filesState = UiState.Success(orderedList),
+                filesState = UiState.Success(finalOrder),
+                customOrdersByParent = it.customOrdersByParent + (parentPath to orderedPaths),
                 selectedPaths = emptySet(),
                 selectionAnchorPath = null
             )
         }
         viewModelScope.launch {
-            preferencesRepository.setCustomOrder(parentPath, orderedList.map { it.path })
+            preferencesRepository.setCustomOrder(parentPath, orderedPaths)
         }
     }
 

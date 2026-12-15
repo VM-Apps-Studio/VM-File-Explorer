@@ -40,7 +40,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -1404,11 +1408,11 @@ private fun FilePaneBody(
 
                 if (targetItem.isDirectory && targetPath !in selectedPaths && onDropToFolder != null) {
                     val canReorderEdge = onReorderItems != null && viewMode != ViewMode.GRID
-                    if (canReorderEdge && relY < 0.20f) {
+                    if (canReorderEdge && relY < 0.15f) {
                         hoveredFolderPath = null
                         reorderInsertIndex = targetIdx
                         reorderLineY = rect.top - paneOrigin.y
-                    } else if (canReorderEdge && relY > 0.80f) {
+                    } else if (canReorderEdge && relY > 0.85f) {
                         hoveredFolderPath = null
                         reorderInsertIndex = targetIdx + 1
                         reorderLineY = rect.bottom - paneOrigin.y
@@ -1448,40 +1452,65 @@ private fun FilePaneBody(
                         itemBounds[item.path] = bounds
                     }
                 }
+                val latestDropToFolder by rememberUpdatedState(onDropToFolder)
+                val latestReorderItems by rememberUpdatedState(onReorderItems)
                 val buildDragModifier: (FileItem) -> Modifier = { item ->
                     if (item.path in selectedPaths && (onDropToFolder != null || onReorderItems != null)) {
-                        Modifier.pointerInput(selectedPaths, item.path, items) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { localOffset ->
+                        Modifier.pointerInput(item.path) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val holdTimeoutMs = 180L
+                                val startTime = System.currentTimeMillis()
+                                var triggered = false
+                                var cancelled = false
+                                while (!triggered && !cancelled) {
+                                    val remaining = holdTimeoutMs - (System.currentTimeMillis() - startTime)
+                                    if (remaining <= 0L) {
+                                        triggered = true
+                                        break
+                                    }
+                                    val event = withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                                    if (event == null) {
+                                        triggered = true
+                                        break
+                                    }
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change == null || !change.pressed) {
+                                        cancelled = true
+                                        break
+                                    }
+                                    val dist = (change.position - down.position).getDistance()
+                                    if (dist > viewConfiguration.touchSlop) {
+                                        // User is scrolling immediately; let LazyColumn handle it
+                                        cancelled = true
+                                        break
+                                    }
+                                }
+                                if (triggered) {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     dragActive = true
-                                    dragPointerRoot = (itemOrigins[item.path] ?: Offset.Zero) + localOffset
+                                    dragPointerRoot = (itemOrigins[item.path] ?: Offset.Zero) + down.position
                                     updateDragTarget(dragPointerRoot)
-                                },
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    dragPointerRoot += dragAmount
-                                    updateDragTarget(dragPointerRoot)
-                                },
-                                onDragEnd = {
+                                    val completed = drag(down.id) { change ->
+                                        val delta = change.positionChange()
+                                        change.consume()
+                                        dragPointerRoot += delta
+                                        updateDragTarget(dragPointerRoot)
+                                    }
                                     val folderTarget = hoveredFolderPath
                                     val insertIdx = reorderInsertIndex
                                     dragActive = false
                                     hoveredFolderPath = null
                                     reorderInsertIndex = null
                                     reorderLineY = null
-                                    when {
-                                        folderTarget != null -> onDropToFolder?.invoke(folderTarget)
-                                        insertIdx != null -> onReorderItems?.invoke(insertIdx)
+                                    if (completed) {
+                                        when {
+                                            folderTarget != null -> latestDropToFolder?.invoke(folderTarget)
+                                            insertIdx != null -> latestReorderItems?.invoke(insertIdx)
+                                        }
                                     }
-                                },
-                                onDragCancel = {
-                                    dragActive = false
-                                    hoveredFolderPath = null
-                                    reorderInsertIndex = null
-                                    reorderLineY = null
                                 }
-                            )
+                            }
                         }
                     } else Modifier
                 }
