@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -51,7 +52,6 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.RestoreFromTrash
@@ -358,12 +358,27 @@ fun ExplorerScreen(
                         )
                     } else {
                         val itemCount = (state.filesState as? UiState.Success)?.data?.size
-                        TopAppBar(
-                            title = {
-                                Column {
+                        Surface(color = colors.surface) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .statusBarsPadding()
+                                    .height(48.dp)
+                                    .padding(horizontal = VmDimens.space1),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                    TwoLineMenuIcon(tint = colors.textPrimary)
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = VmDimens.space1)
+                                ) {
                                     Text(
                                         text = state.activeTab?.title ?: stringResource(R.string.explorer_title),
                                         style = MaterialTheme.typography.titleMedium,
+                                        color = colors.textPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -379,13 +394,6 @@ fun ExplorerScreen(
                                         )
                                     }
                                 }
-                            },
-                            navigationIcon = {
-                                IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                                    Icon(Icons.Outlined.Menu, contentDescription = stringResource(R.string.nav_menu))
-                                }
-                            },
-                            actions = {
                                 state.clipboard?.let { clip ->
                                     if (!isVirtual || isRealZipArchive) {
                                         Box {
@@ -467,28 +475,22 @@ fun ExplorerScreen(
                                         )
                                     }
                                 }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = colors.surface,
-                                titleContentColor = colors.textPrimary,
-                                navigationIconContentColor = colors.textPrimary,
-                                actionIconContentColor = colors.textPrimary
-                            )
-                        )
+                            }
+                        }
                     }
 
                     if (state.hasPermission && state.tabs.isNotEmpty()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(36.dp)
+                                .height(32.dp)
                                 .background(colors.surface),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box {
                                 IconButton(
                                     onClick = { showTabMenu = true },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.ArrowDropDown,
@@ -534,7 +536,7 @@ fun ExplorerScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Row(
-                                            modifier = Modifier.height(33.dp),
+                                            modifier = Modifier.height(29.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(VmDimens.space1)
                                         ) {
@@ -807,16 +809,19 @@ fun ExplorerScreen(
                             )
                         } else if (state.isDualPane) {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                Surface(
+                                Column(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth()
-                                        .clickable { viewModel.setActivePane(0) },
-                                    border = BorderStroke(
-                                        width = if (state.activePane == 0) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
-                                        color = if (state.activePane == 0) colors.primary else colors.outline
-                                    )
+                                        .background(if (state.activePane == 0) colors.background else colors.surfaceVariant.copy(alpha = 0.2f))
+                                        .clickable { viewModel.setActivePane(0) }
                                 ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(2.dp)
+                                            .background(if (state.activePane == 0) colors.primary.copy(alpha = 0.55f) else colors.outline.copy(alpha = 0.3f))
+                                    )
                                     FilePaneBody(
                                         filesState = state.filesState,
                                         viewMode = state.viewMode,
@@ -833,16 +838,20 @@ fun ExplorerScreen(
                                         }
                                     )
                                 }
-                                Surface(
+                                HorizontalDivider(color = colors.outline)
+                                Column(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth()
-                                        .clickable { viewModel.setActivePane(1) },
-                                    border = BorderStroke(
-                                        width = if (state.activePane == 1) VmDimens.borderWidth * 2 else VmDimens.borderWidth,
-                                        color = if (state.activePane == 1) colors.primary else colors.outline
-                                    )
+                                        .background(if (state.activePane == 1) colors.background else colors.surfaceVariant.copy(alpha = 0.2f))
+                                        .clickable { viewModel.setActivePane(1) }
                                 ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(2.dp)
+                                            .background(if (state.activePane == 1) colors.primary.copy(alpha = 0.55f) else colors.outline.copy(alpha = 0.3f))
+                                    )
                                     Column(modifier = Modifier.fillMaxSize()) {
                                         BreadcrumbBar(
                                             path = state.secondaryPath,
@@ -1183,5 +1192,26 @@ private fun BreadcrumbBar(
                     .padding(horizontal = VmDimens.space1, vertical = VmDimens.space1)
             )
         }
+    }
+}
+
+@Composable
+private fun TwoLineMenuIcon(tint: androidx.compose.ui.graphics.Color) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Box(
+            modifier = Modifier
+                .width(20.dp)
+                .height(2.dp)
+                .background(tint, shape = VmShapes.small)
+        )
+        Box(
+            modifier = Modifier
+                .width(14.dp)
+                .height(2.dp)
+                .background(tint, shape = VmShapes.small)
+        )
     }
 }
