@@ -11,6 +11,7 @@ import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.StoragePermissionHelper
 import com.vm.fileexplorer.data.filesystem.ViewMode
+import com.vm.fileexplorer.data.filesystem.ZipEngine
 import com.vm.fileexplorer.data.repository.FileRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -82,7 +83,7 @@ class ExplorerViewModel(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(filesState = UiState.Loading, selectedPaths = emptySet()) }
-            val result = if (state.isSearchActive && state.searchQuery.isNotBlank()) {
+            val result = if (state.isSearchActive && state.searchQuery.isNotBlank() && !ZipEngine.isVirtualZipPath(tab.currentPath)) {
                 fileRepository.searchFiles(tab.currentPath, state.searchQuery, state.showHidden)
             } else {
                 fileRepository.listDirectory(
@@ -116,13 +117,44 @@ class ExplorerViewModel(
         loadActiveTab()
     }
 
+    fun canNavigateUp(): Boolean {
+        val path = _uiState.value.activeTab?.currentPath ?: return false
+        if (ZipEngine.isVirtualZipPath(path)) return true
+        val rootPaths = buildSet {
+            add(fileRepository.getPrimaryRootPath())
+            _uiState.value.storageRoots.forEach { add(it.path) }
+            add("/")
+        }
+        return path !in rootPaths && File(path).parentFile != null
+    }
+
     fun navigateUp(): Boolean {
-        val tab = _uiState.value.activeTab ?: return false
-        val rootPath = fileRepository.getPrimaryRootPath()
-        if (tab.currentPath == rootPath) return false
-        val parent = File(tab.currentPath).parentFile?.absolutePath ?: return false
+        val path = _uiState.value.activeTab?.currentPath ?: return false
+        val parsedZip = ZipEngine.parseVirtualPath(path)
+        if (parsedZip != null) {
+            val (zipFilePath, inner) = parsedZip
+            val nextPath = if (inner.isEmpty()) {
+                File(zipFilePath).parentFile?.absolutePath ?: fileRepository.getPrimaryRootPath()
+            } else {
+                val parentInner = inner.substringBeforeLast('/', "")
+                ZipEngine.buildVirtualPath(zipFilePath, parentInner)
+            }
+            navigateTo(nextPath)
+            return true
+        }
+        if (!canNavigateUp()) return false
+        val parent = File(path).parentFile?.absolutePath ?: return false
         navigateTo(parent)
         return true
+    }
+
+    fun openVirtualZipEntry(virtualPath: String, cacheDir: File, onReady: (File) -> Unit) {
+        viewModelScope.launch {
+            when (val res = fileRepository.extractSingleZipEntryToCache(virtualPath, cacheDir)) {
+                is AppResult.Success -> onReady(res.data)
+                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+            }
+        }
     }
 
     fun openNewTab(path: String = fileRepository.getPrimaryRootPath()) {
@@ -204,6 +236,7 @@ class ExplorerViewModel(
 
     fun createFolder(name: String) {
         val parent = _uiState.value.activeTab?.currentPath ?: return
+        if (ZipEngine.isVirtualZipPath(parent)) return
         viewModelScope.launch {
             dismissDialog()
             when (val res = fileRepository.createFolder(parent, name)) {
@@ -215,6 +248,7 @@ class ExplorerViewModel(
 
     fun createFile(name: String) {
         val parent = _uiState.value.activeTab?.currentPath ?: return
+        if (ZipEngine.isVirtualZipPath(parent)) return
         viewModelScope.launch {
             dismissDialog()
             when (val res = fileRepository.createFile(parent, name)) {
@@ -253,6 +287,7 @@ class ExplorerViewModel(
         val state = _uiState.value
         val clip = state.clipboard ?: return
         val destDir = state.activeTab?.currentPath ?: return
+        if (ZipEngine.isVirtualZipPath(destDir)) return
         viewModelScope.launch {
             val res = fileRepository.copyOrMovePaths(
                 sourcePaths = clip.paths,
@@ -285,6 +320,7 @@ class ExplorerViewModel(
 
     fun createZip(paths: List<String>, archiveName: String) {
         val dir = _uiState.value.activeTab?.currentPath ?: return
+        if (ZipEngine.isVirtualZipPath(dir)) return
         val finalName = if (archiveName.endsWith(".zip", ignoreCase = true)) archiveName else "$archiveName.zip"
         val destZipPath = File(dir, finalName).absolutePath
         viewModelScope.launch {
@@ -318,6 +354,7 @@ class ExplorerViewModel(
 
     fun pinCurrentFolderBookmark() {
         val tab = _uiState.value.activeTab ?: return
+        if (ZipEngine.isVirtualZipPath(tab.currentPath)) return
         viewModelScope.launch {
             fileRepository.addBookmark(tab.title, tab.currentPath)
         }
@@ -330,6 +367,11 @@ class ExplorerViewModel(
     }
 
     private fun tabTitleFor(path: String): String {
+        val parsedZip = ZipEngine.parseVirtualPath(path)
+        if (parsedZip != null) {
+            val (zipPath, inner) = parsedZip
+            return if (inner.isEmpty()) File(zipPath).name else inner.substringAfterLast('/')
+        }
         val root = fileRepository.getPrimaryRootPath()
         return if (path == root) "Internal" else File(path).name.ifEmpty { path }
     }

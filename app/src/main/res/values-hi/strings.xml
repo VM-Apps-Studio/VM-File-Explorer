@@ -36,6 +36,9 @@
     <string name="explorer_action_zip">ZIP बनाएँ</string>
     <string name="explorer_action_extract">यहाँ ZIP निकालें</string>
     <string name="explorer_action_properties">विवरण</string>
+    <string name="explorer_action_share">शेयर करें</string>
+    <string name="explorer_action_open_with">अन्य ऐप में खोलें…</string>
+    <string name="viewer_open_with">अन्य ऐप में खोलें</string>
     <string name="explorer_action_bookmark">बुकमार्क पिन करें</string>
     <string name="explorer_clipboard_ready">%1$d आइटम पेस्ट के लिए तैयार</string>
 

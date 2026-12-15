@@ -3,16 +3,22 @@ package com.vm.fileexplorer.feature.viewer
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,17 +42,18 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import com.vm.fileexplorer.R
-import com.vm.fileexplorer.core.ui.components.EmptyStateView
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.filesystem.FileCategory
+import com.vm.fileexplorer.data.filesystem.FileShareHelper
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,12 +76,15 @@ fun ViewerScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVmColors.current
+    val context = LocalContext.current
     val file = remember(filePath) { File(filePath) }
     var content by remember(filePath) { mutableStateOf<ViewerContent>(ViewerContent.Loading) }
     val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val copiedMsg = stringResource(R.string.viewer_copied_msg)
+    val shareTitle = stringResource(R.string.explorer_action_share)
+    val openWithTitle = stringResource(R.string.explorer_action_open_with)
 
     LaunchedEffect(filePath) {
         content = withContext(Dispatchers.IO) {
@@ -130,6 +140,12 @@ fun ViewerScreen(
                             Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.viewer_copy_text))
                         }
                     }
+                    IconButton(onClick = { FileShareHelper.shareFiles(context, listOf(filePath), shareTitle) }) {
+                        Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.explorer_action_share))
+                    }
+                    IconButton(onClick = { FileShareHelper.openWith(context, filePath, openWithTitle) }) {
+                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.explorer_action_open_with))
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.surface,
@@ -147,7 +163,30 @@ fun ViewerScreen(
         ) {
             when (val c = content) {
                 ViewerContent.Loading -> LoadingStateView()
-                ViewerContent.Unsupported -> EmptyStateView(message = stringResource(R.string.viewer_unsupported))
+                ViewerContent.Unsupported -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(VmDimens.space6),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.viewer_unsupported),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(VmDimens.space4))
+                        Button(
+                            onClick = { FileShareHelper.openWith(context, filePath, openWithTitle) },
+                            modifier = Modifier.height(VmDimens.buttonHeight)
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
+                            Spacer(modifier = Modifier.padding(start = VmDimens.space2))
+                            Text(stringResource(R.string.viewer_open_with))
+                        }
+                    }
+                }
                 is ViewerContent.Error -> ErrorStateView(message = c.message, onRetry = onBack)
                 is ViewerContent.ImageData -> {
                     Image(

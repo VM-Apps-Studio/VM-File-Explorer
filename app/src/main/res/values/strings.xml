@@ -36,6 +36,9 @@
     <string name="explorer_action_zip">Compress (ZIP)</string>
     <string name="explorer_action_extract">Extract ZIP here</string>
     <string name="explorer_action_properties">Properties</string>
+    <string name="explorer_action_share">Share</string>
+    <string name="explorer_action_open_with">Open with…</string>
+    <string name="viewer_open_with">Open with another app</string>
     <string name="explorer_action_bookmark">Pin bookmark</string>
     <string name="explorer_clipboard_ready">%1$d item(s) ready to paste</string>
 

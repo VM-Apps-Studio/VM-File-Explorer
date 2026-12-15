@@ -40,8 +40,14 @@ class FileRepository(
         showHidden: Boolean,
         sortField: SortField,
         sortOrder: SortOrder
-    ): AppResult<List<FileItem>> =
+    ): AppResult<List<FileItem>> = if (ZipEngine.isVirtualZipPath(path)) {
+        zipEngine.listZipEntries(path, sortField, sortOrder)
+    } else {
         localDataSource.listDirectory(path, showHidden, sortField, sortOrder)
+    }
+
+    suspend fun extractSingleZipEntryToCache(virtualPath: String, cacheDir: File): AppResult<File> =
+        zipEngine.extractSingleEntryToCache(virtualPath, cacheDir)
 
     suspend fun createFolder(parentPath: String, name: String): AppResult<FileItem> =
         localDataSource.createFolder(parentPath, name)

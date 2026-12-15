@@ -1,6 +1,5 @@
 package com.vm.fileexplorer.feature.explorer
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -42,6 +41,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.DrawerValue
@@ -99,8 +99,11 @@ import com.vm.fileexplorer.core.ui.components.TextInputDialog
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.filesystem.FileItem
+import com.vm.fileexplorer.data.filesystem.FileShareHelper
+import com.vm.fileexplorer.data.filesystem.LocalFileDataSource.Companion.toFileItem
 import com.vm.fileexplorer.data.filesystem.StoragePermissionHelper
 import com.vm.fileexplorer.data.filesystem.ViewMode
+import com.vm.fileexplorer.data.filesystem.ZipEngine
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -125,17 +128,16 @@ fun ExplorerScreen(
     var showCreateMenu by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
 
+    val shareTitle = stringResource(R.string.explorer_action_share)
+    val openWithTitle = stringResource(R.string.explorer_action_open_with)
+
     val settingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
-    ) {
-        viewModel.refreshPermissionAndLoad()
-    }
+    ) { viewModel.refreshPermissionAndLoad() }
 
     val legacyPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        viewModel.refreshPermissionAndLoad()
-    }
+    ) { viewModel.refreshPermissionAndLoad() }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -149,16 +151,37 @@ fun ExplorerScreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.messages.collect { msg ->
-            snackbarHostState.showSnackbar(msg)
-        }
+        viewModel.messages.collect { msg -> snackbarHostState.showSnackbar(msg) }
     }
 
-    BackHandler(enabled = state.selectedPaths.isNotEmpty() || state.isSearchActive || drawerState.isOpen) {
+    val currentPath = state.activeTab?.currentPath ?: ""
+    val isInsideZip = ZipEngine.isVirtualZipPath(currentPath)
+    val canGoUp = viewModel.canNavigateUp()
+
+    BackHandler(
+        enabled = drawerState.isOpen || state.selectedPaths.isNotEmpty() || state.isSearchActive || canGoUp
+    ) {
         when {
             drawerState.isOpen -> scope.launch { drawerState.close() }
             state.selectedPaths.isNotEmpty() -> viewModel.clearSelection()
             state.isSearchActive -> viewModel.toggleSearch(false)
+            canGoUp -> viewModel.navigateUp()
+        }
+    }
+
+    val handleItemClick: (FileItem) -> Unit = { item ->
+        when {
+            state.selectedPaths.isNotEmpty() -> viewModel.toggleSelection(item.path)
+            item.isDirectory -> viewModel.navigateTo(item.path)
+            ZipEngine.isVirtualZipPath(item.path) -> {
+                viewModel.openVirtualZipEntry(item.path, context.cacheDir) { cachedFile ->
+                    onOpenFile(cachedFile.toFileItem())
+                }
+            }
+            item.extension.equals("zip", ignoreCase = true) -> {
+                viewModel.navigateTo(ZipEngine.buildVirtualPath(item.path))
+            }
+            else -> onOpenFile(item)
         }
     }
 
@@ -278,14 +301,16 @@ fun ExplorerScreen(
                                                 viewModel.openNewTab()
                                             }
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.explorer_action_bookmark)) },
-                                            leadingIcon = { Icon(Icons.Outlined.BookmarkAdd, null) },
-                                            onClick = {
-                                                showOverflowMenu = false
-                                                viewModel.pinCurrentFolderBookmark()
-                                            }
-                                        )
+                                        if (!isInsideZip) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.explorer_action_bookmark)) },
+                                                leadingIcon = { Icon(Icons.Outlined.BookmarkAdd, null) },
+                                                onClick = {
+                                                    showOverflowMenu = false
+                                                    viewModel.pinCurrentFolderBookmark()
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             },
@@ -298,7 +323,6 @@ fun ExplorerScreen(
                         )
                     }
 
-                    // Multi-tab strip (MiXplorer style)
                     if (state.hasPermission && state.tabs.isNotEmpty()) {
                         Row(
                             modifier = Modifier
@@ -341,18 +365,16 @@ fun ExplorerScreen(
                                 Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_tab))
                             }
                         }
-                        state.activeTab?.let { tab ->
-                            BreadcrumbBar(
-                                path = tab.currentPath,
-                                onNavigateTo = viewModel::navigateTo
-                            )
-                        }
+                        BreadcrumbBar(
+                            path = currentPath,
+                            onNavigateTo = viewModel::navigateTo
+                        )
                         HorizontalDivider(color = colors.outline)
                     }
                 }
             },
             floatingActionButton = {
-                if (state.hasPermission && state.selectedPaths.isEmpty()) {
+                if (state.hasPermission && state.selectedPaths.isEmpty() && !isInsideZip) {
                     Box {
                         FloatingActionButton(
                             onClick = { showCreateMenu = true },
@@ -386,12 +408,13 @@ fun ExplorerScreen(
                 }
             },
             bottomBar = {
-                if (state.selectedPaths.isNotEmpty()) {
+                if (state.selectedPaths.isNotEmpty() && !isInsideZip) {
                     val items = (state.filesState as? UiState.Success)?.data.orEmpty()
                     val selectedItems = items.filter { it.path in state.selectedPaths }
                     val singleItem = selectedItems.singleOrNull()
                     val isSingleZip = singleItem != null && !singleItem.isDirectory &&
                         singleItem.extension.equals("zip", ignoreCase = true)
+                    val hasFilesOnly = selectedItems.any { !it.isDirectory }
 
                     BottomAppBar(containerColor = colors.surface) {
                         IconButton(onClick = { viewModel.copySelected(cut = false) }) {
@@ -399,6 +422,14 @@ fun ExplorerScreen(
                         }
                         IconButton(onClick = { viewModel.copySelected(cut = true) }) {
                             Icon(Icons.Outlined.ContentCut, contentDescription = stringResource(R.string.explorer_action_cut))
+                        }
+                        if (hasFilesOnly) {
+                            IconButton(onClick = {
+                                FileShareHelper.shareFiles(context, state.selectedPaths.toList(), shareTitle)
+                                viewModel.clearSelection()
+                            }) {
+                                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.explorer_action_share))
+                            }
                         }
                         IconButton(onClick = {
                             viewModel.showDialog(ExplorerDialog.DeleteConfirm(state.selectedPaths.toList()))
@@ -416,6 +447,13 @@ fun ExplorerScreen(
                             }
                         }
                         if (singleItem != null) {
+                            if (!singleItem.isDirectory) {
+                                IconButton(onClick = {
+                                    FileShareHelper.openWith(context, singleItem.path, openWithTitle)
+                                }) {
+                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.explorer_action_open_with))
+                                }
+                            }
                             IconButton(onClick = { viewModel.showDialog(ExplorerDialog.Rename(singleItem)) }) {
                                 Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
                             }
@@ -449,32 +487,33 @@ fun ExplorerScreen(
                         }
                     )
                 } else {
-                    // Paste banner when clipboard has items
-                    state.clipboard?.let { clip ->
-                        Surface(
-                            color = colors.surfaceVariant,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = VmDimens.space4, vertical = VmDimens.space2),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                    if (!isInsideZip) {
+                        state.clipboard?.let { clip ->
+                            Surface(
+                                color = colors.surfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = stringResource(R.string.explorer_clipboard_ready, clip.paths.size),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.textPrimary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(onClick = viewModel::pasteClipboard) {
-                                    Icon(Icons.Outlined.ContentPaste, contentDescription = null)
-                                    Spacer(modifier = Modifier.padding(start = VmDimens.space1))
-                                    Text(stringResource(R.string.explorer_action_paste))
-                                }
-                                IconButton(onClick = viewModel::clearClipboard) {
-                                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_cancel))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = VmDimens.space4, vertical = VmDimens.space2),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.explorer_clipboard_ready, clip.paths.size),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.textPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = viewModel::pasteClipboard) {
+                                        Icon(Icons.Outlined.ContentPaste, contentDescription = null)
+                                        Spacer(modifier = Modifier.padding(start = VmDimens.space1))
+                                        Text(stringResource(R.string.explorer_action_paste))
+                                    }
+                                    IconButton(onClick = viewModel::clearClipboard) {
+                                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_cancel))
+                                    }
                                 }
                             }
                         }
@@ -509,16 +548,8 @@ fun ExplorerScreen(
                                         FileGridTile(
                                             item = item,
                                             selected = item.path in state.selectedPaths,
-                                            onClick = {
-                                                if (state.selectedPaths.isNotEmpty()) {
-                                                    viewModel.toggleSelection(item.path)
-                                                } else if (item.isDirectory) {
-                                                    viewModel.navigateTo(item.path)
-                                                } else {
-                                                    onOpenFile(item)
-                                                }
-                                            },
-                                            onLongClick = { viewModel.toggleSelection(item.path) }
+                                            onClick = { handleItemClick(item) },
+                                            onLongClick = { if (!isInsideZip) viewModel.toggleSelection(item.path) }
                                         )
                                     }
                                 }
@@ -536,16 +567,8 @@ fun ExplorerScreen(
                                             item = item,
                                             selected = item.path in state.selectedPaths,
                                             compact = state.viewMode == ViewMode.COMPACT,
-                                            onClick = {
-                                                if (state.selectedPaths.isNotEmpty()) {
-                                                    viewModel.toggleSelection(item.path)
-                                                } else if (item.isDirectory) {
-                                                    viewModel.navigateTo(item.path)
-                                                } else {
-                                                    onOpenFile(item)
-                                                }
-                                            },
-                                            onLongClick = { viewModel.toggleSelection(item.path) }
+                                            onClick = { handleItemClick(item) },
+                                            onLongClick = { if (!isInsideZip) viewModel.toggleSelection(item.path) }
                                         )
                                     }
                                 }
@@ -557,7 +580,6 @@ fun ExplorerScreen(
         }
     }
 
-    // Active Progress Dialog
     state.activeProgress?.let { progress ->
         OperationProgressDialog(
             title = stringResource(R.string.progress_working),
@@ -565,7 +587,6 @@ fun ExplorerScreen(
         )
     }
 
-    // Active Dialogs / Sheets
     when (val dlg = state.activeDialog) {
         ExplorerDialog.None -> Unit
         ExplorerDialog.NewFolder -> TextInputDialog(
@@ -622,14 +643,26 @@ private fun BreadcrumbBar(
 ) {
     val colors = LocalVmColors.current
     val segments = remember(path) {
-        val parts = path.split(File.separatorChar).filter { it.isNotEmpty() }
-        val built = mutableListOf<Pair<String, String>>()
-        var acc = ""
-        parts.forEach { part ->
-            acc += "/$part"
-            built.add(part to acc)
+        val parsedZip = ZipEngine.parseVirtualPath(path)
+        if (parsedZip != null) {
+            val (zipFilePath, inner) = parsedZip
+            val list = mutableListOf(File(zipFilePath).name to ZipEngine.buildVirtualPath(zipFilePath))
+            var acc = ""
+            inner.split('/').filter { it.isNotEmpty() }.forEach { part ->
+                acc = if (acc.isEmpty()) part else "$acc/$part"
+                list.add(part to ZipEngine.buildVirtualPath(zipFilePath, acc))
+            }
+            list
+        } else {
+            val parts = path.split(File.separatorChar).filter { it.isNotEmpty() }
+            val built = mutableListOf<Pair<String, String>>()
+            var acc = ""
+            parts.forEach { part ->
+                acc += "/$part"
+                built.add(part to acc)
+            }
+            built
         }
-        built
     }
     Row(
         modifier = Modifier
