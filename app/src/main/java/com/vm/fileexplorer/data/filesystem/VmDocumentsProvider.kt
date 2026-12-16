@@ -17,6 +17,7 @@ import java.util.Locale
 class VmDocumentsProvider : DocumentsProvider() {
 
     companion object {
+        private const val ROOT_DOWNLOADS = "vm_downloads"
         private const val ROOT_ID = "vm_primary_storage"
 
         private val DEFAULT_ROOT_PROJECTION = arrayOf(
@@ -42,12 +43,31 @@ class VmDocumentsProvider : DocumentsProvider() {
 
     override fun onCreate(): Boolean = true
 
+    private fun downloadsDir(): File {
+        val pub = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        return if (pub.exists()) pub else File(Environment.getExternalStorageDirectory(), "Download")
+    }
+
     override fun queryRoots(projection: Array<out String>?): Cursor {
         val result = MatrixCursor(projection ?: DEFAULT_ROOT_PROJECTION)
         val rootDir = Environment.getExternalStorageDirectory()
+        val dlDir = downloadsDir()
+
+        val dlTitle = context?.getString(R.string.documents_provider_downloads_title) ?: "Downloads (VM)"
+        val dlSummary = context?.getString(R.string.documents_provider_downloads_summary) ?: "Direct Download Folder • Newest First"
+        result.newRow().apply {
+            add(Root.COLUMN_ROOT_ID, ROOT_DOWNLOADS)
+            add(Root.COLUMN_DOCUMENT_ID, dlDir.absolutePath)
+            add(Root.COLUMN_TITLE, dlTitle)
+            add(Root.COLUMN_SUMMARY, dlSummary)
+            add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_RECENTS or Root.FLAG_SUPPORTS_SEARCH)
+            add(Root.COLUMN_MIME_TYPES, "*/*")
+            add(Root.COLUMN_AVAILABLE_BYTES, dlDir.freeSpace)
+            add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
+        }
+
         val appName = context?.getString(R.string.app_name) ?: "VM File Explorer"
         val summary = context?.getString(R.string.documents_provider_summary) ?: "Internal Storage"
-
         result.newRow().apply {
             add(Root.COLUMN_ROOT_ID, ROOT_ID)
             add(Root.COLUMN_DOCUMENT_ID, rootDir.absolutePath)
@@ -91,12 +111,16 @@ class VmDocumentsProvider : DocumentsProvider() {
     override fun queryRecentDocuments(rootId: String?, projection: Array<out String>?): Cursor {
         val result = MatrixCursor(projection ?: DEFAULT_DOCUMENT_PROJECTION)
         val root = Environment.getExternalStorageDirectory()
-        val candidates = listOf(
-            File(root, "Download"),
-            File(root, "Documents"),
-            File(root, "Pictures"),
-            root
-        ).filter { it.exists() && it.isDirectory }
+        val candidates = if (rootId == ROOT_DOWNLOADS) {
+            listOf(downloadsDir())
+        } else {
+            listOf(
+                downloadsDir(),
+                File(root, "Documents"),
+                File(root, "Pictures"),
+                root
+            )
+        }.filter { it.exists() && it.isDirectory }
 
         val recentFiles = candidates
             .flatMap { dir -> dir.listFiles()?.toList().orEmpty() }
@@ -118,7 +142,7 @@ class VmDocumentsProvider : DocumentsProvider() {
         val q = query?.trim()?.lowercase(Locale.ROOT).orEmpty()
         if (q.isEmpty()) return result
 
-        val root = Environment.getExternalStorageDirectory()
+        val startDir = if (rootId == ROOT_DOWNLOADS) downloadsDir() else Environment.getExternalStorageDirectory()
         val matches = mutableListOf<File>()
         fun walk(dir: File, depth: Int) {
             if (depth > 4 || matches.size >= 50) return
@@ -134,7 +158,7 @@ class VmDocumentsProvider : DocumentsProvider() {
                 }
             }
         }
-        walk(root, 0)
+        walk(startDir, 0)
         matches.sortedByDescending { it.lastModified() }.forEach { includeFile(result, it) }
         return result
     }

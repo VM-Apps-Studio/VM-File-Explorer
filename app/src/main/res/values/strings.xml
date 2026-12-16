@@ -430,4 +430,6 @@
     <string name="picker_mode_banner">Picker mode • Tap a file to attach</string>
     <string name="picker_attach_count">Attach (%1$d)</string>
     <string name="documents_provider_summary">Internal Storage • Newest First</string>
+    <string name="documents_provider_downloads_title">Downloads (VM)</string>
+    <string name="documents_provider_downloads_summary">Direct Download Folder • Newest First</string>
 </resources>

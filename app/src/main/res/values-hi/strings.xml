@@ -430,4 +430,6 @@
     <string name="picker_mode_banner">पिकर मोड • अटैच करने के लिए फ़ाइल पर टैप करें</string>
     <string name="picker_attach_count">अटैच करें (%1$d)</string>
     <string name="documents_provider_summary">आंतरिक स्टोरेज • सबसे नया पहले</string>
+    <string name="documents_provider_downloads_title">डाउनलोड्स (VM)</string>
+    <string name="documents_provider_downloads_summary">सीधा डाउनलोड फ़ोल्डर • सबसे नया पहले</string>
 </resources>
