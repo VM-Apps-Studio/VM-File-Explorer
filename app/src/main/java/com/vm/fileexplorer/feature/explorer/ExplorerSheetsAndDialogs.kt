@@ -562,15 +562,14 @@ fun SmartRenameDialog(
                 verticalArrangement = Arrangement.spacedBy(VmDimens.space3)
             ) {
                 if (!item.isDirectory) {
-                    val scopeOptions = listOf(
-                        RenameTargetScope.NAME to stringResource(R.string.rename_scope_name),
-                        RenameTargetScope.FULL_NAME to stringResource(R.string.rename_scope_full),
-                        RenameTargetScope.EXTENSION to stringResource(R.string.rename_scope_ext)
-                    )
                     VmSegmentedControl(
-                        options = scopeOptions,
+                        options = listOf(
+                            RenameTargetScope.NAME,
+                            RenameTargetScope.FULL_NAME,
+                            RenameTargetScope.EXTENSION
+                        ),
                         selectedOption = scope,
-                        onSelect = { nextScope ->
+                        onOptionSelected = { nextScope ->
                             if (nextScope != scope) {
                                 scope = nextScope
                                 inputText = when (nextScope) {
@@ -578,6 +577,13 @@ fun SmartRenameDialog(
                                     RenameTargetScope.FULL_NAME -> item.name
                                     RenameTargetScope.EXTENSION -> origExt
                                 }
+                            }
+                        },
+                        labelProvider = { s ->
+                            when (s) {
+                                RenameTargetScope.NAME -> stringResource(R.string.rename_scope_name)
+                                RenameTargetScope.FULL_NAME -> stringResource(R.string.rename_scope_full)
+                                RenameTargetScope.EXTENSION -> stringResource(R.string.rename_scope_ext)
                             }
                         }
                     )
@@ -598,10 +604,10 @@ fun SmartRenameDialog(
                     verticalArrangement = Arrangement.spacedBy(VmDimens.space1)
                 ) {
                     Surface(
-                        shape = VmShapes.pill,
+                        shape = CircleShape,
                         color = colors.surfaceVariant,
                         modifier = Modifier
-                            .clip(VmShapes.pill)
+                            .clip(CircleShape)
                             .clickable { inputText = "${inputText.trimEnd()}_{date}".trimStart('_') }
                     ) {
                         Text(
@@ -612,10 +618,10 @@ fun SmartRenameDialog(
                         )
                     }
                     Surface(
-                        shape = VmShapes.pill,
+                        shape = CircleShape,
                         color = colors.surfaceVariant,
                         modifier = Modifier
-                            .clip(VmShapes.pill)
+                            .clip(CircleShape)
                             .clickable { inputText = "${inputText.trimEnd()}_{time}".trimStart('_') }
                     ) {
                         Text(
@@ -633,10 +639,10 @@ fun SmartRenameDialog(
                     ).forEach { (mode, labelRes) ->
                         val selected = caseMode == mode
                         Surface(
-                            shape = VmShapes.pill,
+                            shape = CircleShape,
                             color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
                             modifier = Modifier
-                                .clip(VmShapes.pill)
+                                .clip(CircleShape)
                                 .clickable { caseMode = mode }
                         ) {
                             Text(
@@ -771,12 +777,19 @@ fun BatchRenameDialog(
             ) {
                 VmSegmentedControl(
                     options = listOf(
-                        RenameTargetScope.NAME to stringResource(R.string.rename_scope_name),
-                        RenameTargetScope.FULL_NAME to stringResource(R.string.rename_scope_full),
-                        RenameTargetScope.EXTENSION to stringResource(R.string.rename_scope_ext)
+                        RenameTargetScope.NAME,
+                        RenameTargetScope.FULL_NAME,
+                        RenameTargetScope.EXTENSION
                     ),
                     selectedOption = scope,
-                    onSelect = { scope = it }
+                    onOptionSelected = { scope = it },
+                    labelProvider = { s ->
+                        when (s) {
+                            RenameTargetScope.NAME -> stringResource(R.string.rename_scope_name)
+                            RenameTargetScope.FULL_NAME -> stringResource(R.string.rename_scope_full)
+                            RenameTargetScope.EXTENSION -> stringResource(R.string.rename_scope_ext)
+                        }
+                    }
                 )
 
                 VmSoftTextField(
@@ -812,10 +825,10 @@ fun BatchRenameDialog(
                     verticalArrangement = Arrangement.spacedBy(VmDimens.space1)
                 ) {
                     Surface(
-                        shape = VmShapes.pill,
+                        shape = CircleShape,
                         color = colors.surfaceVariant,
                         modifier = Modifier
-                            .clip(VmShapes.pill)
+                            .clip(CircleShape)
                             .clickable { suffix = "${suffix}_{date}".trimStart('_') }
                     ) {
                         Text(
@@ -826,10 +839,10 @@ fun BatchRenameDialog(
                         )
                     }
                     Surface(
-                        shape = VmShapes.pill,
+                        shape = CircleShape,
                         color = colors.surfaceVariant,
                         modifier = Modifier
-                            .clip(VmShapes.pill)
+                            .clip(CircleShape)
                             .clickable { suffix = "${suffix}_{time}".trimStart('_') }
                     ) {
                         Text(
@@ -840,10 +853,10 @@ fun BatchRenameDialog(
                         )
                     }
                     Surface(
-                        shape = VmShapes.pill,
+                        shape = CircleShape,
                         color = if (addNumbering) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
                         modifier = Modifier
-                            .clip(VmShapes.pill)
+                            .clip(CircleShape)
                             .clickable { addNumbering = !addNumbering }
                     ) {
                         Text(
@@ -874,10 +887,10 @@ fun BatchRenameDialog(
                         ).forEach { (fmt, label) ->
                             val selected = numberFormat == fmt
                             Surface(
-                                shape = VmShapes.pill,
+                                shape = CircleShape,
                                 color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
                                 modifier = Modifier
-                                    .clip(VmShapes.pill)
+                                    .clip(CircleShape)
                                     .clickable { numberFormat = fmt }
                             ) {
                                 Text(
@@ -889,10 +902,10 @@ fun BatchRenameDialog(
                             }
                         }
                         Surface(
-                            shape = VmShapes.pill,
+                            shape = CircleShape,
                             color = if (numberAsPrefix) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
                             modifier = Modifier
-                                .clip(VmShapes.pill)
+                                .clip(CircleShape)
                                 .clickable { numberAsPrefix = !numberAsPrefix }
                         ) {
                             Text(
@@ -938,10 +951,10 @@ fun BatchRenameDialog(
                         verticalArrangement = Arrangement.spacedBy(VmDimens.space1)
                     ) {
                         Surface(
-                            shape = VmShapes.pill,
+                            shape = CircleShape,
                             color = if (useRegex) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
                             modifier = Modifier
-                                .clip(VmShapes.pill)
+                                .clip(CircleShape)
                                 .clickable { useRegex = !useRegex }
                         ) {
                             Text(
@@ -959,10 +972,10 @@ fun BatchRenameDialog(
                         ).forEach { (mode, labelRes) ->
                             val selected = caseMode == mode
                             Surface(
-                                shape = VmShapes.pill,
+                                shape = CircleShape,
                                 color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
                                 modifier = Modifier
-                                    .clip(VmShapes.pill)
+                                    .clip(CircleShape)
                                     .clickable { caseMode = mode }
                             ) {
                                 Text(

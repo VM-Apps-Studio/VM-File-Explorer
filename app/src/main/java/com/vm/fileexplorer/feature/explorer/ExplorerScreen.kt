@@ -1953,10 +1953,10 @@ private fun TrashPaneContent(
                 ) {
                     val hasSelection = selectedIds.isNotEmpty()
                     Surface(
-                        shape = VmShapes.pill,
+                        shape = CircleShape,
                         color = colors.primary.copy(alpha = 0.14f),
                         modifier = Modifier
-                            .clip(VmShapes.pill)
+                            .clip(CircleShape)
                             .clickable { if (hasSelection) onRestoreSelected() else onRestoreAll() }
                     ) {
                         Row(
@@ -1983,10 +1983,10 @@ private fun TrashPaneContent(
                     }
 
                     Surface(
-                        shape = VmShapes.pill,
+                        shape = CircleShape,
                         color = colors.error.copy(alpha = 0.12f),
                         modifier = Modifier
-                            .clip(VmShapes.pill)
+                            .clip(CircleShape)
                             .clickable { if (hasSelection) onDeleteSelected() else onEmptyTrash() }
                     ) {
                         Row(
