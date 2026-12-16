@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -126,10 +127,16 @@ fun VmFileExplorerTheme(
         }
     }
 
+    val locales = LocalConfiguration.current.locales
+    val isDevanagari = !locales.isEmpty && locales[0].language == "hi"
+
     CompositionLocalProvider(LocalVmColors provides tokens) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = buildVmTypography(preferences.textSize),
+            typography = buildVmTypography(
+                textSize = preferences.textSize,
+                isDevanagari = isDevanagari
+            ),
             shapes = VmShapes,
             content = content
         )
