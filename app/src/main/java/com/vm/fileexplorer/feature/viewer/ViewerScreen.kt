@@ -483,7 +483,7 @@ fun ViewerScreen(
                 is ViewerContent.ApkData -> {
                     ApkInspectorContent(
                         apk = c,
-                        onInstall = { FileShareHelper.openWith(context, filePath, openWithTitle) },
+                        onInstall = { FileShareHelper.installApk(context, filePath) },
                         onShare = { FileShareHelper.shareFiles(context, listOf(filePath), shareTitle) }
                     )
                 }
