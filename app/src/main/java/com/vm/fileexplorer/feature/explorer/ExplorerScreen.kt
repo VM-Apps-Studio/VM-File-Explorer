@@ -100,6 +100,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DrawerValue
 import com.vm.fileexplorer.core.ui.components.VmDropdownMenu
+import com.vm.fileexplorer.core.ui.components.VmDropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
