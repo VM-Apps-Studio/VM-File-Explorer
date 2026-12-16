@@ -133,7 +133,7 @@
     <string name="appearance_mode_light">लाइट</string>
     <string name="appearance_mode_dark">डार्क</string>
     <string name="appearance_amoled_title">AMOLED प्योर ब्लैक</string>
-    <string name="appearance_amoled_subtitle">डार्क मोड सक्रिय होने पर शुद्ध काला बैकग्राउंड उपयोग करें</string>
+    <string name="appearance_amoled_subtitle">डार्क मोड में शुद्ध काला बैकग्राउंड उपयोग करें</string>
 
     <string name="appearance_section_accent">एक्सेंट रंग</string>
     <string name="accent_blue">नीला (Blue)</string>
@@ -149,7 +149,7 @@
     <string name="text_size_small">छोटा</string>
     <string name="text_size_default">डिफ़ॉल्ट</string>
     <string name="text_size_large">बड़ा</string>
-    <string name="text_size_preview_sample">आंतरिक स्टोरेज • Internal Storage — 1,00,000 फ़ाइलें</string>
+    <string name="text_size_preview_sample">आंतरिक स्टोरेज — 1,00,000 फ़ाइलें</string>
 
     <string name="appearance_section_language">भाषा</string>
     <string name="language_system">सिस्टम</string>

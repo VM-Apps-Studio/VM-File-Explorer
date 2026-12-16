@@ -42,7 +42,7 @@ fun buildVmTypography(
     isDevanagari: Boolean = false
 ): Typography {
     val s = textSize.scale
-    val opt = if (isDevanagari) 0.94f else 1.00f
+    val opt = 1.00f
     return Typography(
         headlineMedium = vmStyle(28f, 36f, FontWeight.SemiBold, s, opt),
         headlineSmall = vmStyle(24f, 32f, FontWeight.SemiBold, s, opt),
