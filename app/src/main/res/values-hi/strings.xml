@@ -391,4 +391,7 @@
     <string name="dialog_new_folder_hint">फ़ोल्डर का नाम लिखें...</string>
     <string name="dialog_new_file_hint">फ़ाइल का नाम लिखें (जैसे notes.txt)...</string>
     <string name="dialog_rename_hint">नया नाम लिखें...</string>
+    <string name="settings_category_appearance">दिखावट (Appearance)</string>
+    <string name="settings_category_display">डिस्प्ले और भाषा</string>
+    <string name="settings_category_security">सुरक्षा (Security)</string>
 </resources>

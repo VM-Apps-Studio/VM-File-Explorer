@@ -391,4 +391,7 @@
     <string name="dialog_new_folder_hint">Enter folder name...</string>
     <string name="dialog_new_file_hint">Enter file name (e.g. notes.txt)...</string>
     <string name="dialog_rename_hint">Enter new name...</string>
+    <string name="settings_category_appearance">Appearance</string>
+    <string name="settings_category_display">Display &amp; Language</string>
+    <string name="settings_category_security">Security</string>
 </resources>
