@@ -70,6 +70,7 @@ data class ExplorerUiState(
     val activeTabIndex: Int = 0,
     val filesState: UiState<List<FileItem>> = UiState.Loading,
     val trashItems: List<TrashItem> = emptyList(),
+    val selectedTrashIds: Set<String> = emptySet(),
     val vaultItems: List<VaultItem> = emptyList(),
     val selectedVaultIds: Set<String> = emptySet(),
     val isPrivacyUnlocked: Boolean = false,

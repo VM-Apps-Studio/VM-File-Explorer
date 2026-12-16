@@ -327,7 +327,82 @@ fun ExplorerScreen(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 Column {
-                    if (state.selectedPaths.isNotEmpty()) {
+                    if (state.selectedTrashIds.isNotEmpty()) {
+                        val allTrashSelected = state.trashItems.isNotEmpty() && state.selectedTrashIds.size == state.trashItems.size
+                        Surface(
+                            color = colors.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .statusBarsPadding()
+                                    .height(48.dp)
+                                    .padding(horizontal = VmDimens.space1),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = viewModel::clearTrashSelection) {
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.explorer_clear_selection),
+                                        tint = colors.textPrimary
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.explorer_selected_count, state.selectedTrashIds.size),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.textPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = viewModel::toggleSelectAllTrash) {
+                                    Icon(
+                                        Icons.Outlined.SelectAll,
+                                        contentDescription = stringResource(R.string.explorer_select_all),
+                                        tint = if (allTrashSelected) colors.primary else colors.textPrimary
+                                    )
+                                }
+                            }
+                        }
+                    } else if (state.selectedTrashIds.isNotEmpty()) {
+                        Column {
+                            HorizontalDivider(color = colors.outline)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .height(56.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(onClick = viewModel::restoreSelectedTrash) {
+                                    Icon(
+                                        Icons.Outlined.RestoreFromTrash,
+                                        contentDescription = null,
+                                        tint = colors.primary
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.trash_restore_action),
+                                        color = colors.primary
+                                    )
+                                }
+                                TextButton(onClick = viewModel::deleteSelectedTrashPermanently) {
+                                    Icon(
+                                        Icons.Outlined.DeleteForever,
+                                        contentDescription = null,
+                                        tint = colors.error
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.dialog_delete_permanently),
+                                        color = colors.error
+                                    )
+                                }
+                            }
+                        }
+                    } else if (state.selectedPaths.isNotEmpty()) {
+                        val totalFilesCount = (state.filesState as? UiState.Success)?.data?.size ?: 0
+                        val allFilesSelected = totalFilesCount > 0 && state.selectedPaths.size == totalFilesCount
                         Surface(
                             color = colors.surfaceVariant,
                             modifier = Modifier.fillMaxWidth()
@@ -357,7 +432,7 @@ fun ExplorerScreen(
                                     Icon(
                                         Icons.Outlined.SelectAll,
                                         contentDescription = stringResource(R.string.explorer_select_all),
-                                        tint = colors.textPrimary
+                                        tint = if (allFilesSelected) colors.primary else colors.textPrimary
                                     )
                                 }
                             }
@@ -428,7 +503,11 @@ fun ExplorerScreen(
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.surface)
                         )
                     } else {
-                        val itemCount = (state.filesState as? UiState.Success)?.data?.size
+                        val itemCount = when {
+                            isTrash -> state.trashItems.size
+                            isVault -> state.vaultItems.size
+                            else -> (state.filesState as? UiState.Success)?.data?.size
+                        }
                         Surface(color = colors.surface) {
                             Row(
                                 modifier = Modifier
@@ -1031,6 +1110,8 @@ fun ExplorerScreen(
                         } else if (isTrash) {
                             TrashPaneContent(
                                 trashItems = state.trashItems,
+                                selectedIds = state.selectedTrashIds,
+                                onToggleSelect = viewModel::toggleTrashSelection,
                                 onRestore = viewModel::restoreTrashItem,
                                 onDeleteForever = viewModel::deleteTrashPermanently,
                                 onEmptyTrash = { viewModel.showDialog(ExplorerDialog.EmptyTrashConfirm) }
@@ -1633,9 +1714,12 @@ private fun FilePaneBody(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun TrashPaneContent(
     trashItems: List<TrashItem>,
+    selectedIds: Set<String>,
+    onToggleSelect: (String) -> Unit,
     onRestore: (TrashItem) -> Unit,
     onDeleteForever: (TrashItem) -> Unit,
     onEmptyTrash: () -> Unit
@@ -1679,15 +1763,26 @@ private fun TrashPaneContent(
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(trashItems, key = { it.id }) { item ->
-                    Card(
+                    val isSelected = item.id in selectedIds
+                    var menuExpanded by remember { mutableStateOf(false) }
+                    Surface(
                         shape = VmShapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(VmDimens.borderWidth, colors.outline)
+                        color = if (isSelected) colors.primary.copy(alpha = 0.14f) else colors.surface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(VmShapes.medium)
+                            .combinedClickable(
+                                onClick = {
+                                    if (selectedIds.isNotEmpty()) onToggleSelect(item.id)
+                                    else menuExpanded = true
+                                },
+                                onLongClick = { onToggleSelect(item.id) }
+                            )
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(VmDimens.space3),
+                                .padding(horizontal = VmDimens.space3, vertical = VmDimens.space2 + 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
                         ) {
@@ -1703,7 +1798,7 @@ private fun TrashPaneContent(
                                         imageVector = Icons.Filled.Folder,
                                         contentDescription = null,
                                         tint = colors.primary,
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             } else {
@@ -1728,19 +1823,37 @@ private fun TrashPaneContent(
                                     color = colors.textSecondary
                                 )
                             }
-                            IconButton(onClick = { onRestore(item) }) {
-                                Icon(
-                                    Icons.Outlined.RestoreFromTrash,
-                                    contentDescription = stringResource(R.string.trash_restore_action),
-                                    tint = colors.primary
-                                )
-                            }
-                            IconButton(onClick = { onDeleteForever(item) }) {
-                                Icon(
-                                    Icons.Outlined.DeleteForever,
-                                    contentDescription = stringResource(R.string.trash_delete_forever),
-                                    tint = colors.error
-                                )
+                            if (selectedIds.isEmpty()) {
+                                Box {
+                                    IconButton(onClick = { menuExpanded = true }) {
+                                        Icon(
+                                            Icons.Outlined.MoreVert,
+                                            contentDescription = null,
+                                            tint = colors.textSecondary
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = menuExpanded,
+                                        onDismissRequest = { menuExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.trash_restore_action)) },
+                                            leadingIcon = { Icon(Icons.Outlined.RestoreFromTrash, null, tint = colors.primary) },
+                                            onClick = {
+                                                menuExpanded = false
+                                                onRestore(item)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.dialog_delete_permanently), color = colors.error) },
+                                            leadingIcon = { Icon(Icons.Outlined.DeleteForever, null, tint = colors.error) },
+                                            onClick = {
+                                                menuExpanded = false
+                                                onDeleteForever(item)
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

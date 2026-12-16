@@ -512,10 +512,78 @@ class ExplorerViewModel(
     fun emptyTrash() {
         viewModelScope.launch {
             dismissDialog()
+            _uiState.update { it.copy(trashItems = emptyList(), selectedTrashIds = emptySet()) }
             when (val res = fileRepository.emptyTrash()) {
                 is AppResult.Success -> loadActiveTab()
-                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+                is AppResult.Failure -> {
+                    _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+                    loadActiveTab()
+                }
             }
+        }
+    }
+
+    fun toggleTrashSelection(id: String) {
+        _uiState.update { state ->
+            val next = state.selectedTrashIds.toMutableSet()
+            if (!next.add(id)) next.remove(id)
+            state.copy(selectedTrashIds = next)
+        }
+    }
+
+    fun toggleSelectAllTrash() {
+        _uiState.update { state ->
+            val allIds = state.trashItems.map { it.id }.toSet()
+            val next = if (allIds.isNotEmpty() && state.selectedTrashIds.size == allIds.size) {
+                emptySet()
+            } else {
+                allIds
+            }
+            state.copy(selectedTrashIds = next)
+        }
+    }
+
+    fun clearTrashSelection() {
+        _uiState.update { it.copy(selectedTrashIds = emptySet()) }
+    }
+
+    fun restoreSelectedTrash() {
+        val state = _uiState.value
+        val targets = state.trashItems.filter { it.id in state.selectedTrashIds }
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    trashItems = it.trashItems.filterNot { item -> item.id in it.selectedTrashIds },
+                    selectedTrashIds = emptySet()
+                )
+            }
+            var restored = 0
+            targets.forEach { item ->
+                if (fileRepository.restoreTrashItem(item) is AppResult.Success) restored++
+            }
+            if (restored > 0) _messages.emit("$restored item(s) restored")
+            loadActiveTab()
+        }
+    }
+
+    fun deleteSelectedTrashPermanently() {
+        val state = _uiState.value
+        val targets = state.trashItems.filter { it.id in state.selectedTrashIds }
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    trashItems = it.trashItems.filterNot { item -> item.id in it.selectedTrashIds },
+                    selectedTrashIds = emptySet()
+                )
+            }
+            var deleted = 0
+            targets.forEach { item ->
+                if (fileRepository.deleteTrashPermanently(item) is AppResult.Success) deleted++
+            }
+            if (deleted > 0) _messages.emit("$deleted item(s) deleted permanently")
+            loadActiveTab()
         }
     }
 
@@ -598,11 +666,13 @@ class ExplorerViewModel(
 
     fun selectAll() {
         val items = (_uiState.value.filesState as? UiState.Success)?.data ?: return
-        _uiState.update {
-            it.copy(
-                selectedPaths = items.map { item -> item.path }.toSet(),
-                selectionAnchorPath = items.lastOrNull()?.path
-            )
+        _uiState.update { state ->
+            val allPaths = items.map { it.path }.toSet()
+            if (allPaths.isNotEmpty() && state.selectedPaths.size == allPaths.size) {
+                state.copy(selectedPaths = emptySet(), selectionAnchorPath = null)
+            } else {
+                state.copy(selectedPaths = allPaths, selectionAnchorPath = items.lastOrNull()?.path)
+            }
         }
     }
 
@@ -1112,7 +1182,9 @@ class ExplorerViewModel(
 
     fun selectAllVault() {
         _uiState.update { state ->
-            state.copy(selectedVaultIds = state.vaultItems.map { it.id }.toSet())
+            val allIds = state.vaultItems.map { it.id }.toSet()
+            val next = if (allIds.isNotEmpty() && state.selectedVaultIds.size == allIds.size) emptySet() else allIds
+            state.copy(selectedVaultIds = next)
         }
     }
 
