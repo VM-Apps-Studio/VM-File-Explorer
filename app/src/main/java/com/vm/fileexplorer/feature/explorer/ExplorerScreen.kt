@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -103,7 +102,6 @@ import com.vm.fileexplorer.core.ui.components.VmAutoFitText
 import com.vm.fileexplorer.core.ui.components.VmDropdownMenu
 import com.vm.fileexplorer.core.ui.components.VmDropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
@@ -145,6 +143,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -1348,9 +1347,8 @@ fun ExplorerScreen(
         ) {
             Surface(
                 shape = VmShapes.large,
-                color = colors.surfaceVariant.copy(alpha = 0.96f),
-                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.35f)),
-                shadowElevation = 2.dp
+                color = colors.surfaceVariant,
+                shadowElevation = 3.dp
             ) {
                 Text(
                     text = state.transientMoveNotice.orEmpty(),
@@ -1374,7 +1372,6 @@ fun ExplorerScreen(
             Surface(
                 shape = VmShapes.medium,
                 color = colors.surface,
-                border = BorderStroke(VmDimens.borderWidth, colors.outline),
                 shadowElevation = 4.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1919,8 +1916,7 @@ private fun FilePaneBody(
                     val badgeColor = if (isReorderMode) colors.warning else colors.primary
                     Surface(
                         shape = CircleShape,
-                        color = badgeColor.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.45f)),
+                        color = badgeColor.copy(alpha = 0.22f),
                         modifier = Modifier.offset {
                             val rightSideX = localPos.x + 36.dp.toPx()
                             val leftSideX = localPos.x - 72.dp.toPx()
@@ -2431,26 +2427,29 @@ private fun ColorFilterBar(
             horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            item {
-                FilterChip(
-                    selected = typeFilter == ColorItemTypeFilter.ALL,
-                    onClick = { onSelectType(ColorItemTypeFilter.ALL) },
-                    label = { Text(stringResource(R.string.color_filter_all)) }
+            items(
+                listOf(
+                    ColorItemTypeFilter.ALL to R.string.color_filter_all,
+                    ColorItemTypeFilter.FOLDERS to R.string.color_filter_folders,
+                    ColorItemTypeFilter.FILES to R.string.color_filter_files
                 )
-            }
-            item {
-                FilterChip(
-                    selected = typeFilter == ColorItemTypeFilter.FOLDERS,
-                    onClick = { onSelectType(ColorItemTypeFilter.FOLDERS) },
-                    label = { Text(stringResource(R.string.color_filter_folders)) }
-                )
-            }
-            item {
-                FilterChip(
-                    selected = typeFilter == ColorItemTypeFilter.FILES,
-                    onClick = { onSelectType(ColorItemTypeFilter.FILES) },
-                    label = { Text(stringResource(R.string.color_filter_files)) }
-                )
+            ) { (filterOpt, labelRes) ->
+                val isSelected = typeFilter == filterOpt
+                Surface(
+                    shape = CircleShape,
+                    color = if (isSelected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant.copy(alpha = 0.72f),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onSelectType(filterOpt) }
+                ) {
+                    VmAutoFitText(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) colors.primary else colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
             items(activeColorPairs, key = { it.first }) { (colorId, hex) ->
                 val isSelected = colorId in selectedColorFilters

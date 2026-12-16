@@ -299,10 +299,9 @@ fun FileGridTile(
                 else -> colors.surface
             }
         ),
-        border = BorderStroke(
-            width = VmDimens.borderWidth,
-            color = if (dropTargetHighlighted) colors.primary else colors.outline
-        )
+        border = if (dropTargetHighlighted) {
+            BorderStroke(width = 1.5.dp, color = colors.primary)
+        } else null
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             if (isPinned) {

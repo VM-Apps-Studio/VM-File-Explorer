@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -35,8 +36,7 @@ import com.vm.fileexplorer.core.ui.components.VmDropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import com.vm.fileexplorer.core.ui.components.VmSegmentedControl
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -213,46 +213,15 @@ fun AppsManagerScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
-                                    val chipColors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = colors.primary.copy(alpha = 0.14f),
-                                        selectedLabelColor = colors.primary
-                                    )
-                                    FilterChip(
-                                        selected = state.sortOption == AppSortOption.NAME,
-                                        onClick = { viewModel.selectSort(AppSortOption.NAME) },
-                                        label = {
-                                            Text(
-                                                text = stringResource(R.string.apps_sort_name),
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        },
-                                        colors = chipColors,
-                                        border = FilterChipDefaults.filterChipBorder(
-                                            enabled = true,
-                                            selected = state.sortOption == AppSortOption.NAME,
-                                            borderColor = colors.outline.copy(alpha = 0.4f),
-                                            selectedBorderColor = colors.primary.copy(alpha = 0.45f)
-                                        )
-                                    )
-                                    FilterChip(
-                                        selected = state.sortOption == AppSortOption.SIZE_DESC,
-                                        onClick = { viewModel.selectSort(AppSortOption.SIZE_DESC) },
-                                        label = {
-                                            Text(
-                                                text = stringResource(R.string.apps_sort_size),
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        },
-                                        colors = chipColors,
-                                        border = FilterChipDefaults.filterChipBorder(
-                                            enabled = true,
-                                            selected = state.sortOption == AppSortOption.SIZE_DESC,
-                                            borderColor = colors.outline.copy(alpha = 0.4f),
-                                            selectedBorderColor = colors.primary.copy(alpha = 0.45f)
-                                        )
-                                    )
-                                }
+                                VmSegmentedControl(
+                                    options = listOf(AppSortOption.NAME, AppSortOption.SIZE_DESC),
+                                    selectedOption = state.sortOption,
+                                    onOptionSelected = { viewModel.selectSort(it) },
+                                    labelProvider = { opt ->
+                                        stringResource(if (opt == AppSortOption.NAME) R.string.apps_sort_name else R.string.apps_sort_size)
+                                    },
+                                    modifier = Modifier.width(156.dp)
+                                )
                             }
 
                             if (filtered.isEmpty()) {

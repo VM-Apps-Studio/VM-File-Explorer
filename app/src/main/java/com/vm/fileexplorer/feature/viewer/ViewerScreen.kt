@@ -48,7 +48,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.vm.fileexplorer.core.ui.components.VmSegmentedControl
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -541,23 +541,17 @@ private fun TextEditorViewerContent(
         }
 
         if (textData.isMarkdown && !isEditing) {
-            Row(
+            VmSegmentedControl(
+                options = listOf(true, false),
+                selectedOption = showMdPreview,
+                onOptionSelected = onToggleMdPreview,
+                labelProvider = { isPreview ->
+                    stringResource(if (isPreview) R.string.viewer_md_preview else R.string.viewer_md_source)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = VmDimens.space3, vertical = VmDimens.space1),
-                horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)
-            ) {
-                FilterChip(
-                    selected = showMdPreview,
-                    onClick = { onToggleMdPreview(true) },
-                    label = { Text(stringResource(R.string.viewer_md_preview)) }
-                )
-                FilterChip(
-                    selected = !showMdPreview,
-                    onClick = { onToggleMdPreview(false) },
-                    label = { Text(stringResource(R.string.viewer_md_source)) }
-                )
-            }
+                    .padding(horizontal = VmDimens.space3, vertical = VmDimens.space1)
+            )
         }
 
         if (showFindBar && !isEditing) {
