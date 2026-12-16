@@ -71,6 +71,7 @@ import com.vm.fileexplorer.core.ui.components.VmSegmentedControl
 import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
+import com.vm.fileexplorer.core.ui.theme.TimeFormatOption
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.TextSizeOption
 import com.vm.fileexplorer.core.ui.theme.ThemeMode
@@ -306,6 +307,27 @@ fun AppearanceScreen(
                             options = languages,
                             selectedOption = languages.first { it.first == prefs.language },
                             onOptionSelected = { viewModel.onLanguageSelected(it.first) },
+                            labelProvider = { stringResource(it.second) }
+                        )
+                    }
+
+                    GroupDivider()
+
+                    Column(modifier = Modifier.padding(VmDimens.cardPadding)) {
+                        Text(
+                            text = stringResource(R.string.appearance_section_time_format),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(VmDimens.space3))
+                        val timeFormats = listOf(
+                            TimeFormatOption.HOUR_12 to R.string.time_format_12h,
+                            TimeFormatOption.HOUR_24 to R.string.time_format_24h
+                        )
+                        VmSegmentedControl(
+                            options = timeFormats,
+                            selectedOption = timeFormats.first { it.first == prefs.timeFormat },
+                            onOptionSelected = { viewModel.onTimeFormatSelected(it.first) },
                             labelProvider = { stringResource(it.second) }
                         )
                     }

@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -752,9 +753,13 @@ class ExplorerViewModel(
     fun pullToRefresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
-            refreshAllPanes(silent = true)
-            loadJob?.join()
-            _uiState.update { it.copy(isRefreshing = false) }
+            try {
+                refreshAllPanes(silent = true)
+                withTimeoutOrNull(5_000L) { loadJob?.join() }
+                delay(220L)
+            } finally {
+                _uiState.update { it.copy(isRefreshing = false) }
+            }
         }
     }
 

@@ -11,6 +11,7 @@ import org.json.JSONArray
 import androidx.datastore.preferences.preferencesDataStore
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
+import com.vm.fileexplorer.core.ui.theme.TimeFormatOption
 import com.vm.fileexplorer.core.ui.theme.TextSizeOption
 import com.vm.fileexplorer.core.ui.theme.ThemeMode
 import com.vm.fileexplorer.core.ui.theme.ThemePreferences
@@ -45,6 +46,7 @@ class ThemePreferencesDataStore(private val context: Context) {
         val AMOLED = booleanPreferencesKey("amoled_enabled")
         val TEXT_SIZE = stringPreferencesKey("text_size")
         val LANGUAGE = stringPreferencesKey("app_language")
+        val TIME_FORMAT = stringPreferencesKey("time_format")
         val APP_LOCK_HASH = stringPreferencesKey("app_lock_pin_hash")
         val PRIVACY_PIN_HASH = stringPreferencesKey("privacy_pin_hash")
         val VIEW_MODE = stringPreferencesKey("explorer_view_mode")
@@ -83,6 +85,10 @@ class ThemePreferencesDataStore(private val context: Context) {
 
     suspend fun setLanguage(language: AppLanguage) {
         context.themeDataStore.edit { it[Keys.LANGUAGE] = language.name }
+    }
+
+    suspend fun setTimeFormat(option: TimeFormatOption) {
+        context.themeDataStore.edit { it[Keys.TIME_FORMAT] = option.name }
     }
 
     suspend fun setAppLockPin(pin: String?) {
@@ -292,6 +298,8 @@ class ThemePreferencesDataStore(private val context: Context) {
             ?: TextSizeOption.DEFAULT
         val language = this[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
             ?: AppLanguage.SYSTEM
+        val timeFormat = this[Keys.TIME_FORMAT]?.let { runCatching { TimeFormatOption.valueOf(it) }.getOrNull() }
+            ?: TimeFormatOption.HOUR_12
         val appLockPinHash = this[Keys.APP_LOCK_HASH].orEmpty()
         val privacyPinHash = this[Keys.PRIVACY_PIN_HASH].orEmpty()
         return ThemePreferences(
@@ -300,6 +308,7 @@ class ThemePreferencesDataStore(private val context: Context) {
             amoled = amoled,
             textSize = textSize,
             language = language,
+            timeFormat = timeFormat,
             appLockPinHash = appLockPinHash,
             privacyPinHash = privacyPinHash
         )

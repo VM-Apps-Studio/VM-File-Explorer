@@ -2,6 +2,7 @@ package com.vm.fileexplorer.data.repository
 
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
+import com.vm.fileexplorer.core.ui.theme.TimeFormatOption
 import com.vm.fileexplorer.core.ui.theme.TextSizeOption
 import com.vm.fileexplorer.core.ui.theme.ThemeMode
 import com.vm.fileexplorer.core.ui.theme.ThemePreferences
@@ -33,6 +34,7 @@ class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
     suspend fun setAmoled(enabled: Boolean) = dataStore.setAmoled(enabled)
     suspend fun setTextSize(option: TextSizeOption) = dataStore.setTextSize(option)
     suspend fun setLanguage(language: AppLanguage) = dataStore.setLanguage(language)
+    suspend fun setTimeFormat(option: TimeFormatOption) = dataStore.setTimeFormat(option)
     suspend fun setAppLockPin(pin: String?) = dataStore.setAppLockPin(pin)
     suspend fun setPrivacyPin(pin: String?) = dataStore.setPrivacyPin(pin)
     suspend fun setFolderColor(path: String, colorId: String?) = dataStore.setFolderColor(path, colorId)

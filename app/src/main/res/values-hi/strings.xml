@@ -432,4 +432,7 @@
     <string name="documents_provider_summary">आंतरिक स्टोरेज • सबसे नया पहले</string>
     <string name="documents_provider_downloads_title">डाउनलोड्स (VM)</string>
     <string name="documents_provider_downloads_summary">सीधा डाउनलोड फ़ोल्डर • सबसे नया पहले</string>
+    <string name="appearance_section_time_format">समय प्रारूप</string>
+    <string name="time_format_12h">12 घंटे (AM/PM)</string>
+    <string name="time_format_24h">24 घंटे</string>
 </resources>

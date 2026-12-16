@@ -30,9 +30,13 @@ object FileFormatters {
         return String.format(Locale.US, "%.2f GB", gb)
     }
 
+    @Volatile
+    var use24Hour: Boolean = false
+
     fun formatDate(epochMs: Long): String {
         if (epochMs <= 0L) return ""
-        val sdf = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault())
+        val pattern = if (use24Hour) "dd MMM yyyy, HH:mm" else "dd MMM yyyy, hh:mm a"
+        val sdf = SimpleDateFormat(pattern, Locale.US)
         return sdf.format(Date(epochMs))
     }
 

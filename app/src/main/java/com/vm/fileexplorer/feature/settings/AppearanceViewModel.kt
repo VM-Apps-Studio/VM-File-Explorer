@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
+import com.vm.fileexplorer.core.ui.theme.TimeFormatOption
 import com.vm.fileexplorer.core.ui.theme.TextSizeOption
 import com.vm.fileexplorer.core.ui.theme.ThemeMode
 import com.vm.fileexplorer.core.ui.theme.ThemePreferences
@@ -43,6 +44,10 @@ class AppearanceViewModel(
 
     fun onLanguageSelected(language: AppLanguage) {
         viewModelScope.launch { repository.setLanguage(language) }
+    }
+
+    fun onTimeFormatSelected(option: TimeFormatOption) {
+        viewModelScope.launch { repository.setTimeFormat(option) }
     }
 
     fun onSetAppLockPin(pin: String?) {

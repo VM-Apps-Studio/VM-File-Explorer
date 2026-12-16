@@ -432,4 +432,7 @@
     <string name="documents_provider_summary">Internal Storage • Newest First</string>
     <string name="documents_provider_downloads_title">Downloads (VM)</string>
     <string name="documents_provider_downloads_summary">Direct Download Folder • Newest First</string>
+    <string name="appearance_section_time_format">Time Format</string>
+    <string name="time_format_12h">12 Hour (AM/PM)</string>
+    <string name="time_format_24h">24 Hour</string>
 </resources>

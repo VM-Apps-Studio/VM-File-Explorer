@@ -14,6 +14,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.vm.fileexplorer.core.ui.components.FileFormatters
+
+enum class TimeFormatOption { HOUR_12, HOUR_24 }
 
 enum class AppLanguage(val tag: String?) {
     SYSTEM(null),
@@ -28,6 +31,7 @@ data class ThemePreferences(
     val amoled: Boolean = false,
     val textSize: TextSizeOption = TextSizeOption.DEFAULT,
     val language: AppLanguage = AppLanguage.SYSTEM,
+    val timeFormat: TimeFormatOption = TimeFormatOption.HOUR_12,
     val appLockPinHash: String = "",
     val privacyPinHash: String = ""
 ) {
@@ -126,6 +130,8 @@ fun VmFileExplorerTheme(
             }
         }
     }
+
+    FileFormatters.use24Hour = (preferences.timeFormat == TimeFormatOption.HOUR_24)
 
     val locales = LocalConfiguration.current.locales
     val isDevanagari = !locales.isEmpty && locales[0].language == "hi"
