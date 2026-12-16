@@ -1,15 +1,14 @@
 package com.vm.fileexplorer.feature.tools
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,15 +21,15 @@ import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -92,7 +91,7 @@ fun WifiShareScreen(
                     IconButtonBack(onBack = onBack)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.surface,
+                    containerColor = colors.background,
                     titleContentColor = colors.textPrimary,
                     navigationIconContentColor = colors.textPrimary
                 )
@@ -103,6 +102,7 @@ fun WifiShareScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .navigationBarsPadding()
                 .padding(VmDimens.space5),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -111,7 +111,10 @@ fun WifiShareScreen(
                 modifier = Modifier
                     .size(VmDimens.space12 * 1.8f)
                     .clip(CircleShape)
-                    .background(if (isRunning) colors.surfaceVariant else colors.surfaceVariant),
+                    .background(
+                        if (isRunning) colors.primary.copy(alpha = 0.14f)
+                        else colors.surfaceVariant
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -137,11 +140,10 @@ fun WifiShareScreen(
             )
 
             Spacer(modifier = Modifier.height(VmDimens.space5))
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = VmShapes.medium,
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(VmDimens.borderWidth, colors.outline)
+                color = colors.surface
             ) {
                 Column(
                     modifier = Modifier
@@ -191,6 +193,7 @@ fun WifiShareScreen(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isRunning) colors.error else colors.primary
                 ),
+                shape = VmShapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(VmDimens.buttonHeight)
@@ -208,7 +211,7 @@ fun WifiShareScreen(
 
 @Composable
 private fun IconButtonBack(onBack: () -> Unit) {
-    androidx.compose.material3.IconButton(onClick = onBack) {
+    IconButton(onClick = onBack) {
         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.nav_back))
     }
 }

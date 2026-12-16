@@ -41,10 +41,12 @@ data class LeftoverInfo(
 )
 
 enum class AppFilterTab { USER, SYSTEM }
+enum class AppSortOption { NAME, SIZE_DESC }
 
 data class AppsManagerUiState(
     val appsState: UiState<List<InstalledAppItem>> = UiState.Loading,
     val selectedTab: AppFilterTab = AppFilterTab.USER,
+    val sortOption: AppSortOption = AppSortOption.NAME,
     val searchQuery: String = "",
     val isRefreshing: Boolean = false,
     val pendingLeftover: LeftoverInfo? = null
@@ -55,10 +57,17 @@ data class AppsManagerUiState(
             if (selectedTab == AppFilterTab.USER) !it.isSystemApp else it.isSystemApp
         }
         val q = searchQuery.trim()
-        if (q.isEmpty()) return tabFiltered
-        return tabFiltered.filter {
-            it.appName.contains(q, ignoreCase = true) ||
-                it.packageName.contains(q, ignoreCase = true)
+        val searched = if (q.isEmpty()) {
+            tabFiltered
+        } else {
+            tabFiltered.filter {
+                it.appName.contains(q, ignoreCase = true) ||
+                    it.packageName.contains(q, ignoreCase = true)
+            }
+        }
+        return when (sortOption) {
+            AppSortOption.NAME -> searched.sortedBy { it.appName.lowercase() }
+            AppSortOption.SIZE_DESC -> searched.sortedByDescending { it.apkSizeBytes }
         }
     }
 }
@@ -215,6 +224,10 @@ class AppsManagerViewModel(
 
     fun selectTab(tab: AppFilterTab) {
         _uiState.update { it.copy(selectedTab = tab) }
+    }
+
+    fun selectSort(option: AppSortOption) {
+        _uiState.update { it.copy(sortOption = option) }
     }
 
     fun updateSearch(query: String) {

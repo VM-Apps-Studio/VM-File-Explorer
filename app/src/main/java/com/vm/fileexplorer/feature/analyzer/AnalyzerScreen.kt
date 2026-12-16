@@ -1,7 +1,8 @@
 package com.vm.fileexplorer.feature.analyzer
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,20 +10,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -31,7 +35,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.common.UiState
@@ -75,7 +83,7 @@ fun AnalyzerScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.surface,
+                    containerColor = colors.background,
                     titleContentColor = colors.textPrimary,
                     navigationIconContentColor = colors.textPrimary,
                     actionIconContentColor = colors.textPrimary
@@ -102,33 +110,57 @@ fun AnalyzerScreen(
                     val usedFraction = if (data.totalBytes > 0L) {
                         (data.usedBytes.toFloat() / data.totalBytes).coerceIn(0f, 1f)
                     } else 0f
+                    val usedPercent = (usedFraction * 100).toInt()
 
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = VmDimens.screenHorizontal, vertical = VmDimens.space4),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding(),
+                        contentPadding = PaddingValues(
+                            start = VmDimens.screenHorizontal,
+                            end = VmDimens.screenHorizontal,
+                            top = VmDimens.space2,
+                            bottom = VmDimens.space6
+                        ),
                         verticalArrangement = Arrangement.spacedBy(VmDimens.space4),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         item {
-                            Card(
+                            Surface(
                                 modifier = Modifier
                                     .widthIn(max = VmDimens.maxContentWidth)
                                     .fillMaxWidth(),
                                 shape = VmShapes.medium,
-                                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(VmDimens.borderWidth, colors.outline)
+                                color = colors.surface
                             ) {
                                 Column(modifier = Modifier.padding(VmDimens.cardPadding)) {
-                                    Text(
-                                        text = stringResource(R.string.analyzer_overview_title),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = colors.textPrimary
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.analyzer_overview_title),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = colors.textPrimary
+                                        )
+                                        Text(
+                                            text = "$usedPercent%",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.primary
+                                        )
+                                    }
                                     Spacer(modifier = Modifier.height(VmDimens.space3))
                                     LinearProgressIndicator(
                                         progress = { usedFraction },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        color = colors.primary
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(8.dp)
+                                            .clip(CircleShape),
+                                        color = colors.primary,
+                                        trackColor = colors.surfaceVariant,
+                                        strokeCap = StrokeCap.Round
                                     )
                                     Spacer(modifier = Modifier.height(VmDimens.space2))
                                     Text(
@@ -137,7 +169,7 @@ fun AnalyzerScreen(
                                             FileFormatters.formatBytes(data.usedBytes),
                                             FileFormatters.formatBytes(data.totalBytes)
                                         ),
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary
                                     )
                                 }
@@ -147,56 +179,78 @@ fun AnalyzerScreen(
                         item {
                             Text(
                                 text = stringResource(R.string.analyzer_categories_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = colors.textPrimary,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.primary,
                                 modifier = Modifier
                                     .widthIn(max = VmDimens.maxContentWidth)
                                     .fillMaxWidth()
+                                    .padding(start = VmDimens.space2)
                             )
                         }
 
-                        items(data.categories, key = { it.category.name }) { stat ->
-                            val label = stringResource(categoryLabelRes(stat.category))
-                            Card(
+                        item {
+                            Surface(
                                 modifier = Modifier
                                     .widthIn(max = VmDimens.maxContentWidth)
                                     .fillMaxWidth(),
                                 shape = VmShapes.medium,
-                                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(VmDimens.borderWidth, colors.outline)
+                                color = colors.surface
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(VmDimens.cardPadding),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
-                                ) {
-                                    Icon(
-                                        imageVector = FileFormatters.iconForCategory(stat.category),
-                                        contentDescription = null,
-                                        tint = colors.primary
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = colors.textPrimary
-                                        )
-                                        Text(
-                                            text = stringResource(
-                                                R.string.folder_items_count,
-                                                FileFormatters.formatIndianCount(stat.fileCount)
-                                            ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.textSecondary
-                                        )
+                                Column {
+                                    data.categories.forEachIndexed { index, stat ->
+                                        val label = stringResource(categoryLabelRes(stat.category))
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = VmDimens.cardPadding, vertical = VmDimens.space3),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .clip(CircleShape)
+                                                    .background(colors.primary.copy(alpha = 0.12f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = FileFormatters.iconForCategory(stat.category),
+                                                    contentDescription = null,
+                                                    tint = colors.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = colors.textPrimary
+                                                )
+                                                Text(
+                                                    text = stringResource(
+                                                        R.string.folder_items_count,
+                                                        FileFormatters.formatIndianCount(stat.fileCount)
+                                                    ),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = colors.textSecondary
+                                                )
+                                            }
+                                            Text(
+                                                text = FileFormatters.formatBytes(stat.bytes),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colors.textPrimary
+                                            )
+                                        }
+                                        if (index < data.categories.lastIndex) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(start = 64.dp, end = VmDimens.cardPadding),
+                                                thickness = 0.5.dp,
+                                                color = colors.outline.copy(alpha = 0.35f)
+                                            )
+                                        }
                                     }
-                                    Text(
-                                        text = FileFormatters.formatBytes(stat.bytes),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = colors.textPrimary
-                                    )
                                 }
                             }
                         }
@@ -204,11 +258,12 @@ fun AnalyzerScreen(
                         item {
                             Text(
                                 text = stringResource(R.string.analyzer_large_files_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = colors.textPrimary,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.primary,
                                 modifier = Modifier
                                     .widthIn(max = VmDimens.maxContentWidth)
                                     .fillMaxWidth()
+                                    .padding(start = VmDimens.space2)
                             )
                         }
 
@@ -221,6 +276,7 @@ fun AnalyzerScreen(
                                     modifier = Modifier
                                         .widthIn(max = VmDimens.maxContentWidth)
                                         .fillMaxWidth()
+                                        .padding(start = VmDimens.space2)
                                 )
                             }
                         } else {

@@ -394,4 +394,7 @@
     <string name="settings_category_appearance">दिखावट (Appearance)</string>
     <string name="settings_category_display">डिस्प्ले और भाषा</string>
     <string name="settings_category_security">सुरक्षा (Security)</string>
+    <string name="apps_sort_name">नाम</string>
+    <string name="apps_sort_size">सबसे बड़ा</string>
+    <string name="apps_summary_badge">%1$d ऐप्स • %2$s</string>
 </resources>

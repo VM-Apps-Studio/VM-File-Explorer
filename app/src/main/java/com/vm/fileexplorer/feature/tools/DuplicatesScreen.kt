@@ -1,33 +1,25 @@
 package com.vm.fileexplorer.feature.tools
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FileCopy
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,9 +28,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,15 +41,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.common.UiState
 import com.vm.fileexplorer.core.ui.components.EmptyStateView
-import com.vm.fileexplorer.core.ui.components.FileTypeIconBadge
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
+import com.vm.fileexplorer.core.ui.components.FileTypeIconBadge
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
@@ -90,9 +85,8 @@ fun DuplicatesScreen(
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.nav_back))
                     }
                 },
-
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.surface,
+                    containerColor = colors.background,
                     titleContentColor = colors.textPrimary,
                     navigationIconContentColor = colors.textPrimary,
                     actionIconContentColor = colors.textPrimary
@@ -121,13 +115,12 @@ fun DuplicatesScreen(
                     val groups = s.data
                     val totalReclaimable = groups.sumOf { it.reclaimableBytes }
                     Column(modifier = Modifier.fillMaxSize()) {
-                        Card(
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(VmDimens.space3),
+                                .padding(horizontal = VmDimens.space3, vertical = VmDimens.space2),
                             shape = VmShapes.medium,
-                            colors = CardDefaults.cardColors(containerColor = colors.surface),
-                            border = BorderStroke(VmDimens.borderWidth, colors.outline)
+                            color = colors.surface
                         ) {
                             Column(
                                 modifier = Modifier
@@ -192,10 +185,13 @@ fun DuplicatesScreen(
                         }
 
                         LazyColumn(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .navigationBarsPadding(),
                             contentPadding = PaddingValues(
                                 start = VmDimens.space3,
                                 end = VmDimens.space3,
+                                top = VmDimens.space1,
                                 bottom = VmDimens.space6
                             ),
                             verticalArrangement = Arrangement.spacedBy(VmDimens.space3)
@@ -224,11 +220,10 @@ private fun DuplicateGroupCard(
     onOpenFile: (FileItem) -> Unit
 ) {
     val colors = LocalVmColors.current
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = VmShapes.medium,
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(VmDimens.borderWidth, colors.outline)
+        color = colors.surface
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -237,12 +232,15 @@ private fun DuplicateGroupCard(
                     group.files.size,
                     FileFormatters.formatBytes(group.sizeBytes)
                 ),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 color = colors.primary,
-                modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space2)
+                modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space2 + 2.dp)
             )
-            HorizontalDivider(color = colors.outline)
-            group.files.forEach { file ->
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = colors.outline.copy(alpha = 0.35f)
+            )
+            group.files.forEachIndexed { index, file ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -265,6 +263,7 @@ private fun DuplicateGroupCard(
                         Text(
                             text = file.name,
                             style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
                             color = colors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -277,6 +276,13 @@ private fun DuplicateGroupCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+                if (index < group.files.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 60.dp, end = VmDimens.space3),
+                        thickness = 0.5.dp,
+                        color = colors.outline.copy(alpha = 0.3f)
+                    )
                 }
             }
         }

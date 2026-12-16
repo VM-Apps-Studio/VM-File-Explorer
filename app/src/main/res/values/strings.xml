@@ -394,4 +394,7 @@
     <string name="settings_category_appearance">Appearance</string>
     <string name="settings_category_display">Display &amp; Language</string>
     <string name="settings_category_security">Security</string>
+    <string name="apps_sort_name">Name</string>
+    <string name="apps_sort_size">Largest</string>
+    <string name="apps_summary_badge">%1$d apps • %2$s</string>
 </resources>
