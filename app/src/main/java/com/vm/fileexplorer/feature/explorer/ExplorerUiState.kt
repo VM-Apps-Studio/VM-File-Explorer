@@ -20,7 +20,8 @@ data class VirtualGroup(
     val parentPath: String,
     val name: String,
     val itemPaths: List<String>,
-    val isExpanded: Boolean = false
+    val isExpanded: Boolean = false,
+    val colorId: String? = null
 )
 
 data class ExplorerTab(
@@ -51,6 +52,7 @@ sealed interface ExplorerDialog {
     data class CreateGroup(val paths: List<String>, val suggestedName: String) : ExplorerDialog
     data class RenameGroup(val group: VirtualGroup) : ExplorerDialog
     data class DeleteGroupConfirm(val group: VirtualGroup) : ExplorerDialog
+    data class GroupColorPicker(val group: VirtualGroup) : ExplorerDialog
     data class DeleteZipEntriesConfirm(val paths: List<String>) : ExplorerDialog
     data object EmptyTrashConfirm : ExplorerDialog
     data class ZipName(val paths: List<String>) : ExplorerDialog

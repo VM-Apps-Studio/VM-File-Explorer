@@ -1239,6 +1239,7 @@ fun ExplorerScreen(
                                 } else emptyList(),
                                 onToggleGroupExpand = viewModel::toggleVirtualGroupExpanded,
                                 onRenameGroup = { grp -> viewModel.showDialog(ExplorerDialog.RenameGroup(grp)) },
+                                onColorGroup = { grp -> viewModel.showDialog(ExplorerDialog.GroupColorPicker(grp)) },
                                 onUngroup = viewModel::ungroupVirtualGroup,
                                 onDeleteGroup = { grp -> viewModel.showDialog(ExplorerDialog.DeleteGroupConfirm(grp)) },
                                 emptyMessageRes = if (isColorFolders) R.string.color_folders_empty else R.string.state_empty_folder,
@@ -1460,6 +1461,12 @@ fun ExplorerScreen(
                 }
             }
         )
+        is ExplorerDialog.GroupColorPicker -> ItemColorPickerDialog(
+            selectedColorId = dlg.group.colorId,
+            recentCustomColors = state.folderColors.values.filter { it.startsWith("#") }.distinct(),
+            onSelectColor = { colorId -> viewModel.setVirtualGroupColor(dlg.group.id, colorId) },
+            onDismiss = viewModel::dismissDialog
+        )
         is ExplorerDialog.DeleteZipEntriesConfirm -> ConfirmActionDialog(
             title = stringResource(R.string.dialog_delete_title),
             body = stringResource(R.string.dialog_zip_delete_body, dlg.paths.size),
@@ -1541,6 +1548,7 @@ private fun FilePaneBody(
     virtualGroups: List<VirtualGroup> = emptyList(),
     onToggleGroupExpand: (String) -> Unit = {},
     onRenameGroup: (VirtualGroup) -> Unit = {},
+    onColorGroup: (VirtualGroup) -> Unit = {},
     onUngroup: (String) -> Unit = {},
     onDeleteGroup: (VirtualGroup) -> Unit = {},
     emptyMessageRes: Int = R.string.state_empty_folder,
@@ -1769,6 +1777,7 @@ private fun FilePaneBody(
                                     memberCount = members.size,
                                     onToggleExpand = { onToggleGroupExpand(group.id) },
                                     onRename = { onRenameGroup(group) },
+                                    onColor = { onColorGroup(group) },
                                     onUngroup = { onUngroup(group.id) },
                                     onDelete = { onDeleteGroup(group) }
                                 )
@@ -2351,15 +2360,19 @@ private fun VirtualGroupRow(
     memberCount: Int,
     onToggleExpand: () -> Unit,
     onRename: () -> Unit,
+    onColor: () -> Unit,
     onUngroup: () -> Unit,
     onDelete: () -> Unit
 ) {
     val colors = LocalVmColors.current
     var menuExpanded by remember { mutableStateOf(false) }
+    val customColor = group.colorId?.let { FolderColorOption.parseHex(it) }?.let { Color(it) }
+    val tintColor = customColor ?: colors.primary
+    val rowBg = customColor?.copy(alpha = 0.14f) ?: colors.surfaceVariant.copy(alpha = 0.55f)
 
     Surface(
         shape = VmShapes.medium,
-        color = colors.surfaceVariant.copy(alpha = 0.55f),
+        color = rowBg,
         modifier = Modifier
             .fillMaxWidth()
             .clip(VmShapes.medium)
@@ -2376,13 +2389,13 @@ private fun VirtualGroupRow(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(VmShapes.medium)
-                    .background(colors.primary.copy(alpha = 0.14f)),
+                    .background(tintColor.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.FolderCopy,
                     contentDescription = null,
-                    tint = colors.primary,
+                    tint = tintColor,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -2419,6 +2432,14 @@ private fun VirtualGroupRow(
                         onClick = {
                             menuExpanded = false
                             onRename()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.explorer_action_color)) },
+                        leadingIcon = { Icon(Icons.Outlined.Palette, null, tint = tintColor) },
+                        onClick = {
+                            menuExpanded = false
+                            onColor()
                         }
                     )
                     DropdownMenuItem(

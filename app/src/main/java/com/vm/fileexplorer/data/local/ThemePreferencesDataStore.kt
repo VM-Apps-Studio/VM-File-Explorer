@@ -236,6 +236,7 @@ class ThemePreferencesDataStore(private val context: Context) {
                     obj.put("name", g.name)
                     obj.put("itemPaths", JSONArray(g.itemPaths))
                     obj.put("isExpanded", g.isExpanded)
+                    if (g.colorId != null) obj.put("colorId", g.colorId)
                     arr.put(obj)
                 }
                 prefs[Keys.VIRTUAL_GROUPS] = arr.toString()
@@ -267,7 +268,8 @@ class ThemePreferencesDataStore(private val context: Context) {
                                 parentPath = parentPath,
                                 name = name,
                                 itemPaths = paths,
-                                isExpanded = obj.optBoolean("isExpanded", false)
+                                isExpanded = obj.optBoolean("isExpanded", false),
+                                colorId = obj.optString("colorId", "").ifEmpty { null }
                             )
                         )
                     }

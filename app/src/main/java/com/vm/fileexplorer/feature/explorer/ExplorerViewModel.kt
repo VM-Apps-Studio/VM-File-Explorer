@@ -1502,6 +1502,17 @@ class ExplorerViewModel(
         }
     }
 
+    fun setVirtualGroupColor(groupId: String, colorId: String?) {
+        val updated = _uiState.value.virtualGroups.map { g ->
+            if (g.id == groupId) g.copy(colorId = colorId) else g
+        }
+        _uiState.update { it.copy(virtualGroups = updated) }
+        viewModelScope.launch {
+            dismissDialog()
+            preferencesRepository.saveVirtualGroups(updated)
+        }
+    }
+
     fun ungroupVirtualGroup(groupId: String) {
         val updated = _uiState.value.virtualGroups.filterNot { it.id == groupId }
         _uiState.update { it.copy(virtualGroups = updated) }

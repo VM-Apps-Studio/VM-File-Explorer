@@ -57,11 +57,7 @@ fun VmNavHost(
                 onOpenApps = { navController.navigate(VmRoutes.APPS_MANAGER) },
                 onOpenWifiShare = { navController.navigate(VmRoutes.WIFI_SHARE) },
                 onOpenAppearance = { navController.navigate(VmRoutes.APPEARANCE) },
-                onOpenGallery = if (BuildConfig.DEBUG) {
-                    { navController.navigate(VmRoutes.COMPONENT_GALLERY) }
-                } else {
-                    null
-                }
+                onOpenGallery = null
             )
         }
         composable(
