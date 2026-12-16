@@ -232,30 +232,12 @@ fun ZipCreateDialog(
                     style = MaterialTheme.typography.labelLarge,
                     color = LocalVmColors.current.textSecondary
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ArchiveFormatOption.entries.forEach { format ->
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { selectedFormat = format },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selectedFormat == format,
-                                onClick = { selectedFormat = format }
-                            )
-                            Text(
-                                text = format.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
+                VmSegmentedControl(
+                    options = ArchiveFormatOption.entries,
+                    selectedOption = selectedFormat,
+                    onOptionSelected = { selectedFormat = it },
+                    labelProvider = { it.label }
+                )
                 VmSoftTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -1066,28 +1048,50 @@ fun PasteConflictDialog(
                 )
                 Spacer(modifier = Modifier.height(VmDimens.space1))
                 options.forEach { (res, titleRes, descRes) ->
-                    Row(
+                    val isSel = selected == res
+                    Surface(
+                        shape = VmShapes.medium,
+                        color = if (isSel) colors.primary.copy(alpha = 0.14f) else colors.surfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(VmShapes.medium)
                             .clickable { selected = res }
-                            .padding(vertical = VmDimens.space1),
-                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(
-                            selected = selected == res,
-                            onClick = { selected = res }
-                        )
-                        Column(modifier = Modifier.padding(start = VmDimens.space1)) {
-                            Text(
-                                text = stringResource(titleRes),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = stringResource(descRes),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = VmDimens.space3, vertical = VmDimens.space2 + 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(titleRes),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isSel) colors.primary else colors.textPrimary
+                                )
+                                Text(
+                                    text = stringResource(descRes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            if (isSel) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.primary),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = colors.onPrimary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

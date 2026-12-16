@@ -18,7 +18,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -255,10 +256,25 @@ private fun DuplicateGroupCard(
                         .padding(horizontal = VmDimens.space2, vertical = VmDimens.space2),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(
-                        checked = file.path in selectedPaths,
-                        onCheckedChange = { onToggleSelect(file.path) }
-                    )
+                    val isChecked = file.path in selectedPaths
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = VmDimens.space2)
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(if (isChecked) colors.primary else colors.surfaceVariant)
+                            .clickable { onToggleSelect(file.path) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isChecked) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                tint = colors.onPrimary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
                     FileTypeIconBadge(
                         fileName = file.name,
                         extension = file.extension,

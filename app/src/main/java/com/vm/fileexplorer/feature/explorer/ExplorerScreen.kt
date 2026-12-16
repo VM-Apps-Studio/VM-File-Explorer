@@ -99,8 +99,7 @@ import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vm.fileexplorer.core.ui.components.VmDropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -561,22 +560,22 @@ fun ExplorerScreen(
                                                     tint = colors.primary
                                                 )
                                             }
-                                            DropdownMenu(
+                                            VmDropdownMenu(
                                                 expanded = showPasteMenu,
                                                 onDismissRequest = { showPasteMenu = false }
                                             ) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.explorer_paste_count, clip.paths.size)) },
-                                                    leadingIcon = { Icon(Icons.Outlined.ContentPaste, null) },
+                                                VmDropdownMenuItem(
+                                                    text = stringResource(R.string.explorer_paste_count, clip.paths.size),
+                                                    icon = Icons.Outlined.ContentPaste,
                                                     onClick = {
                                                         showPasteMenu = false
                                                         if (isRealZipArchive) viewModel.addClipboardIntoCurrentZip()
                                                         else viewModel.pasteClipboard()
                                                     }
                                                 )
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.explorer_clear_clipboard)) },
-                                                    leadingIcon = { Icon(Icons.Outlined.Close, null) },
+                                                VmDropdownMenuItem(
+                                                    text = stringResource(R.string.explorer_clear_clipboard),
+                                                    icon = Icons.Outlined.Close,
                                                     onClick = {
                                                         showPasteMenu = false
                                                         viewModel.clearClipboard()
@@ -600,39 +599,39 @@ fun ExplorerScreen(
                                     IconButton(onClick = { showOverflowMenu = true }) {
                                         Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.explorer_more_cd))
                                     }
-                                    DropdownMenu(
+                                    VmDropdownMenu(
                                         expanded = showOverflowMenu,
                                         onDismissRequest = { showOverflowMenu = false }
                                     ) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.explorer_new_tab)) },
-                                            leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.explorer_new_tab),
+                                            icon = Icons.Outlined.Add,
                                             onClick = {
                                                 showOverflowMenu = false
                                                 viewModel.openNewTab()
                                             }
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.drawer_private_vault)) },
-                                            leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.drawer_private_vault),
+                                            icon = Icons.Outlined.Lock,
                                             onClick = {
                                                 showOverflowMenu = false
                                                 viewModel.requestOpenVault()
                                             }
                                         )
                                         if (!isVirtual) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.explorer_action_bookmark)) },
-                                                leadingIcon = { Icon(Icons.Outlined.BookmarkAdd, null) },
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.explorer_action_bookmark),
+                                                icon = Icons.Outlined.BookmarkAdd,
                                                 onClick = {
                                                     showOverflowMenu = false
                                                     viewModel.pinCurrentFolderBookmark()
                                                 }
                                             )
                                         }
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.action_open_settings)) },
-                                            leadingIcon = { Icon(Icons.Outlined.Settings, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.action_open_settings),
+                                            icon = Icons.Outlined.Settings,
                                             onClick = {
                                                 showOverflowMenu = false
                                                 onOpenAppearance()
@@ -663,22 +662,22 @@ fun ExplorerScreen(
                                         tint = colors.textSecondary
                                     )
                                 }
-                                DropdownMenu(
+                                VmDropdownMenu(
                                     expanded = showTabMenu,
                                     onDismissRequest = { showTabMenu = false }
                                 ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.explorer_new_tab)) },
-                                        leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                                    VmDropdownMenuItem(
+                                        text = stringResource(R.string.explorer_new_tab),
+                                        icon = Icons.Outlined.Add,
                                         onClick = {
                                             showTabMenu = false
                                             viewModel.openNewTab()
                                         }
                                     )
                                     if (state.tabs.size > 1) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.explorer_close_tab)) },
-                                            leadingIcon = { Icon(Icons.Outlined.Close, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.explorer_close_tab),
+                                            icon = Icons.Outlined.Close,
                                             onClick = {
                                                 showTabMenu = false
                                                 viewModel.closeTab(state.activeTabIndex)
@@ -830,14 +829,14 @@ fun ExplorerScreen(
                                     IconButton(onClick = { showSelectionMoreMenu = true }) {
                                         Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.explorer_more_cd))
                                     }
-                                    DropdownMenu(
+                                    VmDropdownMenu(
                                         expanded = showSelectionMoreMenu,
                                         onDismissRequest = { showSelectionMoreMenu = false }
                                     ) {
                                         if (hasFilesOnly) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.explorer_action_share)) },
-                                                leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.explorer_action_share),
+                                                icon = Icons.Outlined.Share,
                                                 onClick = {
                                                     showSelectionMoreMenu = false
                                                     FileShareHelper.shareFiles(context, state.selectedPaths.toList(), shareTitle)
@@ -846,27 +845,27 @@ fun ExplorerScreen(
                                             )
                                         }
                                         if (singleItem != null && !singleItem.isDirectory) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.explorer_action_open_with)) },
-                                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.explorer_action_open_with),
+                                                icon = Icons.AutoMirrored.Outlined.OpenInNew,
                                                 onClick = {
                                                     showSelectionMoreMenu = false
                                                     FileShareHelper.openWith(context, singleItem.path, openWithTitle)
                                                 }
                                             )
                                         }
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.explorer_action_zip)) },
-                                            leadingIcon = { Icon(Icons.Outlined.FolderZip, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.explorer_action_zip),
+                                            icon = Icons.Outlined.FolderZip,
                                             onClick = {
                                                 showSelectionMoreMenu = false
                                                 viewModel.showDialog(ExplorerDialog.ZipName(state.selectedPaths.toList()))
                                             }
                                         )
                                         if (isSingleArchive && singleItem != null) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.explorer_action_extract_archive)) },
-                                                leadingIcon = { Icon(Icons.Outlined.Unarchive, null) },
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.explorer_action_extract_archive),
+                                                icon = Icons.Outlined.Unarchive,
                                                 onClick = {
                                                     showSelectionMoreMenu = false
                                                     viewModel.extractZip(singleItem.path)
@@ -875,16 +874,12 @@ fun ExplorerScreen(
                                         }
                                         if (!isVirtual) {
                                             val allPinned = state.selectedPaths.all { it in state.pinnedPaths }
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        stringResource(
+                                            VmDropdownMenuItem(
+                                                text = stringResource(
                                                             if (allPinned) R.string.explorer_action_unpin
                                                             else R.string.explorer_action_pin
-                                                        )
-                                                    )
-                                                },
-                                                leadingIcon = { Icon(Icons.Outlined.PushPin, null) },
+                                                        ),
+                                                icon = Icons.Outlined.PushPin,
                                                 onClick = {
                                                     showSelectionMoreMenu = false
                                                     viewModel.togglePinPaths(state.selectedPaths.toList())
@@ -892,9 +887,9 @@ fun ExplorerScreen(
                                             )
                                         }
                                         if (singleItem != null) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.explorer_action_properties)) },
-                                                leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.explorer_action_properties),
+                                                icon = Icons.Outlined.Info,
                                                 onClick = {
                                                     showSelectionMoreMenu = false
                                                     viewModel.openProperties(singleItem)
@@ -902,9 +897,9 @@ fun ExplorerScreen(
                                             )
                                         }
                                         if (!isVirtual) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.group_create_action)) },
-                                                leadingIcon = { Icon(Icons.Outlined.FolderCopy, null) },
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.group_create_action),
+                                                icon = Icons.Outlined.FolderCopy,
                                                 onClick = {
                                                     showSelectionMoreMenu = false
                                                     viewModel.showDialog(
@@ -917,27 +912,28 @@ fun ExplorerScreen(
                                             )
                                             val currentGroups = state.virtualGroups.filter { it.parentPath == currentPath }
                                             currentGroups.take(3).forEach { grp ->
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.group_add_to_action, grp.name)) },
-                                                    leadingIcon = { Icon(Icons.Outlined.FolderCopy, null, tint = colors.primary) },
+                                                VmDropdownMenuItem(
+                                                    text = stringResource(R.string.group_add_to_action, grp.name),
+                                                    icon = Icons.Outlined.FolderCopy,
+                                                    tint = colors.primary,
                                                     onClick = {
                                                         showSelectionMoreMenu = false
                                                         viewModel.addPathsToVirtualGroup(grp.id, state.selectedPaths.toList())
                                                     }
                                                 )
                                             }
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.explorer_action_hide)) },
-                                                leadingIcon = { Icon(Icons.Outlined.VisibilityOff, null) },
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.explorer_action_hide),
+                                                icon = Icons.Outlined.VisibilityOff,
                                                 onClick = {
                                                     showSelectionMoreMenu = false
                                                     viewModel.requestHideItems(state.selectedPaths.toList())
                                                 }
                                             )
                                             if (allFolders && unlockedFolders.isNotEmpty()) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.explorer_action_lock_folder)) },
-                                                    leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                                                VmDropdownMenuItem(
+                                                    text = stringResource(R.string.explorer_action_lock_folder),
+                                                    icon = Icons.Outlined.Lock,
                                                     onClick = {
                                                         showSelectionMoreMenu = false
                                                         viewModel.requestLockFolders(unlockedFolders.map { it.path })
@@ -945,9 +941,9 @@ fun ExplorerScreen(
                                                 )
                                             }
                                             if (singleLockedFolder != null) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.explorer_action_unlock_folder)) },
-                                                    leadingIcon = { Icon(Icons.Outlined.LockOpen, null) },
+                                                VmDropdownMenuItem(
+                                                    text = stringResource(R.string.explorer_action_unlock_folder),
+                                                    icon = Icons.Outlined.LockOpen,
                                                     onClick = {
                                                         showSelectionMoreMenu = false
                                                         viewModel.requestLockedFolder(singleLockedFolder.path, singleLockedFolder.name)
@@ -1020,31 +1016,31 @@ fun ExplorerScreen(
                                     IconButton(onClick = { showCreateMenu = true }) {
                                         Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_item_cd))
                                     }
-                                    DropdownMenu(
+                                    VmDropdownMenu(
                                         expanded = showCreateMenu,
                                         onDismissRequest = { showCreateMenu = false }
                                     ) {
                                         if (!isVirtual) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.dialog_new_folder_title)) },
-                                                leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.dialog_new_folder_title),
+                                                icon = Icons.Outlined.CreateNewFolder,
                                                 onClick = {
                                                     showCreateMenu = false
                                                     viewModel.showDialog(ExplorerDialog.NewFolder)
                                                 }
                                             )
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.dialog_new_file_title)) },
-                                                leadingIcon = { Icon(Icons.Outlined.NoteAdd, null) },
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.dialog_new_file_title),
+                                                icon = Icons.Outlined.NoteAdd,
                                                 onClick = {
                                                     showCreateMenu = false
                                                     viewModel.showDialog(ExplorerDialog.NewFile)
                                                 }
                                             )
                                         }
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.explorer_new_tab)) },
-                                            leadingIcon = { Icon(Icons.Outlined.Add, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.explorer_new_tab),
+                                            icon = Icons.Outlined.Add,
                                             onClick = {
                                                 showCreateMenu = false
                                                 viewModel.openNewTab()
@@ -1068,46 +1064,46 @@ fun ExplorerScreen(
                                     IconButton(onClick = { showToolsMenu = true }) {
                                         Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.explorer_tools_cd))
                                     }
-                                    DropdownMenu(
+                                    VmDropdownMenu(
                                         expanded = showToolsMenu,
                                         onDismissRequest = { showToolsMenu = false }
                                     ) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.action_open_analyzer)) },
-                                            leadingIcon = { Icon(Icons.Outlined.Analytics, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.action_open_analyzer),
+                                            icon = Icons.Outlined.Analytics,
                                             onClick = {
                                                 showToolsMenu = false
                                                 onOpenAnalyzer()
                                             }
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.action_open_duplicates)) },
-                                            leadingIcon = { Icon(Icons.Outlined.FileCopy, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.action_open_duplicates),
+                                            icon = Icons.Outlined.FileCopy,
                                             onClick = {
                                                 showToolsMenu = false
                                                 onOpenDuplicates()
                                             }
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.action_open_apps)) },
-                                            leadingIcon = { Icon(Icons.Outlined.Apps, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.action_open_apps),
+                                            icon = Icons.Outlined.Apps,
                                             onClick = {
                                                 showToolsMenu = false
                                                 onOpenApps()
                                             }
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.action_open_wifi_share)) },
-                                            leadingIcon = { Icon(Icons.Outlined.Wifi, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.action_open_wifi_share),
+                                            icon = Icons.Outlined.Wifi,
                                             onClick = {
                                                 showToolsMenu = false
                                                 onOpenWifiShare()
                                             }
                                         )
                                         HorizontalDivider(color = colors.outline)
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.action_open_settings)) },
-                                            leadingIcon = { Icon(Icons.Outlined.Settings, null) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.action_open_settings),
+                                            icon = Icons.Outlined.Settings,
                                             onClick = {
                                                 showToolsMenu = false
                                                 onOpenAppearance()
@@ -2100,21 +2096,23 @@ private fun TrashPaneContent(
                                             tint = colors.textSecondary
                                         )
                                     }
-                                    DropdownMenu(
+                                    VmDropdownMenu(
                                         expanded = menuExpanded,
                                         onDismissRequest = { menuExpanded = false }
                                     ) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.trash_restore_action)) },
-                                            leadingIcon = { Icon(Icons.Outlined.RestoreFromTrash, null, tint = colors.primary) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.trash_restore_action),
+                                            icon = Icons.Outlined.RestoreFromTrash,
+                                            tint = colors.primary,
                                             onClick = {
                                                 menuExpanded = false
                                                 onRestore(item)
                                             }
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.dialog_delete_permanently), color = colors.error) },
-                                            leadingIcon = { Icon(Icons.Outlined.DeleteForever, null, tint = colors.error) },
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.dialog_delete_permanently),
+                                            icon = Icons.Outlined.DeleteForever,
+                                            isDestructive = true,
                                             onClick = {
                                                 menuExpanded = false
                                                 onDeleteForever(item)
@@ -2528,37 +2526,40 @@ private fun VirtualGroupRow(
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(Icons.Outlined.MoreVert, contentDescription = null, tint = colors.textSecondary)
                 }
-                DropdownMenu(
+                VmDropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false }
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.group_rename_action)) },
-                        leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, null) },
+                    VmDropdownMenuItem(
+                        text = stringResource(R.string.group_rename_action),
+                        icon = Icons.Outlined.DriveFileRenameOutline,
                         onClick = {
                             menuExpanded = false
                             onRename()
                         }
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.explorer_action_color)) },
-                        leadingIcon = { Icon(Icons.Outlined.Palette, null, tint = tintColor) },
+                    VmDropdownMenuItem(
+                        text = stringResource(R.string.explorer_action_color),
+                        icon = Icons.Outlined.Palette,
+                        tint = tintColor,
                         onClick = {
                             menuExpanded = false
                             onColor()
                         }
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.group_ungroup_action)) },
-                        leadingIcon = { Icon(Icons.Outlined.FolderCopy, null, tint = colors.primary) },
+                    VmDropdownMenuItem(
+                        text = stringResource(R.string.group_ungroup_action),
+                        icon = Icons.Outlined.FolderCopy,
+                        tint = colors.primary,
                         onClick = {
                             menuExpanded = false
                             onUngroup()
                         }
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.group_delete_action), color = colors.error) },
-                        leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = colors.error) },
+                    VmDropdownMenuItem(
+                        text = stringResource(R.string.group_delete_action),
+                        icon = Icons.Outlined.Delete,
+                        isDestructive = true,
                         onClick = {
                             menuExpanded = false
                             onDelete()

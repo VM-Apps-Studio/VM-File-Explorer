@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
+import com.vm.fileexplorer.core.ui.components.VmDropdownMenu
+import com.vm.fileexplorer.core.ui.components.VmDropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -422,38 +424,39 @@ private fun InstalledAppRow(
             IconButton(onClick = { menuExpanded = true }) {
                 Icon(Icons.Outlined.MoreVert, contentDescription = null, tint = colors.textSecondary)
             }
-            DropdownMenu(
+            VmDropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false }
             ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.apps_backup_apk)) },
-                    leadingIcon = { Icon(Icons.Outlined.Backup, contentDescription = null) },
+                VmDropdownMenuItem(
+                    text = stringResource(R.string.apps_backup_apk),
+                    icon = Icons.Outlined.Backup,
                     onClick = {
                         menuExpanded = false
                         onBackup()
                     }
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.explorer_action_share)) },
-                    leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                VmDropdownMenuItem(
+                    text = stringResource(R.string.explorer_action_share),
+                    icon = Icons.Outlined.Share,
                     onClick = {
                         menuExpanded = false
                         onShare()
                     }
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.apps_info)) },
-                    leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                VmDropdownMenuItem(
+                    text = stringResource(R.string.apps_info),
+                    icon = Icons.Outlined.Info,
                     onClick = {
                         menuExpanded = false
                         onAppInfo()
                     }
                 )
                 if (!app.isSystemApp) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.apps_uninstall)) },
-                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                    VmDropdownMenuItem(
+                        text = stringResource(R.string.apps_uninstall),
+                        icon = Icons.Outlined.DeleteOutline,
+                        isDestructive = true,
                         onClick = {
                             menuExpanded = false
                             onUninstall()
