@@ -788,12 +788,33 @@ class ExplorerViewModel(
         _uiState.update { it.copy(activeDialog = ExplorerDialog.None) }
     }
 
+    fun suggestedNewFolderName(): String {
+        val existing = ((_uiState.value.filesState as? UiState.Success)?.data.orEmpty())
+            .map { it.name.lowercase() }
+            .toSet()
+        if ("new folder" !in existing) return "New Folder"
+        var n = 2
+        while ("new folder ($n)" in existing) n++
+        return "New Folder ($n)"
+    }
+
+    fun suggestedNewFileName(): String {
+        val existing = ((_uiState.value.filesState as? UiState.Success)?.data.orEmpty())
+            .map { it.name.lowercase() }
+            .toSet()
+        if ("new file.txt" !in existing) return "New File.txt"
+        var n = 2
+        while ("new file ($n).txt" in existing) n++
+        return "New File ($n).txt"
+    }
+
     fun createFolder(name: String) {
         val parent = currentActivePanePath() ?: return
         if (isVirtualLocation(parent)) return
         viewModelScope.launch {
             dismissDialog()
-            when (val res = fileRepository.createFolder(parent, name)) {
+            val resolved = name.trim().ifEmpty { suggestedNewFolderName() }
+            when (val res = fileRepository.createFolder(parent, resolved)) {
                 is AppResult.Success -> refreshAllPanes()
                 is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
             }
@@ -805,7 +826,8 @@ class ExplorerViewModel(
         if (isVirtualLocation(parent)) return
         viewModelScope.launch {
             dismissDialog()
-            when (val res = fileRepository.createFile(parent, name)) {
+            val resolved = name.trim().ifEmpty { suggestedNewFileName() }
+            when (val res = fileRepository.createFile(parent, resolved)) {
                 is AppResult.Success -> refreshAllPanes()
                 is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
             }

@@ -70,6 +70,7 @@ fun TextInputDialog(
     placeholder: String = stringResource(R.string.dialog_name_label),
     leadingIcon: ImageVector? = null,
     selectBaseNameOnStart: Boolean = false,
+    defaultIfEmpty: String? = null,
     confirmLabel: String = stringResource(R.string.action_save),
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
@@ -79,7 +80,7 @@ fun TextInputDialog(
 
     val trimmed = text.trim()
     val errorText: String? = when {
-        submitted && trimmed.isEmpty() -> stringResource(R.string.dialog_name_empty_error)
+        submitted && trimmed.isEmpty() && defaultIfEmpty.isNullOrBlank() -> stringResource(R.string.dialog_name_empty_error)
         trimmed.contains('/') || trimmed.contains('\\') -> stringResource(R.string.dialog_name_invalid_error)
         else -> null
     }
@@ -103,8 +104,9 @@ fun TextInputDialog(
         confirmButton = {
             Button(onClick = {
                 submitted = true
-                if (trimmed.isNotEmpty() && !trimmed.contains('/') && !trimmed.contains('\\')) {
-                    onConfirm(trimmed)
+                val resolved = trimmed.ifEmpty { defaultIfEmpty.orEmpty() }
+                if (resolved.isNotEmpty() && !resolved.contains('/') && !resolved.contains('\\')) {
+                    onConfirm(resolved)
                 }
             }) {
                 Text(text = confirmLabel)

@@ -1392,20 +1392,28 @@ fun ExplorerScreen(
 
     when (val dlg = state.activeDialog) {
         ExplorerDialog.None -> Unit
-        ExplorerDialog.NewFolder -> TextInputDialog(
-            title = stringResource(R.string.dialog_new_folder_title),
-            placeholder = stringResource(R.string.dialog_new_folder_hint),
-            leadingIcon = Icons.Outlined.CreateNewFolder,
-            onConfirm = viewModel::createFolder,
-            onDismiss = viewModel::dismissDialog
-        )
-        ExplorerDialog.NewFile -> TextInputDialog(
-            title = stringResource(R.string.dialog_new_file_title),
-            placeholder = stringResource(R.string.dialog_new_file_hint),
-            leadingIcon = Icons.Outlined.NoteAdd,
-            onConfirm = viewModel::createFile,
-            onDismiss = viewModel::dismissDialog
-        )
+        ExplorerDialog.NewFolder -> {
+            val suggestedFolder = remember(state.currentPath, state.filesState) { viewModel.suggestedNewFolderName() }
+            TextInputDialog(
+                title = stringResource(R.string.dialog_new_folder_title),
+                placeholder = stringResource(R.string.dialog_auto_name_hint, suggestedFolder),
+                leadingIcon = Icons.Outlined.CreateNewFolder,
+                defaultIfEmpty = suggestedFolder,
+                onConfirm = viewModel::createFolder,
+                onDismiss = viewModel::dismissDialog
+            )
+        }
+        ExplorerDialog.NewFile -> {
+            val suggestedFile = remember(state.currentPath, state.filesState) { viewModel.suggestedNewFileName() }
+            TextInputDialog(
+                title = stringResource(R.string.dialog_new_file_title),
+                placeholder = stringResource(R.string.dialog_auto_name_hint, suggestedFile),
+                leadingIcon = Icons.Outlined.NoteAdd,
+                defaultIfEmpty = suggestedFile,
+                onConfirm = viewModel::createFile,
+                onDismiss = viewModel::dismissDialog
+            )
+        }
         is ExplorerDialog.Rename -> SmartRenameDialog(
             item = dlg.item,
             onConfirm = { newName -> viewModel.renameItem(dlg.item, newName) },

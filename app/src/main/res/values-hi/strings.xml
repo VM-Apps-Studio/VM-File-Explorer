@@ -426,4 +426,5 @@
     <string name="rename_start_number">शुरुआत</string>
     <string name="rename_number_as_prefix">आगे (Prefix)</string>
     <string name="rename_preview_label">प्रीव्यू</string>
+    <string name="dialog_auto_name_hint">नाम (खाली पर: %1$s)</string>
 </resources>
