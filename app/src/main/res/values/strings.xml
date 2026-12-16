@@ -388,4 +388,7 @@
     <string name="custom_color_apply">Apply</string>
     <string name="explorer_action_pin">Pin to top</string>
     <string name="explorer_action_unpin">Unpin</string>
+    <string name="dialog_new_folder_hint">Enter folder name...</string>
+    <string name="dialog_new_file_hint">Enter file name (e.g. notes.txt)...</string>
+    <string name="dialog_rename_hint">Enter new name...</string>
 </resources>

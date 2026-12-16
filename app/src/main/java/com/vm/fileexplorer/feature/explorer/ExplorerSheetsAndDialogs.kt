@@ -11,7 +11,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.FormatColorReset
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,7 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -73,6 +75,7 @@ import java.io.FileInputStream
 import java.security.MessageDigest
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.FileFormatters
+import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.filesystem.BatchRenameEngine
@@ -262,26 +265,24 @@ fun ZipCreateDialog(
                         }
                     }
                 }
-                OutlinedTextField(
+                VmSoftTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.dialog_name_label)) },
-                    suffix = { Text(selectedFormat.ext) },
+                    placeholder = stringResource(R.string.dialog_name_label),
+                    leadingIcon = Icons.Outlined.FolderZip,
+                    suffixText = selectedFormat.ext,
                     isError = errorText != null,
-                    supportingText = {
-                        Text(errorText ?: stringResource(R.string.dialog_archive_result_preview, outputFileName))
-                    },
-                    singleLine = true,
+                    supportingText = errorText ?: stringResource(R.string.dialog_archive_result_preview, outputFileName),
+                    autoFocus = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (selectedFormat.supportsPassword) {
-                    OutlinedTextField(
+                    VmSoftTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text(stringResource(R.string.dialog_zip_password_label)) },
-                        placeholder = { Text(stringResource(R.string.dialog_zip_password_hint)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
+                        placeholder = stringResource(R.string.dialog_zip_password_hint),
+                        leadingIcon = Icons.Outlined.Lock,
+                        isPassword = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -318,16 +319,17 @@ fun ArchivePasswordDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.dialog_enter_password_title), style = MaterialTheme.typography.titleSmall) },
         text = {
-            OutlinedTextField(
+            VmSoftTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text(stringResource(R.string.dialog_enter_password_label)) },
+                placeholder = stringResource(R.string.dialog_enter_password_label),
+                leadingIcon = Icons.Outlined.Lock,
+                isPassword = true,
                 isError = submitted && password.isEmpty(),
                 supportingText = if (submitted && password.isEmpty()) {
-                    { Text(stringResource(R.string.dialog_enter_password_error)) }
+                    stringResource(R.string.dialog_enter_password_error)
                 } else null,
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true,
+                autoFocus = true,
                 modifier = Modifier.fillMaxWidth()
             )
         },
@@ -438,11 +440,10 @@ fun FilePropertiesDialog(
                         HashRow("SHA-1", h.sha1) { clipboard.setText(AnnotatedString(h.sha1)) }
                         HashRow("SHA-256", h.sha256) { clipboard.setText(AnnotatedString(h.sha256)) }
 
-                        OutlinedTextField(
+                        VmSoftTextField(
                             value = compareInput,
                             onValueChange = { compareInput = it.trim() },
-                            label = { Text(stringResource(R.string.hash_compare_label)) },
-                            singleLine = true,
+                            placeholder = stringResource(R.string.hash_compare_label),
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (compareInput.isNotEmpty()) {
@@ -562,33 +563,30 @@ fun BatchRenameDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(VmDimens.space2)
             ) {
-                OutlinedTextField(
+                VmSoftTextField(
                     value = findText,
                     onValueChange = { findText = it },
-                    label = { Text(stringResource(R.string.batch_rename_find)) },
-                    singleLine = true,
+                    placeholder = stringResource(R.string.batch_rename_find),
+                    leadingIcon = Icons.Outlined.Search,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                VmSoftTextField(
                     value = replaceText,
                     onValueChange = { replaceText = it },
-                    label = { Text(stringResource(R.string.batch_rename_replace)) },
-                    singleLine = true,
+                    placeholder = stringResource(R.string.batch_rename_replace),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
-                    OutlinedTextField(
+                    VmSoftTextField(
                         value = prefix,
                         onValueChange = { prefix = it },
-                        label = { Text(stringResource(R.string.batch_rename_prefix)) },
-                        singleLine = true,
+                        placeholder = stringResource(R.string.batch_rename_prefix),
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    VmSoftTextField(
                         value = suffix,
                         onValueChange = { suffix = it },
-                        label = { Text(stringResource(R.string.batch_rename_suffix)) },
-                        singleLine = true,
+                        placeholder = stringResource(R.string.batch_rename_suffix),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -751,27 +749,28 @@ fun SetPrivacyPinDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
-                OutlinedTextField(
+                VmSoftTextField(
                     value = pin,
                     onValueChange = { v ->
                         pin = v.filter { it.isDigit() }.take(4)
                         errorRes = null
                     },
-                    label = { Text(stringResource(R.string.privacy_pin_label)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    placeholder = stringResource(R.string.privacy_pin_label),
+                    leadingIcon = Icons.Outlined.Lock,
+                    isPassword = true,
+                    autoFocus = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                VmSoftTextField(
                     value = confirmPin,
                     onValueChange = { v ->
                         confirmPin = v.filter { it.isDigit() }.take(4)
                         errorRes = null
                     },
-                    label = { Text(stringResource(R.string.privacy_pin_confirm_label)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    placeholder = stringResource(R.string.privacy_pin_confirm_label),
+                    leadingIcon = Icons.Outlined.Lock,
+                    isPassword = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -817,7 +816,7 @@ fun EnterPrivacyPinDialog(
         title = { Text(stringResource(R.string.privacy_enter_pin_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
-                OutlinedTextField(
+                VmSoftTextField(
                     value = pin,
                     onValueChange = { v ->
                         val next = v.filter { it.isDigit() }.take(4)
@@ -830,9 +829,11 @@ fun EnterPrivacyPinDialog(
                             }
                         }
                     },
-                    label = { Text(stringResource(R.string.privacy_pin_label)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    placeholder = stringResource(R.string.privacy_pin_label),
+                    leadingIcon = Icons.Outlined.Lock,
+                    isPassword = true,
+                    isError = wrongPin,
+                    autoFocus = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
                 )

@@ -61,7 +61,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +71,7 @@ import com.vm.fileexplorer.BuildConfig
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
+import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.TextSizeOption
 import com.vm.fileexplorer.core.ui.theme.ThemeMode
@@ -348,7 +348,7 @@ fun AppearanceScreen(
                         title = { Text(stringResource(R.string.applock_set_pin_title)) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
-                                OutlinedTextField(
+                                VmSoftTextField(
                                     value = pinInput,
                                     onValueChange = { v ->
                                         if (v.length <= 4 && v.all { it.isDigit() }) {
@@ -356,10 +356,11 @@ fun AppearanceScreen(
                                             pinError = false
                                         }
                                     },
-                                    label = { Text(stringResource(R.string.applock_pin_hint)) },
-                                    singleLine = true,
+                                    placeholder = stringResource(R.string.applock_pin_hint),
+                                    leadingIcon = Icons.Outlined.Lock,
+                                    isPassword = true,
                                     isError = pinError,
-                                    visualTransformation = PasswordVisualTransformation(),
+                                    autoFocus = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
                                 )
                                 if (pinError) {

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.WrapText
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
@@ -53,7 +54,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -94,6 +94,7 @@ import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
+import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
@@ -575,11 +576,13 @@ private fun TextEditorViewerContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)
             ) {
-                OutlinedTextField(
+                VmSoftTextField(
                     value = findQuery,
                     onValueChange = onFindQueryChange,
-                    placeholder = { Text(stringResource(R.string.viewer_find_placeholder)) },
-                    singleLine = true,
+                    placeholder = stringResource(R.string.viewer_find_placeholder),
+                    leadingIcon = Icons.Outlined.Search,
+                    autoFocus = true,
+                    shape = VmShapes.large,
                     modifier = Modifier.weight(1f)
                 )
                 if (findQuery.isNotBlank()) {

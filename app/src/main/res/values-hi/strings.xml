@@ -388,4 +388,7 @@
     <string name="custom_color_apply">लागू करें</string>
     <string name="explorer_action_pin">शीर्ष पर पिन करें</string>
     <string name="explorer_action_unpin">पिन हटाएं</string>
+    <string name="dialog_new_folder_hint">फ़ोल्डर का नाम लिखें...</string>
+    <string name="dialog_new_file_hint">फ़ाइल का नाम लिखें (जैसे notes.txt)...</string>
+    <string name="dialog_rename_hint">नया नाम लिखें...</string>
 </resources>

@@ -1229,17 +1229,24 @@ fun ExplorerScreen(
         ExplorerDialog.None -> Unit
         ExplorerDialog.NewFolder -> TextInputDialog(
             title = stringResource(R.string.dialog_new_folder_title),
+            placeholder = stringResource(R.string.dialog_new_folder_hint),
+            leadingIcon = Icons.Outlined.CreateNewFolder,
             onConfirm = viewModel::createFolder,
             onDismiss = viewModel::dismissDialog
         )
         ExplorerDialog.NewFile -> TextInputDialog(
             title = stringResource(R.string.dialog_new_file_title),
+            placeholder = stringResource(R.string.dialog_new_file_hint),
+            leadingIcon = Icons.Outlined.NoteAdd,
             onConfirm = viewModel::createFile,
             onDismiss = viewModel::dismissDialog
         )
         is ExplorerDialog.Rename -> TextInputDialog(
             title = stringResource(R.string.dialog_rename_title),
             initialValue = dlg.item.name,
+            placeholder = stringResource(R.string.dialog_rename_hint),
+            leadingIcon = Icons.Outlined.DriveFileRenameOutline,
+            selectBaseNameOnStart = !dlg.item.isDirectory,
             onConfirm = { newName -> viewModel.renameItem(dlg.item, newName) },
             onDismiss = viewModel::dismissDialog
         )

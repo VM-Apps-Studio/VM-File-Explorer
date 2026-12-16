@@ -37,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -68,6 +67,7 @@ import com.vm.fileexplorer.core.ui.components.EmptyStateView
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
+import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
@@ -148,12 +148,12 @@ fun AppsManagerScreen(
                 )
             }
 
-            OutlinedTextField(
+            VmSoftTextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::updateSearch,
-                placeholder = { Text(stringResource(R.string.apps_search_hint)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                singleLine = true,
+                placeholder = stringResource(R.string.apps_search_hint),
+                leadingIcon = Icons.Outlined.Search,
+                shape = VmShapes.large,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = VmDimens.space3, vertical = VmDimens.space2)
