@@ -38,9 +38,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -69,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vm.fileexplorer.BuildConfig
 import com.vm.fileexplorer.R
+import com.vm.fileexplorer.core.ui.components.VmSegmentedControl
 import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
 import com.vm.fileexplorer.core.ui.theme.AppLanguage
@@ -95,15 +93,6 @@ fun AppearanceScreen(
     var showResetConfirm by remember { mutableStateOf(false) }
     var showPinDialog by remember { mutableStateOf(false) }
     val resetDoneMsg = stringResource(R.string.settings_reset_done)
-
-    val segmentedColors = SegmentedButtonDefaults.colors(
-        activeContainerColor = colors.primary.copy(alpha = 0.14f),
-        activeContentColor = colors.primary,
-        activeBorderColor = colors.primary.copy(alpha = 0.45f),
-        inactiveContainerColor = colors.surfaceVariant.copy(alpha = 0.45f),
-        inactiveContentColor = colors.textSecondary,
-        inactiveBorderColor = colors.outline.copy(alpha = 0.45f)
-    )
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -163,27 +152,12 @@ fun AppearanceScreen(
                             ThemeMode.LIGHT to R.string.appearance_mode_light,
                             ThemeMode.DARK to R.string.appearance_mode_dark
                         )
-                        SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(VmDimens.buttonHeight)
-                        ) {
-                            modes.forEachIndexed { index, (mode, labelRes) ->
-                                SegmentedButton(
-                                    selected = prefs.mode == mode,
-                                    onClick = { viewModel.onModeSelected(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                                    colors = segmentedColors
-                                ) {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
+                        VmSegmentedControl(
+                            options = modes,
+                            selectedOption = modes.first { it.first == prefs.mode },
+                            onOptionSelected = { viewModel.onModeSelected(it.first) },
+                            labelProvider = { stringResource(it.second) }
+                        )
 
                         Spacer(modifier = Modifier.height(VmDimens.space3))
 
@@ -300,27 +274,12 @@ fun AppearanceScreen(
                             TextSizeOption.DEFAULT to R.string.text_size_default,
                             TextSizeOption.LARGE to R.string.text_size_large
                         )
-                        SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(VmDimens.buttonHeight)
-                        ) {
-                            sizes.forEachIndexed { index, (option, labelRes) ->
-                                SegmentedButton(
-                                    selected = prefs.textSize == option,
-                                    onClick = { viewModel.onTextSizeSelected(option) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = sizes.size),
-                                    colors = segmentedColors
-                                ) {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
+                        VmSegmentedControl(
+                            options = sizes,
+                            selectedOption = sizes.first { it.first == prefs.textSize },
+                            onOptionSelected = { viewModel.onTextSizeSelected(it.first) },
+                            labelProvider = { stringResource(it.second) }
+                        )
                         Spacer(modifier = Modifier.height(VmDimens.space2))
                         Text(
                             text = stringResource(R.string.text_size_preview_sample),
@@ -343,27 +302,12 @@ fun AppearanceScreen(
                             AppLanguage.ENGLISH to R.string.language_english,
                             AppLanguage.HINDI to R.string.language_hindi
                         )
-                        SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(VmDimens.buttonHeight)
-                        ) {
-                            languages.forEachIndexed { index, (lang, labelRes) ->
-                                SegmentedButton(
-                                    selected = prefs.language == lang,
-                                    onClick = { viewModel.onLanguageSelected(lang) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = languages.size),
-                                    colors = segmentedColors
-                                ) {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
+                        VmSegmentedControl(
+                            options = languages,
+                            selectedOption = languages.first { it.first == prefs.language },
+                            onOptionSelected = { viewModel.onLanguageSelected(it.first) },
+                            labelProvider = { stringResource(it.second) }
+                        )
                     }
                 }
 

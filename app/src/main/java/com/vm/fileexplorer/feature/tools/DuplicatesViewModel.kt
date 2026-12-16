@@ -71,6 +71,10 @@ class DuplicatesViewModel(
         _uiState.update { it.copy(selectedPaths = copies) }
     }
 
+    fun clearSelection() {
+        _uiState.update { it.copy(selectedPaths = emptySet()) }
+    }
+
     fun trashSelected(onDone: (Int) -> Unit, onError: (String) -> Unit = {}) {
         val paths = _uiState.value.selectedPaths.toList()
         if (paths.isEmpty()) return

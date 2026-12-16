@@ -39,9 +39,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,6 +72,7 @@ import java.io.FileInputStream
 import java.security.MessageDigest
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.FileFormatters
+import com.vm.fileexplorer.core.ui.components.VmSegmentedControl
 import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
@@ -129,17 +127,12 @@ fun SortAndViewBottomSheet(
                     ViewMode.COMPACT to R.string.view_mode_compact,
                     ViewMode.GRID to R.string.view_mode_grid
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    modes.forEachIndexed { idx, (mode, labelRes) ->
-                        SegmentedButton(
-                            selected = viewMode == mode,
-                            onClick = { onViewModeSelected(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(idx, modes.size)
-                        ) {
-                            Text(text = stringResource(labelRes), maxLines = 1)
-                        }
-                    }
-                }
+                VmSegmentedControl(
+                    options = modes,
+                    selectedOption = modes.first { it.first == viewMode },
+                    onOptionSelected = { onViewModeSelected(it.first) },
+                    labelProvider = { stringResource(it.second) }
+                )
             }
 
             Column {
@@ -155,33 +148,23 @@ fun SortAndViewBottomSheet(
                     SortField.SIZE to R.string.sort_size,
                     SortField.TYPE to R.string.sort_type
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    fields.forEachIndexed { idx, (field, labelRes) ->
-                        SegmentedButton(
-                            selected = sortField == field,
-                            onClick = { onSortSelected(field, sortOrder) },
-                            shape = SegmentedButtonDefaults.itemShape(idx, fields.size)
-                        ) {
-                            Text(text = stringResource(labelRes), maxLines = 1)
-                        }
-                    }
-                }
+                VmSegmentedControl(
+                    options = fields,
+                    selectedOption = fields.first { it.first == sortField },
+                    onOptionSelected = { onSortSelected(it.first, sortOrder) },
+                    labelProvider = { stringResource(it.second) }
+                )
                 Spacer(modifier = Modifier.height(VmDimens.space2))
                 val orders = listOf(
                     SortOrder.ASCENDING to R.string.sort_order_asc,
                     SortOrder.DESCENDING to R.string.sort_order_desc
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    orders.forEachIndexed { idx, (order, labelRes) ->
-                        SegmentedButton(
-                            selected = sortOrder == order,
-                            onClick = { onSortSelected(sortField, order) },
-                            shape = SegmentedButtonDefaults.itemShape(idx, orders.size)
-                        ) {
-                            Text(text = stringResource(labelRes), maxLines = 1)
-                        }
-                    }
-                }
+                VmSegmentedControl(
+                    options = orders,
+                    selectedOption = orders.first { it.first == sortOrder },
+                    onOptionSelected = { onSortSelected(sortField, it.first) },
+                    labelProvider = { stringResource(it.second) }
+                )
             }
 
             Row(

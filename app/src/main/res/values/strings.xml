@@ -397,4 +397,5 @@
     <string name="apps_sort_name">Name</string>
     <string name="apps_sort_size">Largest</string>
     <string name="apps_summary_badge">%1$d apps • %2$s</string>
+    <string name="duplicates_deselect_all">Deselect All</string>
 </resources>

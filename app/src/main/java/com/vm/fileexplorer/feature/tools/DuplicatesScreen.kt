@@ -141,13 +141,20 @@ fun DuplicatesScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)
                                 ) {
+                                    val hasSelection = state.selectedPaths.isNotEmpty()
                                     OutlinedButton(
-                                        onClick = viewModel::selectAllCopiesKeepFirst,
+                                        onClick = {
+                                            if (hasSelection) viewModel.clearSelection()
+                                            else viewModel.selectAllCopiesKeepFirst()
+                                        },
                                         contentPadding = PaddingValues(horizontal = VmDimens.space2),
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Text(
-                                            text = stringResource(R.string.duplicates_select_copies),
+                                            text = stringResource(
+                                                if (hasSelection) R.string.duplicates_deselect_all
+                                                else R.string.duplicates_select_copies
+                                            ),
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis
