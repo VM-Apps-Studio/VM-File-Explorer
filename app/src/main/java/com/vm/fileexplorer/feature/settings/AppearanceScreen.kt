@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vm.fileexplorer.BuildConfig
 import com.vm.fileexplorer.R
+import com.vm.fileexplorer.core.ui.components.VmAutoFitText
 import com.vm.fileexplorer.core.ui.components.VmSegmentedControl
 import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
@@ -177,12 +178,11 @@ fun AppearanceScreen(
                                     fontWeight = FontWeight.Medium,
                                     color = colors.textPrimary
                                 )
-                                Text(
+                                VmAutoFitText(
                                     text = stringResource(R.string.appearance_amoled_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxLines = 1
                                 )
                             }
                             Switch(
@@ -334,15 +334,14 @@ fun AppearanceScreen(
                                 color = colors.textPrimary
                             )
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(
+                            VmAutoFitText(
                                 text = stringResource(
                                     if (prefs.isAppLockEnabled) R.string.applock_subtitle_on
                                     else R.string.applock_subtitle_off
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                maxLines = 1
                             )
                         }
                         Switch(

@@ -99,6 +99,7 @@ import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DrawerValue
+import com.vm.fileexplorer.core.ui.components.VmAutoFitText
 import com.vm.fileexplorer.core.ui.components.VmDropdownMenu
 import com.vm.fileexplorer.core.ui.components.VmDropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1967,7 +1968,7 @@ private fun TrashPaneContent(
                                 tint = colors.primary,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Text(
+                            VmAutoFitText(
                                 text = if (hasSelection) {
                                     stringResource(R.string.trash_restore_count, selectedIds.size)
                                 } else {
@@ -1997,7 +1998,7 @@ private fun TrashPaneContent(
                                 tint = colors.error,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Text(
+                            VmAutoFitText(
                                 text = if (hasSelection) {
                                     stringResource(R.string.trash_delete_count, selectedIds.size)
                                 } else {

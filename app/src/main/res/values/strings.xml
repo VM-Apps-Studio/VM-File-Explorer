@@ -133,7 +133,7 @@
     <string name="appearance_mode_light">Light</string>
     <string name="appearance_mode_dark">Dark</string>
     <string name="appearance_amoled_title">AMOLED Pure Black</string>
-    <string name="appearance_amoled_subtitle">Use pure black surfaces when Dark mode is active</string>
+    <string name="appearance_amoled_subtitle">Pure black surfaces in Dark mode</string>
 
     <string name="appearance_section_accent">Accent Color</string>
     <string name="accent_blue">Blue</string>
@@ -279,7 +279,7 @@
     <string name="hash_mismatch">Hash does not match</string>
     <string name="applock_title">App Lock (4-digit PIN)</string>
     <string name="applock_subtitle_on">PIN protection is active</string>
-    <string name="applock_subtitle_off">Protect app launch with a 4-digit PIN</string>
+    <string name="applock_subtitle_off">Require 4-digit PIN on launch</string>
     <string name="applock_set_pin_title">Set 4-digit PIN</string>
     <string name="applock_pin_hint">Enter 4 digits</string>
     <string name="applock_pin_error">PIN must be 4 digits</string>
