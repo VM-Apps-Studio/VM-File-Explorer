@@ -398,4 +398,6 @@
     <string name="apps_sort_size">Largest</string>
     <string name="apps_summary_badge">%1$d apps • %2$s</string>
     <string name="duplicates_deselect_all">Deselect All</string>
+    <string name="dialog_delete_choice_body">Choose whether to move %1$d selected item(s) to Recycle Bin or delete them permanently (cannot be undone).</string>
+    <string name="dialog_delete_permanently">Delete Permanently</string>
 </resources>

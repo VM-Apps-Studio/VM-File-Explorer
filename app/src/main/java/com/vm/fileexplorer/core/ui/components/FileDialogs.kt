@@ -154,3 +154,48 @@ fun OperationProgressDialog(
         confirmButton = {}
     )
 }
+
+@Composable
+fun DeleteOptionsDialog(
+    count: Int,
+    onMoveToTrash: () -> Unit,
+    onDeletePermanently: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.dialog_trash_title), style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
+                Text(
+                    text = stringResource(R.string.dialog_delete_choice_body, count),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
+                )
+                Button(
+                    onClick = onMoveToTrash,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.dialog_trash_confirm))
+                }
+                Button(
+                    onClick = onDeletePermanently,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.error,
+                        contentColor = colors.onPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.dialog_delete_permanently))
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}

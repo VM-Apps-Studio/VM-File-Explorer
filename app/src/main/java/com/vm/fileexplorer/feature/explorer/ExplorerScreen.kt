@@ -147,6 +147,7 @@ import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.common.ErrorReason
 import com.vm.fileexplorer.core.common.UiState
 import com.vm.fileexplorer.core.ui.components.ConfirmActionDialog
+import com.vm.fileexplorer.core.ui.components.DeleteOptionsDialog
 import com.vm.fileexplorer.core.ui.components.EmptyStateView
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
@@ -1267,12 +1268,10 @@ fun ExplorerScreen(
             },
             onDismiss = viewModel::dismissDialog
         )
-        is ExplorerDialog.DeleteConfirm -> ConfirmActionDialog(
-            title = stringResource(R.string.dialog_trash_title),
-            body = stringResource(R.string.dialog_trash_body, dlg.paths.size),
-            confirmLabel = stringResource(R.string.dialog_trash_confirm),
-            isDestructive = true,
-            onConfirm = { viewModel.deletePaths(dlg.paths) },
+        is ExplorerDialog.DeleteConfirm -> DeleteOptionsDialog(
+            count = dlg.paths.size,
+            onMoveToTrash = { viewModel.deletePaths(dlg.paths) },
+            onDeletePermanently = { viewModel.deletePathsPermanently(dlg.paths) },
             onDismiss = viewModel::dismissDialog
         )
         is ExplorerDialog.DeleteZipEntriesConfirm -> ConfirmActionDialog(

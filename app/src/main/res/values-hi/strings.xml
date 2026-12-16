@@ -398,4 +398,6 @@
     <string name="apps_sort_size">सबसे बड़ा</string>
     <string name="apps_summary_badge">%1$d ऐप्स • %2$s</string>
     <string name="duplicates_deselect_all">सभी डीसेलेक्ट करें</string>
+    <string name="dialog_delete_choice_body">%1$d चुने गए आइटम को रीसायकल बिन में भेजें या हमेशा के लिए डिलीट करें (वापस नहीं आ सकेगा)।</string>
+    <string name="dialog_delete_permanently">हमेशा के लिए डिलीट करें</string>
 </resources>

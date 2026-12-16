@@ -918,6 +918,26 @@ class ExplorerViewModel(
         }
     }
 
+    fun deletePathsPermanently(paths: List<String>) {
+        viewModelScope.launch {
+            dismissDialog()
+            val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.deletePaths(paths, onProgress)
+            }
+            _uiState.update { it.copy(selectedPaths = emptySet(), selectionAnchorPath = null) }
+            when (res) {
+                is AppResult.Success -> {
+                    if (res.data > 0) {
+                        optimisticallyRemovePaths(paths)
+                        _messages.emit("${res.data} item(s) deleted permanently")
+                    }
+                    refreshAllPanes(silent = true)
+                }
+                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+            }
+        }
+    }
+
     fun createZip(paths: List<String>, archiveName: String, password: String? = null) {
         val dir = currentActivePanePath() ?: return
         if (isVirtualLocation(dir)) return
