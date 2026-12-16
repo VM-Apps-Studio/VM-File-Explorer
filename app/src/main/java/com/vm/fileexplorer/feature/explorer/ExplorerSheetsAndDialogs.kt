@@ -34,12 +34,12 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,7 +59,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -72,6 +71,7 @@ import java.io.FileInputStream
 import java.security.MessageDigest
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.FileFormatters
+import com.vm.fileexplorer.core.ui.components.VmSwitch
 import com.vm.fileexplorer.core.ui.components.VmSegmentedControl
 import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
@@ -188,7 +188,7 @@ fun SortAndViewBottomSheet(
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.textPrimary
                 )
-                Switch(checked = showHidden, onCheckedChange = onShowHiddenChanged)
+                VmSwitch(checked = showHidden, onCheckedChange = onShowHiddenChanged)
             }
 
             Spacer(modifier = Modifier.height(VmDimens.space4))
@@ -388,7 +388,7 @@ fun FilePropertiesDialog(
                 if (canHash) {
                     Spacer(modifier = Modifier.height(VmDimens.space1))
                     if (hashes == null) {
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = {
                                 if (!computingHashes) {
                                     computingHashes = true

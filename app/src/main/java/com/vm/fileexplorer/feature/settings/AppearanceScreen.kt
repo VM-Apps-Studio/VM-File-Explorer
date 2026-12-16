@@ -29,19 +29,18 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -67,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vm.fileexplorer.BuildConfig
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.VmAutoFitText
+import com.vm.fileexplorer.core.ui.components.VmSwitch
 import com.vm.fileexplorer.core.ui.components.VmSegmentedControl
 import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.AccentTheme
@@ -185,7 +185,7 @@ fun AppearanceScreen(
                                     maxLines = 1
                                 )
                             }
-                            Switch(
+                            VmSwitch(
                                 checked = prefs.amoled,
                                 onCheckedChange = viewModel::onAmoledToggled
                             )
@@ -344,7 +344,7 @@ fun AppearanceScreen(
                                 maxLines = 1
                             )
                         }
-                        Switch(
+                        VmSwitch(
                             checked = prefs.isAppLockEnabled,
                             onCheckedChange = { enable ->
                                 if (enable) {
@@ -380,8 +380,12 @@ fun AppearanceScreen(
                 }
 
                 // Reset to default
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { showResetConfirm = true },
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = colors.surfaceVariant,
+                        contentColor = colors.primary
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(VmDimens.buttonHeight),
@@ -650,15 +654,17 @@ private fun ThemePreviewCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AssistChip(
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = stringResource(R.string.preview_chip_label),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    )
+                    Surface(
+                        shape = VmShapes.small,
+                        color = previewTokens.surfaceVariant
+                    ) {
+                        Text(
+                            text = stringResource(R.string.preview_chip_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = previewTokens.textPrimary,
+                            modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp)
+                        )
+                    }
                     Button(
                         onClick = {},
                         contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = VmDimens.space1)

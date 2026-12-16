@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,10 +33,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.vm.fileexplorer.core.ui.components.VmSwitch
 import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -122,12 +122,12 @@ fun ComponentGalleryScreen(
                         verticalArrangement = Arrangement.spacedBy(VmDimens.space2)
                     ) {
                         Button(onClick = {}) { Text(stringResource(R.string.gallery_btn_primary)) }
-                        OutlinedButton(onClick = {}) { Text(stringResource(R.string.gallery_btn_secondary)) }
+                        FilledTonalButton(onClick = {}) { Text(stringResource(R.string.gallery_btn_secondary)) }
                         TextButton(onClick = {}) { Text(stringResource(R.string.gallery_btn_text)) }
                         Button(onClick = {}, enabled = false) { Text(stringResource(R.string.gallery_btn_disabled)) }
                     }
                     Spacer(modifier = Modifier.height(VmDimens.space3))
-                    OutlinedButton(onClick = { showConfirmDialog = true }) {
+                    FilledTonalButton(onClick = { showConfirmDialog = true }) {
                         Text(stringResource(R.string.gallery_dialog_trigger))
                     }
                 }
@@ -168,7 +168,7 @@ fun ComponentGalleryScreen(
                             style = MaterialTheme.typography.bodyLarge,
                             color = colors.textPrimary
                         )
-                        Switch(checked = switchChecked, onCheckedChange = { switchChecked = it })
+                        VmSwitch(checked = switchChecked, onCheckedChange = { switchChecked = it })
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),

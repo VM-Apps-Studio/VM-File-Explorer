@@ -28,7 +28,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -147,7 +147,7 @@ fun DuplicatesScreen(
                                     horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)
                                 ) {
                                     val hasSelection = state.selectedPaths.isNotEmpty()
-                                    OutlinedButton(
+                                    FilledTonalButton(
                                         onClick = {
                                             if (hasSelection) viewModel.clearSelection()
                                             else viewModel.selectAllCopiesKeepFirst()
