@@ -411,4 +411,19 @@
     <string name="group_delete_body">केवल अनग्रुप करने पर सभी फ़ाइलें सुरक्षित रहेंगी, या इसके अंदर के सभी %1$d आइटम रीसायकल बिन में भेजें।</string>
     <string name="group_delete_files_action">ग्रुप व फ़ाइलें दोनों हटाएँ</string>
     <string name="group_add_to_action">%1$s में जोड़ें</string>
+
+    <string name="trash_restore_all">सभी रिस्टोर करें</string>
+    <string name="trash_restore_count">रिस्टोर (%1$d)</string>
+    <string name="trash_delete_count">हटाएं (%1$d)</string>
+    <string name="rename_scope_name">नाम</string>
+    <string name="rename_scope_full">पूरा नाम</string>
+    <string name="rename_scope_ext">एक्सटेंशन</string>
+    <string name="rename_token_date">+ तारीख</string>
+    <string name="rename_token_time">+ समय</string>
+    <string name="rename_advanced">एडवांस्ड</string>
+    <string name="rename_remove_chars">अक्षर हटाएं (जैसे ()_)</string>
+    <string name="rename_regex">Regex पैटर्न</string>
+    <string name="rename_start_number">शुरुआत</string>
+    <string name="rename_number_as_prefix">आगे (Prefix)</string>
+    <string name="rename_preview_label">प्रीव्यू</string>
 </resources>

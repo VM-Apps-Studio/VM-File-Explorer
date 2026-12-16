@@ -552,6 +552,20 @@ class ExplorerViewModel(
         _uiState.update { it.copy(selectedTrashIds = emptySet()) }
     }
 
+    fun restoreAllTrash() {
+        val targets = _uiState.value.trashItems
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(trashItems = emptyList(), selectedTrashIds = emptySet()) }
+            var restored = 0
+            targets.forEach { item ->
+                if (fileRepository.restoreTrashItem(item) is AppResult.Success) restored++
+            }
+            if (restored > 0) _messages.emit("$restored item(s) restored")
+            loadActiveTab()
+        }
+    }
+
     fun restoreSelectedTrash() {
         val state = _uiState.value
         val targets = state.trashItems.filter { it.id in state.selectedTrashIds }

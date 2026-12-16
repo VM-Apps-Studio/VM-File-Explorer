@@ -81,6 +81,14 @@ import com.vm.fileexplorer.data.filesystem.BatchRenameRule
 import com.vm.fileexplorer.data.filesystem.ConflictResolution
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.FolderColorOption
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextOverflow
+import com.vm.fileexplorer.data.filesystem.NumberFormatStyle
+import com.vm.fileexplorer.data.filesystem.RenameTargetScope
 import com.vm.fileexplorer.data.filesystem.RenameCaseMode
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
@@ -512,6 +520,207 @@ private fun PropertyRow(label: String, value: String) {
 
 
 @OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SmartRenameDialog(
+    item: FileItem,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    val dotIdx = if (!item.isDirectory) item.name.lastIndexOf('.') else -1
+    val origBase = if (dotIdx > 0) item.name.substring(0, dotIdx) else item.name
+    val origExt = if (dotIdx > 0) item.name.substring(dotIdx + 1) else ""
+
+    var scope by remember(item.path) {
+        mutableStateOf(if (item.isDirectory) RenameTargetScope.FULL_NAME else RenameTargetScope.NAME)
+    }
+    var inputText by remember(item.path) {
+        mutableStateOf(if (item.isDirectory) item.name else origBase)
+    }
+    var caseMode by remember(item.path) { mutableStateOf(RenameCaseMode.NONE) }
+    var removeChars by remember(item.path) { mutableStateOf("") }
+    var showAdvanced by remember(item.path) { mutableStateOf(false) }
+
+    val previewName = remember(item, inputText, scope, caseMode, removeChars) {
+        BatchRenameEngine.previewSingleRename(
+            item = item,
+            inputText = inputText,
+            scope = scope,
+            caseMode = caseMode,
+            removeChars = removeChars
+        )
+    }
+    val isValid = previewName.isNotBlank() && !previewName.contains('/') && !previewName.contains('\\')
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dialog_rename_title), style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(VmDimens.space3)
+            ) {
+                if (!item.isDirectory) {
+                    val scopeOptions = listOf(
+                        RenameTargetScope.NAME to stringResource(R.string.rename_scope_name),
+                        RenameTargetScope.FULL_NAME to stringResource(R.string.rename_scope_full),
+                        RenameTargetScope.EXTENSION to stringResource(R.string.rename_scope_ext)
+                    )
+                    VmSegmentedControl(
+                        options = scopeOptions,
+                        selectedOption = scope,
+                        onSelect = { nextScope ->
+                            if (nextScope != scope) {
+                                scope = nextScope
+                                inputText = when (nextScope) {
+                                    RenameTargetScope.NAME -> origBase
+                                    RenameTargetScope.FULL_NAME -> item.name
+                                    RenameTargetScope.EXTENSION -> origExt
+                                }
+                            }
+                        }
+                    )
+                }
+
+                VmSoftTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    placeholder = stringResource(R.string.dialog_rename_hint),
+                    leadingIcon = Icons.Outlined.DriveFileRenameOutline,
+                    autoFocus = true,
+                    selectBaseNameOnStart = (scope == RenameTargetScope.FULL_NAME && !item.isDirectory),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(VmDimens.space1)
+                ) {
+                    Surface(
+                        shape = VmShapes.pill,
+                        color = colors.surfaceVariant,
+                        modifier = Modifier
+                            .clip(VmShapes.pill)
+                            .clickable { inputText = "${inputText.trimEnd()}_{date}".trimStart('_') }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.rename_token_date),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary,
+                            modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp)
+                        )
+                    }
+                    Surface(
+                        shape = VmShapes.pill,
+                        color = colors.surfaceVariant,
+                        modifier = Modifier
+                            .clip(VmShapes.pill)
+                            .clickable { inputText = "${inputText.trimEnd()}_{time}".trimStart('_') }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.rename_token_time),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary,
+                            modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp)
+                        )
+                    }
+                    listOf(
+                        RenameCaseMode.NONE to R.string.batch_rename_case_none,
+                        RenameCaseMode.LOWER to R.string.batch_rename_case_lower,
+                        RenameCaseMode.UPPER to R.string.batch_rename_case_upper,
+                        RenameCaseMode.TITLE to R.string.batch_rename_case_title
+                    ).forEach { (mode, labelRes) ->
+                        val selected = caseMode == mode
+                        Surface(
+                            shape = VmShapes.pill,
+                            color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                            modifier = Modifier
+                                .clip(VmShapes.pill)
+                                .clickable { caseMode = mode }
+                        ) {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) colors.primary else colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(VmShapes.medium)
+                        .clickable { showAdvanced = !showAdvanced }
+                        .padding(vertical = VmDimens.space1),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.rename_advanced),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textSecondary
+                    )
+                    Icon(
+                        imageVector = if (showAdvanced) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = colors.textSecondary
+                    )
+                }
+
+                if (showAdvanced) {
+                    VmSoftTextField(
+                        value = removeChars,
+                        onValueChange = { removeChars = it },
+                        placeholder = stringResource(R.string.rename_remove_chars),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Surface(
+                    shape = VmShapes.medium,
+                    color = colors.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(VmDimens.space3),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.rename_preview_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                        Text(
+                            text = previewName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.primary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { if (isValid) onConfirm(previewName) },
+                enabled = isValid
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BatchRenameDialog(
     items: List<FileItem>,
@@ -519,19 +728,33 @@ fun BatchRenameDialog(
     onDismiss: () -> Unit
 ) {
     val colors = LocalVmColors.current
+    var scope by remember { mutableStateOf(RenameTargetScope.NAME) }
     var findText by remember { mutableStateOf("") }
     var replaceText by remember { mutableStateOf("") }
+    var useRegex by remember { mutableStateOf(false) }
     var prefix by remember { mutableStateOf("") }
     var suffix by remember { mutableStateOf("") }
+    var removeChars by remember { mutableStateOf("") }
     var addNumbering by remember { mutableStateOf(false) }
+    var startNumberText by remember { mutableStateOf("1") }
+    var numberFormat by remember { mutableStateOf(NumberFormatStyle.PAD_TWO) }
+    var numberAsPrefix by remember { mutableStateOf(false) }
     var caseMode by remember { mutableStateOf(RenameCaseMode.NONE) }
+    var showAdvanced by remember { mutableStateOf(false) }
 
+    val startNumber = startNumberText.toIntOrNull()?.coerceAtLeast(0) ?: 1
     val rule = BatchRenameRule(
+        scope = scope,
         findText = findText,
         replaceText = replaceText,
+        useRegex = useRegex,
         prefix = prefix,
         suffix = suffix,
+        removeChars = removeChars,
         addNumbering = addNumbering,
+        startNumber = startNumber,
+        numberFormat = numberFormat,
+        numberAsPrefix = numberAsPrefix,
         caseMode = caseMode
     )
     val preview = remember(items, rule) {
@@ -540,12 +763,22 @@ fun BatchRenameDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.batch_rename_title, items.size)) },
+        title = { Text(stringResource(R.string.batch_rename_title, items.size), style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(VmDimens.space2)
             ) {
+                VmSegmentedControl(
+                    options = listOf(
+                        RenameTargetScope.NAME to stringResource(R.string.rename_scope_name),
+                        RenameTargetScope.FULL_NAME to stringResource(R.string.rename_scope_full),
+                        RenameTargetScope.EXTENSION to stringResource(R.string.rename_scope_ext)
+                    ),
+                    selectedOption = scope,
+                    onSelect = { scope = it }
+                )
+
                 VmSoftTextField(
                     value = findText,
                     onValueChange = { findText = it },
@@ -573,50 +806,205 @@ fun BatchRenameDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = addNumbering,
-                        onCheckedChange = { addNumbering = it }
-                    )
-                    Text(
-                        text = stringResource(R.string.batch_rename_numbering),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textPrimary
-                    )
-                }
+
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space1),
+                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
                     verticalArrangement = Arrangement.spacedBy(VmDimens.space1)
                 ) {
-                    listOf(
-                        RenameCaseMode.NONE to R.string.batch_rename_case_none,
-                        RenameCaseMode.LOWER to R.string.batch_rename_case_lower,
-                        RenameCaseMode.UPPER to R.string.batch_rename_case_upper,
-                        RenameCaseMode.TITLE to R.string.batch_rename_case_title
-                    ).forEach { (mode, labelRes) ->
-                        FilterChip(
-                            selected = caseMode == mode,
-                            onClick = { caseMode = mode },
-                            label = { Text(stringResource(labelRes)) }
+                    Surface(
+                        shape = VmShapes.pill,
+                        color = colors.surfaceVariant,
+                        modifier = Modifier
+                            .clip(VmShapes.pill)
+                            .clickable { suffix = "${suffix}_{date}".trimStart('_') }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.rename_token_date),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary,
+                            modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp)
+                        )
+                    }
+                    Surface(
+                        shape = VmShapes.pill,
+                        color = colors.surfaceVariant,
+                        modifier = Modifier
+                            .clip(VmShapes.pill)
+                            .clickable { suffix = "${suffix}_{time}".trimStart('_') }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.rename_token_time),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary,
+                            modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp)
+                        )
+                    }
+                    Surface(
+                        shape = VmShapes.pill,
+                        color = if (addNumbering) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                        modifier = Modifier
+                            .clip(VmShapes.pill)
+                            .clickable { addNumbering = !addNumbering }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.batch_rename_numbering),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (addNumbering) colors.primary else colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp)
                         )
                     }
                 }
-                Text(
-                    text = stringResource(R.string.batch_rename_preview),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary
-                )
-                preview.forEach { (item, newName) ->
+
+                if (addNumbering) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        VmSoftTextField(
+                            value = startNumberText,
+                            onValueChange = { startNumberText = it.filter { ch -> ch.isDigit() } },
+                            placeholder = stringResource(R.string.rename_start_number),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        listOf(
+                            NumberFormatStyle.PAD_TWO to "01",
+                            NumberFormatStyle.PAREN to "(1)",
+                            NumberFormatStyle.PAD_THREE to "001"
+                        ).forEach { (fmt, label) ->
+                            val selected = numberFormat == fmt
+                            Surface(
+                                shape = VmShapes.pill,
+                                color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                                modifier = Modifier
+                                    .clip(VmShapes.pill)
+                                    .clickable { numberFormat = fmt }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) colors.primary else colors.textSecondary,
+                                    modifier = Modifier.padding(horizontal = VmDimens.space2 + 2.dp, vertical = VmDimens.space1 + 2.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = VmShapes.pill,
+                            color = if (numberAsPrefix) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                            modifier = Modifier
+                                .clip(VmShapes.pill)
+                                .clickable { numberAsPrefix = !numberAsPrefix }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.rename_number_as_prefix),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (numberAsPrefix) colors.primary else colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = VmDimens.space2 + 2.dp, vertical = VmDimens.space1 + 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(VmShapes.medium)
+                        .clickable { showAdvanced = !showAdvanced }
+                        .padding(vertical = VmDimens.space1),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = "${item.name} → $newName",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.primary
+                        text = stringResource(R.string.rename_advanced),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textSecondary
                     )
+                    Icon(
+                        imageVector = if (showAdvanced) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = colors.textSecondary
+                    )
+                }
+
+                if (showAdvanced) {
+                    VmSoftTextField(
+                        value = removeChars,
+                        onValueChange = { removeChars = it },
+                        placeholder = stringResource(R.string.rename_remove_chars),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(VmDimens.space1),
+                        verticalArrangement = Arrangement.spacedBy(VmDimens.space1)
+                    ) {
+                        Surface(
+                            shape = VmShapes.pill,
+                            color = if (useRegex) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                            modifier = Modifier
+                                .clip(VmShapes.pill)
+                                .clickable { useRegex = !useRegex }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.rename_regex),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (useRegex) colors.primary else colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp)
+                            )
+                        }
+                        listOf(
+                            RenameCaseMode.NONE to R.string.batch_rename_case_none,
+                            RenameCaseMode.LOWER to R.string.batch_rename_case_lower,
+                            RenameCaseMode.UPPER to R.string.batch_rename_case_upper,
+                            RenameCaseMode.TITLE to R.string.batch_rename_case_title
+                        ).forEach { (mode, labelRes) ->
+                            val selected = caseMode == mode
+                            Surface(
+                                shape = VmShapes.pill,
+                                color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                                modifier = Modifier
+                                    .clip(VmShapes.pill)
+                                    .clickable { caseMode = mode }
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) colors.primary else colors.textSecondary,
+                                    modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = VmShapes.medium,
+                    color = colors.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(VmDimens.space3),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.batch_rename_preview),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                        preview.forEach { (item, newName) ->
+                            Text(
+                                text = "${item.name} → $newName",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(rule) }) {
+            Button(onClick = { onConfirm(rule) }) {
                 Text(stringResource(R.string.batch_rename_apply))
             }
         },

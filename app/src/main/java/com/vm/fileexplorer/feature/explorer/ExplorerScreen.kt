@@ -960,6 +960,47 @@ fun ExplorerScreen(
                             }
                         }
                     }
+                } else if (isTrash && state.selectedTrashIds.isNotEmpty()) {
+                    Surface(color = colors.surface, contentColor = colors.textPrimary) {
+                        Column {
+                            HorizontalDivider(color = colors.outline)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .height(56.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(onClick = { viewModel.restoreSelectedTrash() }) {
+                                    Icon(
+                                        Icons.Outlined.RestoreFromTrash,
+                                        contentDescription = null,
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(VmDimens.space2))
+                                    Text(
+                                        text = stringResource(R.string.trash_restore),
+                                        color = colors.primary
+                                    )
+                                }
+                                TextButton(onClick = { viewModel.deleteSelectedTrashPermanently() }) {
+                                    Icon(
+                                        Icons.Outlined.DeleteForever,
+                                        contentDescription = null,
+                                        tint = colors.error,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(VmDimens.space2))
+                                    Text(
+                                        text = stringResource(R.string.trash_delete_forever),
+                                        color = colors.error
+                                    )
+                                }
+                            }
+                        }
+                    }
                 } else if (state.hasPermission) {
                     Surface(color = colors.surface, contentColor = colors.textPrimary) {
                         Column {
@@ -1145,6 +1186,9 @@ fun ExplorerScreen(
                                 onToggleSelect = viewModel::toggleTrashSelection,
                                 onRestore = viewModel::restoreTrashItem,
                                 onDeleteForever = viewModel::deleteTrashPermanently,
+                                onRestoreSelected = viewModel::restoreSelectedTrash,
+                                onDeleteSelected = viewModel::deleteSelectedTrashPermanently,
+                                onRestoreAll = viewModel::restoreAllTrash,
                                 onEmptyTrash = { viewModel.showDialog(ExplorerDialog.EmptyTrashConfirm) }
                             )
                         } else if (state.isDualPane) {
@@ -1362,12 +1406,8 @@ fun ExplorerScreen(
             onConfirm = viewModel::createFile,
             onDismiss = viewModel::dismissDialog
         )
-        is ExplorerDialog.Rename -> TextInputDialog(
-            title = stringResource(R.string.dialog_rename_title),
-            initialValue = dlg.item.name,
-            placeholder = stringResource(R.string.dialog_rename_hint),
-            leadingIcon = Icons.Outlined.DriveFileRenameOutline,
-            selectBaseNameOnStart = !dlg.item.isDirectory,
+        is ExplorerDialog.Rename -> SmartRenameDialog(
+            item = dlg.item,
             onConfirm = { newName -> viewModel.renameItem(dlg.item, newName) },
             onDismiss = viewModel::dismissDialog
         )
@@ -1887,6 +1927,9 @@ private fun TrashPaneContent(
     onToggleSelect: (String) -> Unit,
     onRestore: (TrashItem) -> Unit,
     onDeleteForever: (TrashItem) -> Unit,
+    onRestoreSelected: () -> Unit,
+    onDeleteSelected: () -> Unit,
+    onRestoreAll: () -> Unit,
     onEmptyTrash: () -> Unit
 ) {
     val colors = LocalVmColors.current
@@ -1896,17 +1939,69 @@ private fun TrashPaneContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = VmDimens.space4, vertical = VmDimens.space2),
+                        .padding(horizontal = VmDimens.space3, vertical = VmDimens.space2),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = stringResource(R.string.folder_items_count, FileFormatters.formatIndianCount(trashItems.size)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textPrimary
-                    )
-                    TextButton(onClick = onEmptyTrash) {
-                        Text(stringResource(R.string.trash_empty_action), color = colors.error)
+                    val hasSelection = selectedIds.isNotEmpty()
+                    Surface(
+                        shape = VmShapes.pill,
+                        color = colors.primary.copy(alpha = 0.14f),
+                        modifier = Modifier
+                            .clip(VmShapes.pill)
+                            .clickable { if (hasSelection) onRestoreSelected() else onRestoreAll() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(VmDimens.space1)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.RestoreFromTrash,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (hasSelection) {
+                                    stringResource(R.string.trash_restore_count, selectedIds.size)
+                                } else {
+                                    stringResource(R.string.trash_restore_all)
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.primary
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = VmShapes.pill,
+                        color = colors.error.copy(alpha = 0.12f),
+                        modifier = Modifier
+                            .clip(VmShapes.pill)
+                            .clickable { if (hasSelection) onDeleteSelected() else onEmptyTrash() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(VmDimens.space1)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteForever,
+                                contentDescription = null,
+                                tint = colors.error,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (hasSelection) {
+                                    stringResource(R.string.trash_delete_count, selectedIds.size)
+                                } else {
+                                    stringResource(R.string.trash_empty_action)
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.error
+                            )
+                        }
                     }
                 }
             }

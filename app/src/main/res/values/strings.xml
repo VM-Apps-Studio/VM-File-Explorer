@@ -411,4 +411,19 @@
     <string name="group_delete_body">Ungroup to keep all files in the folder, or move all %1$d items inside this group to Recycle Bin.</string>
     <string name="group_delete_files_action">Delete Group &amp; Files</string>
     <string name="group_add_to_action">Add to %1$s</string>
+
+    <string name="trash_restore_all">Restore All</string>
+    <string name="trash_restore_count">Restore (%1$d)</string>
+    <string name="trash_delete_count">Delete (%1$d)</string>
+    <string name="rename_scope_name">Name</string>
+    <string name="rename_scope_full">Full</string>
+    <string name="rename_scope_ext">Ext</string>
+    <string name="rename_token_date">+ Date</string>
+    <string name="rename_token_time">+ Time</string>
+    <string name="rename_advanced">Advanced</string>
+    <string name="rename_remove_chars">Remove characters (e.g. ()_)</string>
+    <string name="rename_regex">Regex</string>
+    <string name="rename_start_number">Start</string>
+    <string name="rename_number_as_prefix">Prefix</string>
+    <string name="rename_preview_label">Preview</string>
 </resources>

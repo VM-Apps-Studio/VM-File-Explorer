@@ -1,14 +1,12 @@
 package com.vm.fileexplorer.feature.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +36,7 @@ import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.local.ThemePreferencesDataStore
+import kotlinx.coroutines.delay
 
 @Composable
 fun AppLockScreen(
@@ -48,19 +48,23 @@ fun AppLockScreen(
     var entered by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
 
-    fun submitDigit(digit: String) {
-        if (entered.length >= 4) return
-        showError = false
-        val next = entered + digit
-        entered = next
-        if (next.length == 4) {
-            if (ThemePreferencesDataStore.hashPin(next) == expectedPinHash) {
+    LaunchedEffect(entered) {
+        if (entered.length == 4) {
+            delay(130L)
+            if (ThemePreferencesDataStore.hashPin(entered) == expectedPinHash) {
                 onUnlocked()
             } else {
                 showError = true
+                delay(240L)
                 entered = ""
             }
         }
+    }
+
+    fun submitDigit(digit: String) {
+        if (entered.length >= 4) return
+        showError = false
+        entered += digit
     }
 
     Surface(
@@ -107,16 +111,16 @@ fun AppLockScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(VmDimens.space4)) {
                 repeat(4) { idx ->
                     val filled = idx < entered.length
+                    val dotColor = when {
+                        showError -> colors.error
+                        filled -> colors.primary
+                        else -> colors.surfaceVariant
+                    }
                     Box(
                         modifier = Modifier
                             .size(VmDimens.space4)
                             .clip(CircleShape)
-                            .background(if (filled) colors.primary else colors.surface)
-                            .border(
-                                width = VmDimens.borderWidth,
-                                color = if (showError) colors.error else colors.outline,
-                                shape = CircleShape
-                            )
+                            .background(dotColor)
                     )
                 }
             }
