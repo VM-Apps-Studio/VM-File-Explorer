@@ -31,6 +31,8 @@ import com.vm.fileexplorer.feature.viewer.ViewerScreen
 fun VmNavHost(
     container: AppContainer,
     modifier: Modifier = Modifier,
+    isPickerMode: Boolean = false,
+    onPickFiles: ((List<String>) -> Unit)? = null,
     navController: NavHostController = rememberNavController()
 ) {
     NavHost(
@@ -49,8 +51,14 @@ fun VmNavHost(
             ExplorerScreen(
                 viewModel = viewModel,
                 permissionHelper = container.storagePermissionHelper,
+                isPickerMode = isPickerMode,
+                onPickFiles = onPickFiles,
                 onOpenFile = { item ->
-                    navController.navigate(VmRoutes.viewerRoute(item.path))
+                    if (isPickerMode && !item.isDirectory) {
+                        onPickFiles?.invoke(listOf(item.path))
+                    } else {
+                        navController.navigate(VmRoutes.viewerRoute(item.path))
+                    }
                 },
                 onOpenAnalyzer = { navController.navigate(VmRoutes.ANALYZER) },
                 onOpenDuplicates = { navController.navigate(VmRoutes.DUPLICATES) },

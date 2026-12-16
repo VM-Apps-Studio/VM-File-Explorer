@@ -427,4 +427,7 @@
     <string name="rename_number_as_prefix">आगे (Prefix)</string>
     <string name="rename_preview_label">प्रीव्यू</string>
     <string name="dialog_auto_name_hint">नाम (खाली पर: %1$s)</string>
+    <string name="picker_mode_banner">पिकर मोड • अटैच करने के लिए फ़ाइल पर टैप करें</string>
+    <string name="picker_attach_count">अटैच करें (%1$d)</string>
+    <string name="documents_provider_summary">आंतरिक स्टोरेज • सबसे नया पहले</string>
 </resources>

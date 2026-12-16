@@ -189,6 +189,8 @@ import java.io.File
 fun ExplorerScreen(
     viewModel: ExplorerViewModel,
     permissionHelper: StoragePermissionHelper,
+    isPickerMode: Boolean = false,
+    onPickFiles: ((List<String>) -> Unit)? = null,
     onOpenFile: (FileItem) -> Unit,
     onOpenAnalyzer: () -> Unit,
     onOpenDuplicates: () -> Unit,
@@ -804,6 +806,15 @@ fun ExplorerScreen(
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                val pickedFilePaths = selectedItems.filter { !it.isDirectory }.map { it.path }
+                                if (isPickerMode && pickedFilePaths.isNotEmpty()) {
+                                    TextButton(onClick = { onPickFiles?.invoke(pickedFilePaths) }) {
+                                        Text(
+                                            text = stringResource(R.string.picker_attach_count, pickedFilePaths.size),
+                                            color = colors.primary
+                                        )
+                                    }
+                                }
                                 IconButton(onClick = { viewModel.copySelected(cut = false) }) {
                                     Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.explorer_action_copy))
                                 }
@@ -1141,7 +1152,19 @@ fun ExplorerScreen(
                         }
                     )
                 } else {
-
+                    if (isPickerMode) {
+                        Surface(
+                            color = colors.primary.copy(alpha = 0.12f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = stringResource(R.string.picker_mode_banner),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.primary,
+                                modifier = Modifier.padding(horizontal = VmDimens.space4, vertical = VmDimens.space2)
+                            )
+                        }
+                    }
 
                     if (isColorFolders) {
                         ColorFilterBar(

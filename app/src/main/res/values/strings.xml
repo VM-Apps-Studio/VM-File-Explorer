@@ -427,4 +427,7 @@
     <string name="rename_number_as_prefix">Prefix</string>
     <string name="rename_preview_label">Preview</string>
     <string name="dialog_auto_name_hint">Name (auto: %1$s)</string>
+    <string name="picker_mode_banner">Picker mode • Tap a file to attach</string>
+    <string name="picker_attach_count">Attach (%1$d)</string>
+    <string name="documents_provider_summary">Internal Storage • Newest First</string>
 </resources>
