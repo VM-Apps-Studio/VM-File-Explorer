@@ -656,12 +656,12 @@ private fun ThemePreviewCard(
                 ) {
                     Surface(
                         shape = VmShapes.small,
-                        color = previewTokens.surfaceVariant
+                        color = c.surfaceVariant
                     ) {
                         Text(
                             text = stringResource(R.string.preview_chip_label),
                             style = MaterialTheme.typography.labelSmall,
-                            color = previewTokens.textPrimary,
+                            color = c.textPrimary,
                             modifier = Modifier.padding(horizontal = VmDimens.space3, vertical = VmDimens.space1 + 2.dp)
                         )
                     }
