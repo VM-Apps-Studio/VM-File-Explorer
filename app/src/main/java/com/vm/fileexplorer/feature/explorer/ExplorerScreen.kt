@@ -981,7 +981,7 @@ fun ExplorerScreen(
                                     )
                                     Spacer(modifier = Modifier.width(VmDimens.space2))
                                     Text(
-                                        text = stringResource(R.string.trash_restore),
+                                        text = stringResource(R.string.trash_restore_action),
                                         color = colors.primary
                                     )
                                 }
@@ -1393,7 +1393,7 @@ fun ExplorerScreen(
     when (val dlg = state.activeDialog) {
         ExplorerDialog.None -> Unit
         ExplorerDialog.NewFolder -> {
-            val suggestedFolder = remember(state.currentPath, state.filesState) { viewModel.suggestedNewFolderName() }
+            val suggestedFolder = remember(currentPath, state.filesState) { viewModel.suggestedNewFolderName() }
             TextInputDialog(
                 title = stringResource(R.string.dialog_new_folder_title),
                 placeholder = stringResource(R.string.dialog_auto_name_hint, suggestedFolder),
@@ -1404,7 +1404,7 @@ fun ExplorerScreen(
             )
         }
         ExplorerDialog.NewFile -> {
-            val suggestedFile = remember(state.currentPath, state.filesState) { viewModel.suggestedNewFileName() }
+            val suggestedFile = remember(currentPath, state.filesState) { viewModel.suggestedNewFileName() }
             TextInputDialog(
                 title = stringResource(R.string.dialog_new_file_title),
                 placeholder = stringResource(R.string.dialog_auto_name_hint, suggestedFile),

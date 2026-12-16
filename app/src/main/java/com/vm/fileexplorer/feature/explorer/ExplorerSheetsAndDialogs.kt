@@ -520,7 +520,6 @@ private fun PropertyRow(label: String, value: String) {
 
 
 @OptIn(ExperimentalLayoutApi::class)
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SmartRenameDialog(
     item: FileItem,
