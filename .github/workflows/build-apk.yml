@@ -21,10 +21,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Read Gradle version
+        id: gradle-ver
+        run: echo "version=$(grep -oP 'gradle-\K[0-9]+\.[0-9]+(\.[0-9]+)?' gradle/wrapper/gradle-wrapper.properties)" >> "$GITHUB_OUTPUT"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.14.9'
+          gradle-version: ${{ steps.gradle-ver.outputs.version }}
 
       - name: Run Unit Tests
         run: gradle testDebugUnitTest --no-daemon
