@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -725,8 +724,7 @@ private fun PdfPageCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = VmShapes.medium,
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(VmDimens.borderWidth, colors.outline)
+        colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             val bmp = pageBitmap
@@ -775,8 +773,7 @@ private fun ApkInspectorContent(
     ) {
         Card(
             shape = VmShapes.large,
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(VmDimens.borderWidth, colors.outline)
+            colors = CardDefaults.cardColors(containerColor = colors.surface)
         ) {
             Row(
                 modifier = Modifier
@@ -862,8 +859,7 @@ private fun ApkInspectorContent(
 
         Card(
             shape = VmShapes.medium,
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(VmDimens.borderWidth, colors.outline)
+            colors = CardDefaults.cardColors(containerColor = colors.surface)
         ) {
             Column(
                 modifier = Modifier
@@ -880,8 +876,7 @@ private fun ApkInspectorContent(
 
         Card(
             shape = VmShapes.medium,
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(VmDimens.borderWidth, colors.outline)
+            colors = CardDefaults.cardColors(containerColor = colors.surface)
         ) {
             Column(
                 modifier = Modifier

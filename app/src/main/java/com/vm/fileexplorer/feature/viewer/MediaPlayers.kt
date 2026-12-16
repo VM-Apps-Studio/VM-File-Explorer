@@ -3,7 +3,6 @@ package com.vm.fileexplorer.feature.viewer
 import android.media.MediaPlayer
 import android.net.Uri
 import android.widget.VideoView
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,8 +111,7 @@ fun AudioPlayerView(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = VmShapes.large,
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(VmDimens.borderWidth, colors.outline)
+            colors = CardDefaults.cardColors(containerColor = colors.surface)
         ) {
             Column(
                 modifier = Modifier

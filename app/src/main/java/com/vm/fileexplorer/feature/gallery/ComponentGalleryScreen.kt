@@ -1,6 +1,5 @@
 package com.vm.fileexplorer.feature.gallery
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -34,7 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -135,29 +134,29 @@ fun ComponentGalleryScreen(
 
                 // Inputs
                 GalleryCard(title = stringResource(R.string.gallery_section_inputs)) {
-                    OutlinedTextField(
+                    VmSoftTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        label = { Text(stringResource(R.string.gallery_search_label)) },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = stringResource(R.string.gallery_search_label),
+                        leadingIcon = Icons.Outlined.Search,
+                        shape = VmShapes.large
                     )
                     Spacer(modifier = Modifier.height(VmDimens.space3))
                     val hasSlash = folderName.contains("/")
-                    OutlinedTextField(
+                    VmSoftTextField(
                         value = folderName,
                         onValueChange = { folderName = it },
-                        label = { Text(stringResource(R.string.gallery_text_label)) },
-                        isError = hasSlash,
-                        supportingText = if (hasSlash) {
-                            { Text(stringResource(R.string.gallery_text_error)) }
-                        } else {
-                            null
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = stringResource(R.string.gallery_text_label),
+                        isError = hasSlash
                     )
+                    if (hasSlash) {
+                        Spacer(modifier = Modifier.height(VmDimens.space1))
+                        Text(
+                            text = stringResource(R.string.gallery_text_error),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.error
+                        )
+                    }
                     Spacer(modifier = Modifier.height(VmDimens.space2))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -256,8 +255,7 @@ private fun GalleryCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = VmShapes.medium,
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(VmDimens.borderWidth, colors.outline)
+        colors = CardDefaults.cardColors(containerColor = colors.surface)
     ) {
         Column(modifier = Modifier.padding(VmDimens.cardPadding)) {
             Text(
