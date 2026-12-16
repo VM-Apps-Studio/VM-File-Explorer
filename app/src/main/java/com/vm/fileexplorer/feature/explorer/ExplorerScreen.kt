@@ -92,6 +92,9 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -1422,7 +1425,7 @@ fun ExplorerScreen(
             initialValue = dlg.group.name,
             placeholder = stringResource(R.string.dialog_rename_hint),
             leadingIcon = Icons.Outlined.FolderCopy,
-            selectBaseNameOnly = false,
+            selectBaseNameOnStart = false,
             onConfirm = { newName -> viewModel.renameVirtualGroup(dlg.group.id, newName) },
             onDismiss = viewModel::dismissDialog
         )
