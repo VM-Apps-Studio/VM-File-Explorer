@@ -117,6 +117,11 @@ class ExplorerViewModel(
                 _uiState.update { it.copy(customOrdersByParent = orders) }
             }
         }
+        viewModelScope.launch {
+            preferencesRepository.virtualGroups.collect { groups ->
+                _uiState.update { it.copy(virtualGroups = groups) }
+            }
+        }
         refreshPermissionAndLoad()
         viewModelScope.launch {
             preferencesRepository.resetEvents.collect {
@@ -1417,4 +1422,102 @@ class ExplorerViewModel(
             }
         }
     }
+
+    fun suggestedGroupName(parentPath: String): String {
+        val existingNames = _uiState.value.virtualGroups
+            .filter { it.parentPath == parentPath }
+            .map { it.name.lowercase() }
+            .toSet()
+        var n = 1
+        while ("group $n" in existingNames) {
+            n++
+        }
+        return "Group $n"
+    }
+
+    fun createVirtualGroup(paths: List<String>, rawName: String) {
+        val parentPath = currentActivePanePath() ?: return
+        if (paths.isEmpty() || isVirtualLocation(parentPath)) return
+        val finalName = rawName.trim().ifEmpty { suggestedGroupName(parentPath) }
+        val pathSet = paths.toSet()
+        val updated = _uiState.value.virtualGroups.mapNotNull { g ->
+            if (g.parentPath == parentPath) {
+                val remaining = g.itemPaths.filterNot { it in pathSet }
+                if (remaining.isEmpty()) null else g.copy(itemPaths = remaining)
+            } else {
+                g
+            }
+        } + VirtualGroup(
+            id = java.util.UUID.randomUUID().toString(),
+            parentPath = parentPath,
+            name = finalName,
+            itemPaths = paths.distinct(),
+            isExpanded = false
+        )
+        _uiState.update { it.copy(virtualGroups = updated, selectedPaths = emptySet(), selectionAnchorPath = null) }
+        viewModelScope.launch {
+            dismissDialog()
+            preferencesRepository.saveVirtualGroups(updated)
+        }
+    }
+
+    fun addPathsToVirtualGroup(groupId: String, paths: List<String>) {
+        if (paths.isEmpty()) return
+        val pathSet = paths.toSet()
+        val updated = _uiState.value.virtualGroups.mapNotNull { g ->
+            when {
+                g.id == groupId -> g.copy(itemPaths = (g.itemPaths + paths).distinct())
+                else -> {
+                    val remaining = g.itemPaths.filterNot { it in pathSet }
+                    if (remaining.isEmpty()) null else g.copy(itemPaths = remaining)
+                }
+            }
+        }
+        _uiState.update { it.copy(virtualGroups = updated, selectedPaths = emptySet(), selectionAnchorPath = null) }
+        viewModelScope.launch {
+            preferencesRepository.saveVirtualGroups(updated)
+        }
+    }
+
+    fun toggleVirtualGroupExpanded(groupId: String) {
+        val updated = _uiState.value.virtualGroups.map { g ->
+            if (g.id == groupId) g.copy(isExpanded = !g.isExpanded) else g
+        }
+        _uiState.update { it.copy(virtualGroups = updated) }
+        viewModelScope.launch {
+            preferencesRepository.saveVirtualGroups(updated)
+        }
+    }
+
+    fun renameVirtualGroup(groupId: String, newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        val updated = _uiState.value.virtualGroups.map { g ->
+            if (g.id == groupId) g.copy(name = trimmed) else g
+        }
+        _uiState.update { it.copy(virtualGroups = updated) }
+        viewModelScope.launch {
+            dismissDialog()
+            preferencesRepository.saveVirtualGroups(updated)
+        }
+    }
+
+    fun ungroupVirtualGroup(groupId: String) {
+        val updated = _uiState.value.virtualGroups.filterNot { it.id == groupId }
+        _uiState.update { it.copy(virtualGroups = updated) }
+        viewModelScope.launch {
+            dismissDialog()
+            preferencesRepository.saveVirtualGroups(updated)
+        }
+    }
+
+    fun deleteVirtualGroupAndFiles(group: VirtualGroup) {
+        val updated = _uiState.value.virtualGroups.filterNot { it.id == group.id }
+        _uiState.update { it.copy(virtualGroups = updated) }
+        viewModelScope.launch {
+            preferencesRepository.saveVirtualGroups(updated)
+        }
+        deletePaths(group.itemPaths)
+    }
+
 }

@@ -15,6 +15,14 @@ enum class ColorItemTypeFilter {
     ALL, FOLDERS, FILES
 }
 
+data class VirtualGroup(
+    val id: String,
+    val parentPath: String,
+    val name: String,
+    val itemPaths: List<String>,
+    val isExpanded: Boolean = false
+)
+
 data class ExplorerTab(
     val id: Int,
     val title: String,
@@ -40,6 +48,9 @@ sealed interface ExplorerDialog {
     data class Rename(val item: FileItem) : ExplorerDialog
     data class BatchRename(val items: List<FileItem>) : ExplorerDialog
     data class DeleteConfirm(val paths: List<String>) : ExplorerDialog
+    data class CreateGroup(val paths: List<String>, val suggestedName: String) : ExplorerDialog
+    data class RenameGroup(val group: VirtualGroup) : ExplorerDialog
+    data class DeleteGroupConfirm(val group: VirtualGroup) : ExplorerDialog
     data class DeleteZipEntriesConfirm(val paths: List<String>) : ExplorerDialog
     data object EmptyTrashConfirm : ExplorerDialog
     data class ZipName(val paths: List<String>) : ExplorerDialog
@@ -85,6 +96,7 @@ data class ExplorerUiState(
     val folderColors: Map<String, String> = emptyMap(),
     val pinnedPaths: Set<String> = emptySet(),
     val customOrdersByParent: Map<String, List<String>> = emptyMap(),
+    val virtualGroups: List<VirtualGroup> = emptyList(),
     val transientMoveNotice: String? = null,
     val selectedColorFilters: Set<String> = emptySet(),
     val colorTypeFilter: ColorItemTypeFilter = ColorItemTypeFilter.ALL,

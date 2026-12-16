@@ -10,6 +10,7 @@ import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.data.local.ExplorerViewPrefs
 import com.vm.fileexplorer.data.local.ThemePreferencesDataStore
+import com.vm.fileexplorer.feature.explorer.VirtualGroup
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -20,6 +21,7 @@ class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
     val folderColors: Flow<Map<String, String>> = dataStore.folderColorsFlow
     val pinnedPaths: Flow<Set<String>> = dataStore.pinnedPathsFlow
     val customOrders: Flow<Map<String, List<String>>> = dataStore.customOrdersFlow
+    val virtualGroups: Flow<List<VirtualGroup>> = dataStore.virtualGroupsFlow
 
     private val _resetEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val resetEvents: SharedFlow<Unit> = _resetEvents.asSharedFlow()
@@ -41,6 +43,8 @@ class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
         dataStore.saveExplorerViewSettings(viewMode, sortField, sortOrder, showHidden)
     suspend fun saveExplorerTabs(tabPaths: List<String>, activeTabIndex: Int) =
         dataStore.saveExplorerTabs(tabPaths, activeTabIndex)
+    suspend fun saveVirtualGroups(groups: List<VirtualGroup>) = dataStore.saveVirtualGroups(groups)
+
     suspend fun resetToDefaults() {
         dataStore.resetToDefaults()
         _resetEvents.tryEmit(Unit)

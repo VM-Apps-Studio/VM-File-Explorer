@@ -400,4 +400,15 @@
     <string name="duplicates_deselect_all">सभी डीसेलेक्ट करें</string>
     <string name="dialog_delete_choice_body">%1$d चुने गए आइटम को रीसायकल बिन में भेजें या हमेशा के लिए डिलीट करें (वापस नहीं आ सकेगा)।</string>
     <string name="dialog_delete_permanently">हमेशा के लिए डिलीट करें</string>
+    <string name="group_create_action">ग्रुप बनाएँ</string>
+    <string name="group_create_title">नया ग्रुप बनाएँ</string>
+    <string name="group_name_hint">ग्रुप का नाम (खाली पर: %1$s)</string>
+    <string name="group_rename_action">ग्रुप का नाम बदलें</string>
+    <string name="group_rename_title">ग्रुप का नाम बदलें</string>
+    <string name="group_ungroup_action">अनग्रुप करें</string>
+    <string name="group_delete_action">ग्रुप डिलीट करें</string>
+    <string name="group_delete_title">"%1$s" हटाएँ?</string>
+    <string name="group_delete_body">केवल अनग्रुप करने पर सभी फ़ाइलें सुरक्षित रहेंगी, या इसके अंदर के सभी %1$d आइटम रीसायकल बिन में भेजें।</string>
+    <string name="group_delete_files_action">ग्रुप व फ़ाइलें दोनों हटाएँ</string>
+    <string name="group_add_to_action">%1$s में जोड़ें</string>
 </resources>

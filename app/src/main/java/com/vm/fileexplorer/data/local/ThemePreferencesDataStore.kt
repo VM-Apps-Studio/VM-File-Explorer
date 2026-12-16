@@ -14,6 +14,7 @@ import com.vm.fileexplorer.core.ui.theme.AppLanguage
 import com.vm.fileexplorer.core.ui.theme.TextSizeOption
 import com.vm.fileexplorer.core.ui.theme.ThemeMode
 import com.vm.fileexplorer.core.ui.theme.ThemePreferences
+import com.vm.fileexplorer.feature.explorer.VirtualGroup
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.ViewMode
@@ -55,6 +56,7 @@ class ThemePreferencesDataStore(private val context: Context) {
         val FOLDER_COLORS = stringPreferencesKey("explorer_folder_colors")
         val PINNED_PATHS = stringSetPreferencesKey("explorer_pinned_paths")
         val CUSTOM_ORDERS = stringPreferencesKey("explorer_custom_orders")
+        val VIRTUAL_GROUPS = stringPreferencesKey("explorer_virtual_groups")
     }
 
     val preferencesFlow: Flow<ThemePreferences> = context.themeDataStore.data.map { prefs ->
@@ -215,6 +217,63 @@ class ThemePreferencesDataStore(private val context: Context) {
                 }
             }
         }.getOrDefault(emptyMap())
+    }
+
+    val virtualGroupsFlow: Flow<List<VirtualGroup>> = context.themeDataStore.data.map { prefs ->
+        parseVirtualGroups(prefs[Keys.VIRTUAL_GROUPS])
+    }
+
+    suspend fun saveVirtualGroups(groups: List<VirtualGroup>) {
+        context.themeDataStore.edit { prefs ->
+            if (groups.isEmpty()) {
+                prefs.remove(Keys.VIRTUAL_GROUPS)
+            } else {
+                val arr = JSONArray()
+                groups.forEach { g ->
+                    val obj = JSONObject()
+                    obj.put("id", g.id)
+                    obj.put("parentPath", g.parentPath)
+                    obj.put("name", g.name)
+                    obj.put("itemPaths", JSONArray(g.itemPaths))
+                    obj.put("isExpanded", g.isExpanded)
+                    arr.put(obj)
+                }
+                prefs[Keys.VIRTUAL_GROUPS] = arr.toString()
+            }
+        }
+    }
+
+    private fun parseVirtualGroups(raw: String?): List<VirtualGroup> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id", "")
+                    val parentPath = obj.optString("parentPath", "")
+                    val name = obj.optString("name", "")
+                    val pathsArr = obj.optJSONArray("itemPaths") ?: continue
+                    val paths = buildList {
+                        for (j in 0 until pathsArr.length()) {
+                            val p = pathsArr.optString(j, "")
+                            if (p.isNotEmpty()) add(p)
+                        }
+                    }
+                    if (id.isNotEmpty() && parentPath.isNotEmpty() && name.isNotEmpty() && paths.isNotEmpty()) {
+                        add(
+                            VirtualGroup(
+                                id = id,
+                                parentPath = parentPath,
+                                name = name,
+                                itemPaths = paths,
+                                isExpanded = obj.optBoolean("isExpanded", false)
+                            )
+                        )
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     suspend fun resetToDefaults() {

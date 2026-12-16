@@ -400,4 +400,15 @@
     <string name="duplicates_deselect_all">Deselect All</string>
     <string name="dialog_delete_choice_body">Choose whether to move %1$d selected item(s) to Recycle Bin or delete them permanently (cannot be undone).</string>
     <string name="dialog_delete_permanently">Delete Permanently</string>
+    <string name="group_create_action">Group</string>
+    <string name="group_create_title">Create Group</string>
+    <string name="group_name_hint">Group name (auto: %1$s)</string>
+    <string name="group_rename_action">Rename Group</string>
+    <string name="group_rename_title">Rename Group</string>
+    <string name="group_ungroup_action">Ungroup</string>
+    <string name="group_delete_action">Delete Group</string>
+    <string name="group_delete_title">Delete "%1$s"?</string>
+    <string name="group_delete_body">Ungroup to keep all files in the folder, or move all %1$d items inside this group to Recycle Bin.</string>
+    <string name="group_delete_files_action">Delete Group &amp; Files</string>
+    <string name="group_add_to_action">Add to %1$s</string>
 </resources>

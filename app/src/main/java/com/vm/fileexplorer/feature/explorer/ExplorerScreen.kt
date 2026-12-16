@@ -81,6 +81,10 @@ import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.MoreVert
+import com.vm.fileexplorer.core.ui.components.VmSoftTextField
+import androidx.compose.material.icons.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Search
@@ -896,6 +900,30 @@ fun ExplorerScreen(
                                         }
                                         if (!isVirtual) {
                                             DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.group_create_action)) },
+                                                leadingIcon = { Icon(Icons.Outlined.FolderCopy, null) },
+                                                onClick = {
+                                                    showSelectionMoreMenu = false
+                                                    viewModel.showDialog(
+                                                        ExplorerDialog.CreateGroup(
+                                                            paths = state.selectedPaths.toList(),
+                                                            suggestedName = viewModel.suggestedGroupName(currentPath)
+                                                        )
+                                                    )
+                                                }
+                                            )
+                                            val currentGroups = state.virtualGroups.filter { it.parentPath == currentPath }
+                                            currentGroups.take(3).forEach { grp ->
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.group_add_to_action, grp.name)) },
+                                                    leadingIcon = { Icon(Icons.Outlined.FolderCopy, null, tint = colors.primary) },
+                                                    onClick = {
+                                                        showSelectionMoreMenu = false
+                                                        viewModel.addPathsToVirtualGroup(grp.id, state.selectedPaths.toList())
+                                                    }
+                                                )
+                                            }
+                                            DropdownMenuItem(
                                                 text = { Text(stringResource(R.string.explorer_action_hide)) },
                                                 leadingIcon = { Icon(Icons.Outlined.VisibilityOff, null) },
                                                 onClick = {
@@ -1206,6 +1234,13 @@ fun ExplorerScreen(
                                 lastVisitedPath = state.lastVisitedChildByParent[currentPath],
                                 pinnedPaths = state.pinnedPaths,
                                 folderColors = state.folderColors,
+                                virtualGroups = if (!isVirtual && !state.isSearchActive) {
+                                    state.virtualGroups.filter { it.parentPath == currentPath }
+                                } else emptyList(),
+                                onToggleGroupExpand = viewModel::toggleVirtualGroupExpanded,
+                                onRenameGroup = { grp -> viewModel.showDialog(ExplorerDialog.RenameGroup(grp)) },
+                                onUngroup = viewModel::ungroupVirtualGroup,
+                                onDeleteGroup = { grp -> viewModel.showDialog(ExplorerDialog.DeleteGroupConfirm(grp)) },
                                 emptyMessageRes = if (isColorFolders) R.string.color_folders_empty else R.string.state_empty_folder,
                                 isSearchActive = state.isSearchActive,
                                 onRetry = viewModel::loadActiveTab,
@@ -1355,6 +1390,76 @@ fun ExplorerScreen(
             onDeletePermanently = { viewModel.deletePathsPermanently(dlg.paths) },
             onDismiss = viewModel::dismissDialog
         )
+        is ExplorerDialog.CreateGroup -> {
+            var groupName by remember(dlg) { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = viewModel::dismissDialog,
+                title = { Text(stringResource(R.string.group_create_title)) },
+                text = {
+                    VmSoftTextField(
+                        value = groupName,
+                        onValueChange = { groupName = it },
+                        placeholder = stringResource(R.string.group_name_hint, dlg.suggestedName),
+                        leadingIcon = Icons.Outlined.FolderCopy,
+                        autoFocus = true
+                    )
+                },
+                confirmButton = {
+                    Button(onClick = { viewModel.createVirtualGroup(dlg.paths, groupName) }) {
+                        Text(stringResource(R.string.action_save))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = viewModel::dismissDialog) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            )
+        }
+        is ExplorerDialog.RenameGroup -> TextInputDialog(
+            title = stringResource(R.string.group_rename_title),
+            initialValue = dlg.group.name,
+            placeholder = stringResource(R.string.dialog_rename_hint),
+            leadingIcon = Icons.Outlined.FolderCopy,
+            selectBaseNameOnly = false,
+            onConfirm = { newName -> viewModel.renameVirtualGroup(dlg.group.id, newName) },
+            onDismiss = viewModel::dismissDialog
+        )
+        is ExplorerDialog.DeleteGroupConfirm -> AlertDialog(
+            onDismissRequest = viewModel::dismissDialog,
+            title = { Text(stringResource(R.string.group_delete_title, dlg.group.name)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
+                    Text(
+                        text = stringResource(R.string.group_delete_body, dlg.group.itemPaths.size),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
+                    )
+                    Button(
+                        onClick = { viewModel.ungroupVirtualGroup(dlg.group.id) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.group_ungroup_action))
+                    }
+                    Button(
+                        onClick = { viewModel.deleteVirtualGroupAndFiles(dlg.group) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.error,
+                            contentColor = colors.onPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.group_delete_files_action))
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissDialog) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
         is ExplorerDialog.DeleteZipEntriesConfirm -> ConfirmActionDialog(
             title = stringResource(R.string.dialog_delete_title),
             body = stringResource(R.string.dialog_zip_delete_body, dlg.paths.size),
@@ -1433,6 +1538,11 @@ private fun FilePaneBody(
     lastVisitedPath: String? = null,
     pinnedPaths: Set<String> = emptySet(),
     folderColors: Map<String, String> = emptyMap(),
+    virtualGroups: List<VirtualGroup> = emptyList(),
+    onToggleGroupExpand: (String) -> Unit = {},
+    onRenameGroup: (VirtualGroup) -> Unit = {},
+    onUngroup: (String) -> Unit = {},
+    onDeleteGroup: (VirtualGroup) -> Unit = {},
     emptyMessageRes: Int = R.string.state_empty_folder,
     isSearchActive: Boolean,
     onRetry: () -> Unit,
@@ -1633,12 +1743,55 @@ private fun FilePaneBody(
                         }
                     }
                 } else {
+                    val itemsByPath = remember(items) { items.associateBy { it.path } }
+                    val activeGroups = remember(virtualGroups, itemsByPath) {
+                        virtualGroups.mapNotNull { g ->
+                            val members = g.itemPaths.mapNotNull { itemsByPath[it] }
+                            if (members.isEmpty()) null else g to members
+                        }
+                    }
+                    val groupedPathSet = remember(activeGroups) {
+                        activeGroups.flatMap { (_, members) -> members.map { it.path } }.toSet()
+                    }
+                    val ungroupedItems = remember(items, groupedPathSet) {
+                        if (groupedPathSet.isEmpty()) items else items.filterNot { it.path in groupedPathSet }
+                    }
+
                     LazyColumn(
                         contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = VmDimens.space2),
                         verticalArrangement = Arrangement.spacedBy(VmDimens.space1),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(items, key = { it.path }) { item ->
+                        activeGroups.forEach { (group, members) ->
+                            item(key = "vg_${group.id}") {
+                                VirtualGroupRow(
+                                    group = group,
+                                    memberCount = members.size,
+                                    onToggleExpand = { onToggleGroupExpand(group.id) },
+                                    onRename = { onRenameGroup(group) },
+                                    onUngroup = { onUngroup(group.id) },
+                                    onDelete = { onDeleteGroup(group) }
+                                )
+                            }
+                            if (group.isExpanded) {
+                                items(members, key = { "vg_${group.id}_${it.path}" }) { member ->
+                                    val itemColor = folderColors[member.path]?.let { FolderColorOption.parseHex(it) }?.let { Color(it) }
+                                    Box(modifier = Modifier.padding(start = 18.dp)) {
+                                        FileListRow(
+                                            item = member,
+                                            selected = member.path in selectedPaths,
+                                            isLastVisited = member.path == lastVisitedPath,
+                                            isPinned = member.path in pinnedPaths,
+                                            customFolderColor = itemColor,
+                                            compact = viewMode == ViewMode.COMPACT,
+                                            onClick = { onItemClick(member) },
+                                            onLongClick = { onItemLongClick(member) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        items(ungroupedItems, key = { it.path }) { item ->
                             DisposableEffect(item.path) {
                                 onDispose {
                                     itemBounds.remove(item.path)
@@ -2189,5 +2342,103 @@ private fun ColorFilterBar(
             }
         }
         HorizontalDivider(color = colors.outline)
+    }
+}
+
+@Composable
+private fun VirtualGroupRow(
+    group: VirtualGroup,
+    memberCount: Int,
+    onToggleExpand: () -> Unit,
+    onRename: () -> Unit,
+    onUngroup: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Surface(
+        shape = VmShapes.medium,
+        color = colors.surfaceVariant.copy(alpha = 0.55f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(VmShapes.medium)
+            .clickable(onClick = onToggleExpand)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = VmDimens.space3, vertical = VmDimens.space2 + 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(VmShapes.medium)
+                    .background(colors.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.FolderCopy,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = group.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = stringResource(R.string.folder_items_count, FileFormatters.formatIndianCount(memberCount)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
+            }
+            Icon(
+                imageVector = if (group.isExpanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = colors.textSecondary
+            )
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(Icons.Outlined.MoreVert, contentDescription = null, tint = colors.textSecondary)
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.group_rename_action)) },
+                        leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, null) },
+                        onClick = {
+                            menuExpanded = false
+                            onRename()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.group_ungroup_action)) },
+                        leadingIcon = { Icon(Icons.Outlined.FolderCopy, null, tint = colors.primary) },
+                        onClick = {
+                            menuExpanded = false
+                            onUngroup()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.group_delete_action), color = colors.error) },
+                        leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = colors.error) },
+                        onClick = {
+                            menuExpanded = false
+                            onDelete()
+                        }
+                    )
+                }
+            }
+        }
     }
 }
