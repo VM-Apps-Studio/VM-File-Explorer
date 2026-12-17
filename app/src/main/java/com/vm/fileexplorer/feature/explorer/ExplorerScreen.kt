@@ -1309,6 +1309,21 @@ fun ExplorerScreen(
                             }
                         }
                     }
+                    val effectivePrimaryFilesState = remember(state.filesState, currentFolderPath, downloadFilter, isVault, isColorFolders, state.isSearchActive) {
+                        if (!isVault && !isColorFolders && !state.isSearchActive &&
+                            FolderOrderingHelper.isDownloadFolder(currentFolderPath) &&
+                            downloadFilter != DownloadQuickFilter.ALL &&
+                            state.filesState is UiState.Success
+                        ) {
+                            val filtered = FolderOrderingHelper.filterDownloadItems(
+                                (state.filesState as UiState.Success).data,
+                                downloadFilter
+                            )
+                            if (filtered.isEmpty()) UiState.Empty else UiState.Success(filtered)
+                        } else {
+                            state.filesState
+                        }
+                    }
                     PullToRefreshBox(
                         isRefreshing = state.isRefreshing,
                         onRefresh = viewModel::pullToRefresh,
@@ -1368,10 +1383,7 @@ fun ExplorerScreen(
                                             .background(if (state.activePane == 0) colors.primary.copy(alpha = 0.55f) else colors.outline.copy(alpha = 0.3f))
                                     )
                                     FilePaneBody(
-                                        filesState = if (FolderOrderingHelper.isDownloadFolder(currentFolderPath) && downloadFilter != DownloadQuickFilter.ALL && state.filesState is UiState.Success) {
-                                    val filtered = FolderOrderingHelper.filterDownloadItems((state.filesState as UiState.Success).data, downloadFilter)
-                                    if (filtered.isEmpty()) UiState.Empty else UiState.Success(filtered)
-                                } else state.filesState,
+                                        filesState = effectivePrimaryFilesState,
                                         panePath = currentPath,
                                         viewMode = state.viewMode,
                                         selectedPaths = state.selectedPaths,
@@ -1441,7 +1453,7 @@ fun ExplorerScreen(
                             }
                         } else {
                             FilePaneBody(
-                                filesState = state.filesState,
+                                filesState = effectivePrimaryFilesState,
                                 panePath = currentPath,
                                 viewMode = state.viewMode,
                                 selectedPaths = state.selectedPaths,
