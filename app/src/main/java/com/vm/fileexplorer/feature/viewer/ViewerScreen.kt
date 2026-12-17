@@ -112,6 +112,7 @@ import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.ErrorStateView
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.LoadingStateView
+import com.vm.fileexplorer.core.ui.components.SmartAutoScrollTitle
 import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
@@ -286,12 +287,10 @@ fun ViewerScreen(
             TopAppBar(
                 title = {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
+                        SmartAutoScrollTitle(
                             text = file.name.ifEmpty { stringResource(R.string.viewer_title) },
                             style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                            color = colors.textPrimary
                         )
                         val modeSubtitle = when (val c = content) {
                             is ViewerContent.TextData -> when {

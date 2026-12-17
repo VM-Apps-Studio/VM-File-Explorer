@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -212,8 +213,15 @@ fun FileListRow(
                                 .background(customFolderColor)
                         )
                     }
+                    val displayName = remember(item.name, item.isDirectory, compact) {
+                        smartMiddleEllipsize(
+                            name = item.name,
+                            maxChars = if (compact) 30 else 36,
+                            isDirectory = item.isDirectory
+                        )
+                    }
                     Text(
-                        text = item.name,
+                        text = displayName,
                         style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                         color = colors.textPrimary,
                         maxLines = 1,
@@ -397,8 +405,15 @@ fun FileGridTile(
                             .background(customFolderColor)
                     )
                 }
+                val gridDisplayName = remember(item.name, item.isDirectory) {
+                    smartMiddleEllipsize(
+                        name = item.name,
+                        maxChars = 28,
+                        isDirectory = item.isDirectory
+                    )
+                }
                 Text(
-                    text = item.name,
+                    text = gridDisplayName,
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textPrimary,
                     maxLines = 2,
