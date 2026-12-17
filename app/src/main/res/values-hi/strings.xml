@@ -558,4 +558,5 @@
     <string name="download_filter_pdf">PDF</string>
     <string name="download_filter_images">इमेज</string>
     <string name="download_filter_docs">डॉक्स</string>
+    <string name="viewer_readonly_badge">केवल पढ़ने योग्य</string>
 </resources>

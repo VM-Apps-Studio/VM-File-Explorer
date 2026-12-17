@@ -320,6 +320,8 @@ fun ViewerScreen(
                                 }
                                 else -> null
                             }
+                            is ViewerContent.DocxData -> "DOCX · ${stringResource(R.string.viewer_readonly_badge)}"
+                            is ViewerContent.XlsxData -> "XLSX · ${stringResource(R.string.viewer_readonly_badge)}"
                             else -> null
                         }
                         if (hasUnsavedChanges) {
@@ -556,14 +558,8 @@ fun ViewerScreen(
                         }
                     }
                 }
-                is ViewerContent.DocxData -> DocxPreviewView(
-                    preview = c.preview,
-                    onOpenWith = { FileShareHelper.openWith(context, filePath, openWithTitle) }
-                )
-                is ViewerContent.XlsxData -> XlsxPreviewView(
-                    preview = c.preview,
-                    onOpenWith = { FileShareHelper.openWith(context, filePath, openWithTitle) }
-                )
+                is ViewerContent.DocxData -> DocxPreviewView(preview = c.preview)
+                is ViewerContent.XlsxData -> XlsxPreviewView(preview = c.preview)
                 is ViewerContent.Error -> ErrorStateView(message = c.message, onRetry = onBack)
                 ViewerContent.AudioData -> AudioPlayerView(file = file)
                 ViewerContent.VideoData -> VideoPlayerView(file = file)

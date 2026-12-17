@@ -17,14 +17,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -45,47 +41,6 @@ import androidx.compose.ui.unit.dp
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
-
-@Composable
-internal fun QuickPreviewBanner(
-    label: String,
-    onOpenWith: () -> Unit
-) {
-    val colors = LocalVmColors.current
-    Surface(
-        color = colors.surfaceVariant,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = VmDimens.space3, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = onOpenWith) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 4.dp)
-                )
-                Text(
-                    text = stringResource(R.string.viewer_open_with),
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-        }
-    }
-    HorizontalDivider(color = colors.outline)
-}
 
 @Composable
 internal fun TableGridPreview(
@@ -243,7 +198,6 @@ internal fun TableGridPreview(
 @Composable
 internal fun DocxPreviewView(
     preview: OfficePreviewParser.DocxPreview,
-    onOpenWith: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVmColors.current
@@ -260,10 +214,6 @@ internal fun DocxPreviewView(
                 onScaleChange = { textScale = it }
             )
     ) {
-        QuickPreviewBanner(
-            label = stringResource(R.string.viewer_office_quick_preview),
-            onOpenWith = onOpenWith
-        )
         if (preview.truncated) {
             Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -366,7 +316,6 @@ internal fun DocxPreviewView(
 @Composable
 internal fun XlsxPreviewView(
     preview: OfficePreviewParser.XlsxPreview,
-    onOpenWith: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVmColors.current
@@ -374,10 +323,6 @@ internal fun XlsxPreviewView(
     val safeIdx = selectedSheetIdx.coerceIn(0, (preview.sheets.size - 1).coerceAtLeast(0))
 
     Column(modifier = modifier.fillMaxSize()) {
-        QuickPreviewBanner(
-            label = stringResource(R.string.viewer_office_quick_preview),
-            onOpenWith = onOpenWith
-        )
         if (preview.sheets.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(

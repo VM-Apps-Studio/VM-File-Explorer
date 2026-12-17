@@ -1266,10 +1266,18 @@ fun ExplorerScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.primary
                                 )
-                                TextButton(onClick = viewModel::resetCustomOrderForCurrentFolder) {
+                                Surface(
+                                    color = colors.primary.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable(onClick = viewModel::resetCustomOrderForCurrentFolder)
+                                ) {
                                     Text(
                                         text = stringResource(R.string.explorer_custom_order_reset),
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.primary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
                             }
