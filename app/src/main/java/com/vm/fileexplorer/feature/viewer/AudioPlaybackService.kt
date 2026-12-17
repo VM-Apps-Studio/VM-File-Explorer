@@ -12,9 +12,12 @@ import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.view.View
 import android.widget.RemoteViews
@@ -68,27 +71,37 @@ class AudioPlaybackService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
     private var progressJob: Job? = null
+    private var autoResumeCheckJob: Job? = null
     private var audioManager: AudioManager? = null
     private var focusRequest: AudioFocusRequest? = null
-    private var pendingAutoResumeAfterCall = false
+    private var pendingAutoResumeAfterFocusLoss = false
     private var noisyReceiverRegistered = false
+    private var playbackCallbackRegistered = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private val becomingNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && _state.value.isPlaying) {
-                pendingAutoResumeAfterCall = false
+                cancelPendingAutoResume()
                 pauseInternal()
             }
         }
     }
 
+    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+            if (!pendingAutoResumeAfterFocusLoss || _state.value.isPlaying || !_state.value.isActive) return
+            if (!isInCallOrRing() && !isOtherAudioActive(configs)) {
+                scheduleAutoResumeCheck()
+            } else {
+                autoResumeCheckJob?.cancel()
+                autoResumeCheckJob = null
+            }
+        }
+    }
+
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
-        val am = audioManager
-        val inCall = am != null && (
-            am.mode == AudioManager.MODE_IN_CALL ||
-                am.mode == AudioManager.MODE_RINGTONE ||
-                am.mode == AudioManager.MODE_IN_COMMUNICATION
-            )
+        val inCall = isInCallOrRing()
         val ignoreOthers = _state.value.ignoreOtherAppsFocus
 
         when (focusChange) {
@@ -96,8 +109,11 @@ class AudioPlaybackService : Service() {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 if (inCall || !ignoreOthers) {
                     if (_state.value.isPlaying) {
-                        pendingAutoResumeAfterCall = (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+                        pendingAutoResumeAfterFocusLoss = true
                         pauseInternal()
+                        if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+                            scheduleAutoResumeCheck(delayMs = 2500L)
+                        }
                     }
                 }
             }
@@ -108,8 +124,8 @@ class AudioPlaybackService : Service() {
             }
             AudioManager.AUDIOFOCUS_GAIN -> {
                 runCatching { mediaPlayer?.setVolume(1f, 1f) }
-                if (pendingAutoResumeAfterCall) {
-                    pendingAutoResumeAfterCall = false
+                if (pendingAutoResumeAfterFocusLoss && !isInCallOrRing()) {
+                    cancelPendingAutoResume()
                     resumeInternal()
                 }
             }
@@ -129,6 +145,12 @@ class AudioPlaybackService : Service() {
             )
             noisyReceiverRegistered = true
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !playbackCallbackRegistered) {
+            runCatching {
+                audioManager?.registerAudioPlaybackCallback(playbackCallback, mainHandler)
+                playbackCallbackRegistered = true
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -145,7 +167,13 @@ class AudioPlaybackService : Service() {
                 }
             }
             ACTION_TOGGLE_PLAY -> {
-                if (_state.value.isPlaying) pauseInternal() else resumeInternal()
+                if (_state.value.isPlaying) {
+                    cancelPendingAutoResume()
+                    pauseInternal()
+                } else {
+                    cancelPendingAutoResume()
+                    resumeInternal()
+                }
             }
             ACTION_PREV -> playPrevious()
             ACTION_NEXT -> playNext(manual = true)
@@ -172,6 +200,11 @@ class AudioPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        cancelPendingAutoResume()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && playbackCallbackRegistered) {
+            runCatching { audioManager?.unregisterAudioPlaybackCallback(playbackCallback) }
+            playbackCallbackRegistered = false
+        }
         if (noisyReceiverRegistered) {
             runCatching { unregisterReceiver(becomingNoisyReceiver) }
             noisyReceiverRegistered = false
@@ -197,6 +230,7 @@ class AudioPlaybackService : Service() {
             return
         }
 
+        cancelPendingAutoResume()
         releasePlayer()
         requestAudioFocus()
 
@@ -365,6 +399,7 @@ class AudioPlaybackService : Service() {
     }
 
     private fun stopServiceCompletely() {
+        cancelPendingAutoResume()
         stopProgressUpdates()
         releasePlayer()
         abandonAudioFocus()
@@ -437,6 +472,51 @@ class AudioPlaybackService : Service() {
             @Suppress("DEPRECATION")
             am.abandonAudioFocus(focusChangeListener)
         }
+    }
+
+    private fun isInCallOrRing(): Boolean {
+        val am = audioManager ?: return false
+        return am.mode == AudioManager.MODE_IN_CALL ||
+            am.mode == AudioManager.MODE_RINGTONE ||
+            am.mode == AudioManager.MODE_IN_COMMUNICATION
+    }
+
+    private fun isOtherAudioActive(configs: List<AudioPlaybackConfiguration>?): Boolean {
+        if (configs.isNullOrEmpty()) return false
+        return configs.any { cfg ->
+            val usage = cfg.audioAttributes?.usage ?: return@any false
+            usage == AudioAttributes.USAGE_MEDIA ||
+                usage == AudioAttributes.USAGE_GAME ||
+                usage == AudioAttributes.USAGE_VOICE_COMMUNICATION ||
+                usage == AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING ||
+                usage == AudioAttributes.USAGE_ALARM ||
+                usage == AudioAttributes.USAGE_ASSISTANT
+        }
+    }
+
+    private fun scheduleAutoResumeCheck(delayMs: Long = 2000L) {
+        autoResumeCheckJob?.cancel()
+        autoResumeCheckJob = serviceScope.launch {
+            delay(delayMs)
+            val s = _state.value
+            if (!pendingAutoResumeAfterFocusLoss || !s.isActive || s.isPlaying) return@launch
+            if (isInCallOrRing()) return@launch
+            val configs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                runCatching { audioManager?.activePlaybackConfigurations }.getOrNull()
+            } else {
+                null
+            }
+            if (!isOtherAudioActive(configs)) {
+                cancelPendingAutoResume()
+                resumeInternal()
+            }
+        }
+    }
+
+    private fun cancelPendingAutoResume() {
+        pendingAutoResumeAfterFocusLoss = false
+        autoResumeCheckJob?.cancel()
+        autoResumeCheckJob = null
     }
 
     private fun ensureNotificationChannel() {
