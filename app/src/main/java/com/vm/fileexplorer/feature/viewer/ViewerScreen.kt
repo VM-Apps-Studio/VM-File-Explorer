@@ -55,6 +55,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.DropdownMenuItem
+import com.vm.fileexplorer.core.ui.components.VmDropdownMenu
 import com.vm.fileexplorer.core.ui.components.VmSegmentedControl
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -164,6 +167,7 @@ fun ViewerScreen(
     var showHtmlLive by remember(filePath) { mutableStateOf(true) }
     var wordWrap by remember(filePath) { mutableStateOf(true) }
     var showFindBar by remember(filePath) { mutableStateOf(false) }
+    var showViewerMenu by remember(filePath) { mutableStateOf(false) }
     var findQuery by remember(filePath) { mutableStateOf("") }
 
     // Image/PDF zoom state
@@ -275,36 +279,10 @@ fun ViewerScreen(
                 actions = {
                     when (val c = content) {
                         is ViewerContent.TextData -> {
-                            if (c.isMarkdown && !isEditing) {
-                                IconButton(onClick = { showMdPreview = !showMdPreview }) {
-                                    Icon(
-                                        imageVector = if (showMdPreview) Icons.Outlined.Code else Icons.Outlined.Visibility,
-                                        contentDescription = stringResource(
-                                            if (showMdPreview) R.string.viewer_md_source else R.string.viewer_md_preview
-                                        )
-                                    )
-                                }
-                            }
-                            if (c.isHtml && !isEditing) {
-                                IconButton(onClick = { showHtmlLive = !showHtmlLive }) {
-                                    Icon(
-                                        imageVector = if (showHtmlLive) Icons.Outlined.Code else Icons.Outlined.Visibility,
-                                        contentDescription = stringResource(
-                                            if (showHtmlLive) R.string.viewer_html_code else R.string.viewer_html_live
-                                        )
-                                    )
-                                }
-                            }
-                            if (!isEditing && (!c.isMarkdown || !showMdPreview) && (!c.isHtml || !showHtmlLive)) {
+                            val showingCode = !isEditing && (!c.isMarkdown || !showMdPreview) && (!c.isHtml || !showHtmlLive)
+                            if (showingCode) {
                                 IconButton(onClick = { showFindBar = !showFindBar }) {
                                     Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.viewer_find_placeholder))
-                                }
-                                IconButton(onClick = { wordWrap = !wordWrap }) {
-                                    Icon(
-                                        Icons.AutoMirrored.Outlined.WrapText,
-                                        contentDescription = stringResource(R.string.viewer_word_wrap),
-                                        tint = if (wordWrap) colors.primary else colors.textPrimary
-                                    )
                                 }
                             }
                             if (c.canEdit) {
@@ -346,11 +324,56 @@ fun ViewerScreen(
                                     )
                                 }
                             }
-                            IconButton(onClick = {
-                                clipboard.setText(AnnotatedString(if (isEditing) editedText else c.text))
-                                scope.launch { snackbarHostState.showSnackbar(copiedMsg) }
-                            }) {
-                                Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.viewer_copy_text))
+                            Box {
+                                IconButton(onClick = { showViewerMenu = true }) {
+                                    Icon(Icons.Outlined.MoreVert, contentDescription = null)
+                                }
+                                VmDropdownMenu(
+                                    expanded = showViewerMenu,
+                                    onDismissRequest = { showViewerMenu = false }
+                                ) {
+                                    if (showingCode || isEditing) {
+                                        DropdownMenuItem(
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.AutoMirrored.Outlined.WrapText,
+                                                    contentDescription = null,
+                                                    tint = if (wordWrap) colors.primary else colors.textPrimary
+                                                )
+                                            },
+                                            text = { Text(stringResource(R.string.viewer_word_wrap)) },
+                                            onClick = {
+                                                wordWrap = !wordWrap
+                                                showViewerMenu = false
+                                            }
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                                        text = { Text(stringResource(R.string.viewer_copy_text)) },
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(if (isEditing) editedText else c.text))
+                                            showViewerMenu = false
+                                            scope.launch { snackbarHostState.showSnackbar(copiedMsg) }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                        text = { Text(stringResource(R.string.explorer_action_share)) },
+                                        onClick = {
+                                            showViewerMenu = false
+                                            FileShareHelper.shareFiles(context, listOf(filePath), shareTitle)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
+                                        text = { Text(stringResource(R.string.explorer_action_open_with)) },
+                                        onClick = {
+                                            showViewerMenu = false
+                                            FileShareHelper.openWith(context, filePath, openWithTitle)
+                                        }
+                                    )
+                                }
                             }
                         }
                         is ViewerContent.ImageData, is ViewerContent.PdfData -> {
@@ -363,14 +386,21 @@ fun ViewerScreen(
                                     Icon(Icons.Outlined.ZoomOutMap, contentDescription = stringResource(R.string.viewer_zoom_reset))
                                 }
                             }
+                            IconButton(onClick = { FileShareHelper.shareFiles(context, listOf(filePath), shareTitle) }) {
+                                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.explorer_action_share))
+                            }
+                            IconButton(onClick = { FileShareHelper.openWith(context, filePath, openWithTitle) }) {
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.explorer_action_open_with))
+                            }
                         }
-                        else -> Unit
-                    }
-                    IconButton(onClick = { FileShareHelper.shareFiles(context, listOf(filePath), shareTitle) }) {
-                        Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.explorer_action_share))
-                    }
-                    IconButton(onClick = { FileShareHelper.openWith(context, filePath, openWithTitle) }) {
-                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.explorer_action_open_with))
+                        else -> {
+                            IconButton(onClick = { FileShareHelper.shareFiles(context, listOf(filePath), shareTitle) }) {
+                                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.explorer_action_share))
+                            }
+                            IconButton(onClick = { FileShareHelper.openWith(context, filePath, openWithTitle) }) {
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.explorer_action_open_with))
+                            }
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
