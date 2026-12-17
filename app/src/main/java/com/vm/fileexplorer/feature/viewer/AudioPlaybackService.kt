@@ -5,14 +5,19 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.vm.fileexplorer.MainActivity
@@ -66,6 +71,16 @@ class AudioPlaybackService : Service() {
     private var audioManager: AudioManager? = null
     private var focusRequest: AudioFocusRequest? = null
     private var pendingAutoResumeAfterCall = false
+    private var noisyReceiverRegistered = false
+
+    private val becomingNoisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && _state.value.isPlaying) {
+                pendingAutoResumeAfterCall = false
+                pauseInternal()
+            }
+        }
+    }
 
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         val am = audioManager
@@ -105,6 +120,15 @@ class AudioPlaybackService : Service() {
         super.onCreate()
         audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         ensureNotificationChannel()
+        if (!noisyReceiverRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                becomingNoisyReceiver,
+                IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            noisyReceiverRegistered = true
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -148,6 +172,10 @@ class AudioPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        if (noisyReceiverRegistered) {
+            runCatching { unregisterReceiver(becomingNoisyReceiver) }
+            noisyReceiverRegistered = false
+        }
         stopProgressUpdates()
         releasePlayer()
         abandonAudioFocus()
@@ -196,6 +224,7 @@ class AudioPlaybackService : Service() {
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .build()
             )
+            setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             setDataSource(path)
             setOnPreparedListener { ready ->
                 val speed = _state.value.playbackSpeed
@@ -448,44 +477,44 @@ class AudioPlaybackService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val queueLabel = if (s.queue.size > 1 && s.currentIndex >= 0) {
+        val playPauseDrawable = if (s.isPlaying) R.drawable.ic_notif_pause else R.drawable.ic_notif_play
+        val playPauseDesc = getString(if (s.isPlaying) R.string.player_pause else R.string.player_play)
+        val titleText = s.title.ifBlank { getString(R.string.app_name) }
+
+        val customView = RemoteViews(packageName, R.layout.notification_audio_controls).apply {
+            setTextViewText(R.id.notif_track_title, titleText)
+            if (s.queue.size > 1 && s.currentIndex >= 0) {
+                setTextViewText(R.id.notif_queue_index, "${s.currentIndex + 1}/${s.queue.size}")
+                setViewVisibility(R.id.notif_queue_index, View.VISIBLE)
+            } else {
+                setViewVisibility(R.id.notif_queue_index, View.GONE)
+            }
+            setImageViewResource(R.id.notif_btn_play_pause, playPauseDrawable)
+            setContentDescription(R.id.notif_btn_play_pause, playPauseDesc)
+            setOnClickPendingIntent(R.id.notif_btn_prev, serviceActionPendingIntent(ACTION_PREV, 1))
+            setOnClickPendingIntent(R.id.notif_btn_play_pause, serviceActionPendingIntent(ACTION_TOGGLE_PLAY, 2))
+            setOnClickPendingIntent(R.id.notif_btn_next, serviceActionPendingIntent(ACTION_NEXT, 3))
+            setOnClickPendingIntent(R.id.notif_btn_close, serviceActionPendingIntent(ACTION_STOP, 4))
+        }
+
+        val queueSummary = if (s.queue.size > 1 && s.currentIndex >= 0) {
             " (${s.currentIndex + 1}/${s.queue.size})"
         } else {
             ""
         }
 
-        val playPauseIcon = if (s.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
-        val playPauseText = getString(if (s.isPlaying) R.string.player_pause else R.string.player_play)
-
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(s.title.ifBlank { getString(R.string.app_name) })
-            .setContentText(getString(R.string.app_name) + queueLabel)
+            .setSmallIcon(R.drawable.ic_notif_play)
+            .setContentTitle(titleText)
+            .setContentText(getString(R.string.app_name) + queueSummary)
             .setContentIntent(openAppIntent)
             .setOngoing(s.isPlaying)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .addAction(
-                android.R.drawable.ic_media_previous,
-                getString(R.string.player_prev),
-                serviceActionPendingIntent(ACTION_PREV, 1)
-            )
-            .addAction(
-                playPauseIcon,
-                playPauseText,
-                serviceActionPendingIntent(ACTION_TOGGLE_PLAY, 2)
-            )
-            .addAction(
-                android.R.drawable.ic_media_next,
-                getString(R.string.player_next),
-                serviceActionPendingIntent(ACTION_NEXT, 3)
-            )
-            .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
-                getString(R.string.action_close),
-                serviceActionPendingIntent(ACTION_STOP, 4)
-            )
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(customView)
+            .setCustomBigContentView(customView)
             .build()
     }
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notif_title">#F3F4F6</color>
+    <color name="notif_subtitle">#9CA3AF</color>
+    <color name="notif_icon_tint">#F3F4F6</color>
+    <color name="notif_close_tint">#F87171</color>
+</resources>
