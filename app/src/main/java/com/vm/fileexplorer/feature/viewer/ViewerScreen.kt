@@ -17,7 +17,6 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +78,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.snapshotFlow
 import com.vm.fileexplorer.data.local.ScrollMemory
 import kotlinx.coroutines.delay
@@ -564,32 +569,45 @@ fun ViewerScreen(
                 ViewerContent.AudioData -> AudioPlayerView(file = file)
                 ViewerContent.VideoData -> VideoPlayerView(file = file)
                 is ViewerContent.ImageData -> {
+                    var imgBoxSize by remember(filePath) { mutableStateOf(IntSize.Zero) }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(Unit) {
-                                detectTransformGestures { _, pan, zoom, _ ->
-                                    val newScale = (zoomScale * zoom).coerceIn(1f, 5f)
-                                    zoomScale = newScale
-                                    if (newScale > 1f) {
-                                        offsetX += pan.x
-                                        offsetY += pan.y
-                                    } else {
-                                        offsetX = 0f
-                                        offsetY = 0f
-                                    }
+                            .onSizeChanged { imgBoxSize = it }
+                            .focalPinchZoom(
+                                currentScale = { zoomScale },
+                                onTransform = { centroid, pan, zoom ->
+                                    val t = computeFocalZoom(
+                                        containerSize = imgBoxSize,
+                                        oldScale = zoomScale,
+                                        targetScale = zoomScale * zoom,
+                                        oldOffset = Offset(offsetX, offsetY),
+                                        centroid = centroid,
+                                        pan = pan,
+                                        minScale = 1f,
+                                        maxScale = 5f
+                                    )
+                                    zoomScale = t.scale
+                                    offsetX = t.offset.x
+                                    offsetY = t.offset.y
                                 }
-                            }
-                            .pointerInput(Unit) {
+                            )
+                            .pointerInput(imgBoxSize) {
                                 detectTapGestures(
-                                    onDoubleTap = {
-                                        if (zoomScale > 1.2f) {
-                                            zoomScale = 1f
-                                            offsetX = 0f
-                                            offsetY = 0f
-                                        } else {
-                                            zoomScale = 2.5f
-                                        }
+                                    onDoubleTap = { tapOffset ->
+                                        val target = if (zoomScale > 1.2f) 1f else 2.5f
+                                        val t = computeFocalZoom(
+                                            containerSize = imgBoxSize,
+                                            oldScale = zoomScale,
+                                            targetScale = target,
+                                            oldOffset = Offset(offsetX, offsetY),
+                                            centroid = tapOffset,
+                                            minScale = 1f,
+                                            maxScale = 5f
+                                        )
+                                        zoomScale = t.scale
+                                        offsetX = t.offset.x
+                                        offsetY = t.offset.y
                                     }
                                 )
                             },
@@ -616,24 +634,53 @@ fun ViewerScreen(
                     if (renderer == null) {
                         ErrorStateView(message = filePath, onRetry = onBack)
                     } else {
+                        var pdfBoxSize by remember(filePath) { mutableStateOf(IntSize.Zero) }
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .pointerInput(Unit) {
-                                    detectTransformGestures { _, pan, zoom, _ ->
-                                        val newScale = (zoomScale * zoom).coerceIn(1f, 3.5f)
-                                        zoomScale = newScale
-                                        if (newScale > 1f) {
-                                            offsetX += pan.x
-                                        } else {
-                                            offsetX = 0f
-                                        }
+                                .onSizeChanged { pdfBoxSize = it }
+                                .focalPinchZoom(
+                                    currentScale = { zoomScale },
+                                    onTransform = { centroid, pan, zoom ->
+                                        val t = computeFocalZoom(
+                                            containerSize = pdfBoxSize,
+                                            oldScale = zoomScale,
+                                            targetScale = zoomScale * zoom,
+                                            oldOffset = Offset(offsetX, offsetY),
+                                            centroid = centroid,
+                                            pan = pan,
+                                            minScale = 1f,
+                                            maxScale = 3.5f
+                                        )
+                                        zoomScale = t.scale
+                                        offsetX = t.offset.x
+                                        offsetY = t.offset.y
                                     }
+                                )
+                                .pointerInput(pdfBoxSize) {
+                                    detectTapGestures(
+                                        onDoubleTap = { tapOffset ->
+                                            val target = if (zoomScale > 1.2f) 1f else 2.2f
+                                            val t = computeFocalZoom(
+                                                containerSize = pdfBoxSize,
+                                                oldScale = zoomScale,
+                                                targetScale = target,
+                                                oldOffset = Offset(offsetX, offsetY),
+                                                centroid = tapOffset,
+                                                minScale = 1f,
+                                                maxScale = 3.5f
+                                            )
+                                            zoomScale = t.scale
+                                            offsetX = t.offset.x
+                                            offsetY = t.offset.y
+                                        }
+                                    )
                                 }
                                 .graphicsLayer(
                                     scaleX = zoomScale,
                                     scaleY = zoomScale,
-                                    translationX = offsetX
+                                    translationX = offsetX,
+                                    translationY = offsetY
                                 ),
                             contentPadding = PaddingValues(VmDimens.space3),
                             verticalArrangement = Arrangement.spacedBy(VmDimens.space3)
@@ -780,13 +827,28 @@ private fun TextEditorViewerContent(
                         ScrollMemory.saveFileScroll(mdContext, mdKey, value)
                     }
             }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(mdScrollState)
-                    .padding(VmDimens.space4)
+            var mdTextScale by remember(mdKey) { mutableFloatStateOf(1f) }
+            val mdBaseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = mdBaseDensity.density,
+                    fontScale = mdBaseDensity.fontScale * mdTextScale
+                )
             ) {
-                MarkdownRenderer(markdown = editedText)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pinchScaleGesture(
+                            currentScale = { mdTextScale },
+                            minScale = 0.75f,
+                            maxScale = 2.2f,
+                            onScaleChange = { mdTextScale = it }
+                        )
+                        .verticalScroll(mdScrollState)
+                        .padding(VmDimens.space4)
+                ) {
+                    MarkdownRenderer(markdown = editedText)
+                }
             }
         } else if (isEditing) {
             val lines = remember(editedText) { editedText.lines() }
@@ -831,25 +893,40 @@ private fun TextEditorViewerContent(
                         ScrollMemory.saveFileScroll(txtContext, txtKey, value)
                     }
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(txtScrollState)
-                    .padding(VmDimens.space3)
-            ) {
-                LineNumbersColumn(lineCount = displayLines.size)
-                Spacer(modifier = Modifier.width(VmDimens.space3))
-                Text(
-                    text = highlighted,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = colors.textPrimary,
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(
-                            if (wordWrap) Modifier.fillMaxWidth()
-                            else Modifier.horizontalScroll(rememberScrollState())
-                        )
+            var txtScale by remember(txtKey) { mutableFloatStateOf(1f) }
+            val txtBaseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = txtBaseDensity.density,
+                    fontScale = txtBaseDensity.fontScale * txtScale
                 )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pinchScaleGesture(
+                            currentScale = { txtScale },
+                            minScale = 0.75f,
+                            maxScale = 2.2f,
+                            onScaleChange = { txtScale = it }
+                        )
+                        .verticalScroll(txtScrollState)
+                        .padding(VmDimens.space3)
+                ) {
+                    LineNumbersColumn(lineCount = displayLines.size)
+                    Spacer(modifier = Modifier.width(VmDimens.space3))
+                    Text(
+                        text = highlighted,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        color = colors.textPrimary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(
+                                if (wordWrap) Modifier.fillMaxWidth()
+                                else Modifier.horizontalScroll(rememberScrollState())
+                            )
+                    )
+                }
             }
         }
     }

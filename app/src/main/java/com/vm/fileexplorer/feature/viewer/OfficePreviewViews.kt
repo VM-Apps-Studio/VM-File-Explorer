@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,17 +26,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
@@ -102,13 +105,30 @@ internal fun TableGridPreview(
         return
     }
 
+    var textScale by remember(sheet) { mutableFloatStateOf(1f) }
+    val colWidthsDp = remember(sheet) {
+        computeUniformColumnWidthsDp(
+            rows = listOf(sheet.headers) + sheet.rows,
+            minDp = 92,
+            maxDp = 220
+        )
+    }
+
     val hScroll = rememberScrollState()
     val vScroll = rememberScrollState()
-    val rowNumWidth = 44.dp
-    val colMinWidth = 104.dp
-    val colMaxWidth = 220.dp
+    val rowNumWidth = (44f * textScale).dp
+    val baseDensity = LocalDensity.current
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .pinchScaleGesture(
+                currentScale = { textScale },
+                minScale = 0.75f,
+                maxScale = 2.2f,
+                onScaleChange = { textScale = it }
+            )
+    ) {
         if (sheet.truncated) {
             Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -119,89 +139,99 @@ internal fun TableGridPreview(
                 )
             }
         }
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .horizontalScroll(hScroll)
-                .verticalScroll(vScroll)
-                .padding(VmDimens.space2)
+        CompositionLocalProvider(
+            LocalDensity provides Density(
+                density = baseDensity.density,
+                fontScale = baseDensity.fontScale * textScale
+            )
         ) {
-            // Header Row
-            Row(
+            Column(
                 modifier = Modifier
-                    .background(colors.primary.copy(alpha = 0.14f))
-                    .border(0.5.dp, colors.outline)
+                    .fillMaxSize()
+                    .horizontalScroll(hScroll)
+                    .verticalScroll(vScroll)
+                    .padding(VmDimens.space2)
             ) {
-                if (showRowNumbers) {
-                    Box(
-                        modifier = Modifier
-                            .width(rowNumWidth)
-                            .border(0.5.dp, colors.outline)
-                            .padding(horizontal = 6.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "#",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.primary
-                        )
-                    }
-                }
-                sheet.headers.forEach { header ->
-                    Box(
-                        modifier = Modifier
-                            .widthIn(min = colMinWidth, max = colMaxWidth)
-                            .border(0.5.dp, colors.outline)
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = header.ifEmpty { " " },
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.primary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            // Data Rows
-            sheet.rows.forEachIndexed { rowIdx, row ->
-                val bg = if (rowIdx % 2 == 1) colors.surfaceVariant.copy(alpha = 0.45f) else colors.surface
+                // Header Row (uniform fixed column widths)
                 Row(
                     modifier = Modifier
-                        .background(bg)
-                        .border(0.5.dp, colors.outline.copy(alpha = 0.6f))
+                        .background(colors.primary.copy(alpha = 0.14f))
+                        .border(0.5.dp, colors.outline)
                 ) {
                     if (showRowNumbers) {
                         Box(
                             modifier = Modifier
                                 .width(rowNumWidth)
-                                .border(0.5.dp, colors.outline.copy(alpha = 0.5f))
-                                .padding(horizontal = 6.dp, vertical = 7.dp),
+                                .border(0.5.dp, colors.outline)
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = (rowIdx + 1).toString(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                color = colors.textSecondary
+                                text = "#",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.primary
                             )
                         }
                     }
-                    row.forEach { cell ->
+                    sheet.headers.forEachIndexed { colIdx, header ->
+                        val colWidth = ((colWidthsDp.getOrElse(colIdx) { 120 }) * textScale).dp
                         Box(
                             modifier = Modifier
-                                .widthIn(min = colMinWidth, max = colMaxWidth)
-                                .border(0.5.dp, colors.outline.copy(alpha = 0.45f))
-                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                .width(colWidth)
+                                .border(0.5.dp, colors.outline)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = cell.ifEmpty { " " },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textPrimary,
-                                maxLines = 3,
+                                text = header.ifEmpty { " " },
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.primary,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
+                        }
+                    }
+                }
+
+                // Data Rows (exact matching column widths)
+                sheet.rows.forEachIndexed { rowIdx, row ->
+                    val bg = if (rowIdx % 2 == 1) colors.surfaceVariant.copy(alpha = 0.45f) else colors.surface
+                    Row(
+                        modifier = Modifier
+                            .background(bg)
+                            .border(0.5.dp, colors.outline.copy(alpha = 0.6f))
+                    ) {
+                        if (showRowNumbers) {
+                            Box(
+                                modifier = Modifier
+                                    .width(rowNumWidth)
+                                    .border(0.5.dp, colors.outline.copy(alpha = 0.5f))
+                                    .padding(horizontal = 6.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = (rowIdx + 1).toString(),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                        colWidthsDp.forEachIndexed { colIdx, baseW ->
+                            val cell = row.getOrElse(colIdx) { "" }
+                            val colWidth = (baseW * textScale).dp
+                            Box(
+                                modifier = Modifier
+                                    .width(colWidth)
+                                    .border(0.5.dp, colors.outline.copy(alpha = 0.45f))
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = cell.ifEmpty { " " },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textPrimary,
+                                    maxLines = 4,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -217,7 +247,19 @@ internal fun DocxPreviewView(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVmColors.current
-    Column(modifier = modifier.fillMaxSize()) {
+    var textScale by remember(preview) { mutableFloatStateOf(1f) }
+    val baseDensity = LocalDensity.current
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .pinchScaleGesture(
+                currentScale = { textScale },
+                minScale = 0.75f,
+                maxScale = 2.2f,
+                onScaleChange = { textScale = it }
+            )
+    ) {
         QuickPreviewBanner(
             label = stringResource(R.string.viewer_office_quick_preview),
             onOpenWith = onOpenWith
@@ -241,60 +283,72 @@ internal fun DocxPreviewView(
                 )
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(VmDimens.space4),
-                verticalArrangement = Arrangement.spacedBy(VmDimens.space3)
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = baseDensity.density,
+                    fontScale = baseDensity.fontScale * textScale
+                )
             ) {
-                preview.blocks.forEach { block ->
-                    when (block) {
-                        is OfficePreviewParser.DocxBlock.Heading -> {
-                            val style = when (block.level) {
-                                1 -> MaterialTheme.typography.titleLarge
-                                2 -> MaterialTheme.typography.titleMedium
-                                else -> MaterialTheme.typography.titleSmall
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(VmDimens.space4),
+                    verticalArrangement = Arrangement.spacedBy(VmDimens.space3)
+                ) {
+                    preview.blocks.forEach { block ->
+                        when (block) {
+                            is OfficePreviewParser.DocxBlock.Heading -> {
+                                val style = when (block.level) {
+                                    1 -> MaterialTheme.typography.titleLarge
+                                    2 -> MaterialTheme.typography.titleMedium
+                                    else -> MaterialTheme.typography.titleSmall
+                                }
+                                Text(
+                                    text = block.text,
+                                    style = style.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.textPrimary
+                                )
                             }
-                            Text(
-                                text = block.text,
-                                style = style.copy(fontWeight = FontWeight.Bold),
-                                color = colors.textPrimary
-                            )
-                        }
-                        is OfficePreviewParser.DocxBlock.Paragraph -> {
-                            Text(
-                                text = block.text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textPrimary
-                            )
-                        }
-                        is OfficePreviewParser.DocxBlock.Table -> {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .border(0.5.dp, colors.outline, RoundedCornerShape(6.dp))
-                            ) {
-                                block.rows.forEachIndexed { rIdx, row ->
-                                    val rowBg = if (rIdx == 0) colors.primary.copy(alpha = 0.14f) else colors.surface
-                                    Row(modifier = Modifier.background(rowBg)) {
-                                        row.forEach { cell ->
-                                            Box(
-                                                modifier = Modifier
-                                                    .widthIn(min = 96.dp, max = 220.dp)
-                                                    .border(0.5.dp, colors.outline.copy(alpha = 0.5f))
-                                                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                                            ) {
-                                                Text(
-                                                    text = cell,
-                                                    style = if (rIdx == 0) {
-                                                        MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                                                    } else {
-                                                        MaterialTheme.typography.bodySmall
-                                                    },
-                                                    color = colors.textPrimary
-                                                )
+                            is OfficePreviewParser.DocxBlock.Paragraph -> {
+                                Text(
+                                    text = block.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textPrimary
+                                )
+                            }
+                            is OfficePreviewParser.DocxBlock.Table -> {
+                                val colWidthsDp = remember(block.rows) {
+                                    computeUniformColumnWidthsDp(block.rows, minDp = 104, maxDp = 240)
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .border(0.5.dp, colors.outline, RoundedCornerShape(6.dp))
+                                ) {
+                                    block.rows.forEachIndexed { rIdx, row ->
+                                        val rowBg = if (rIdx == 0) colors.primary.copy(alpha = 0.14f) else colors.surface
+                                        Row(modifier = Modifier.background(rowBg)) {
+                                            colWidthsDp.forEachIndexed { cIdx, baseW ->
+                                                val cell = row.getOrElse(cIdx) { "" }
+                                                val colWidth = (baseW * textScale).dp
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(colWidth)
+                                                        .border(0.5.dp, colors.outline.copy(alpha = 0.55f))
+                                                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                                                ) {
+                                                    Text(
+                                                        text = cell.ifEmpty { " " },
+                                                        style = if (rIdx == 0) {
+                                                            MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                                        } else {
+                                                            MaterialTheme.typography.bodySmall
+                                                        },
+                                                        color = colors.textPrimary
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -302,8 +356,8 @@ internal fun DocxPreviewView(
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.height(VmDimens.space6))
                 }
-                Spacer(modifier = Modifier.height(VmDimens.space6))
             }
         }
     }
