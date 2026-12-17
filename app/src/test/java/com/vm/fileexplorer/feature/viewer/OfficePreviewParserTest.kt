@@ -9,11 +9,11 @@ class OfficePreviewParserTest {
 
     @Test
     fun parseCsv_handlesQuotesAndEmbeddedCommas() {
-        val csv = """
-            Name,City,Note
-            "Aarav, K.",Lucknow,"Said ""Hello"""
-            Meera,Kanpur,Simple
-        """.trimIndent()
+        val csv = listOf(
+            "Name,City,Note",
+            "\"Aarav, K.\",Lucknow,\"Said \"\"Hello\"\"\"",
+            "Meera,Kanpur,Simple"
+        ).joinToString("\n")
 
         val table = OfficePreviewParser.parseDelimitedTable(csv, delimiter = ',')
         assertEquals(listOf("Name", "City", "Note"), table.headers)
