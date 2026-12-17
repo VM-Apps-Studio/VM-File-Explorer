@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VideoFile
@@ -67,6 +68,7 @@ fun ExplorerDrawerContent(
     onOpenFtpClient: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenUserGuide: () -> Unit,
+    onCheckUpdates: () -> Unit,
     onOpenGallery: (() -> Unit)?
 ) {
     val colors = LocalVmColors.current
@@ -230,6 +232,13 @@ fun ExplorerDrawerContent(
                 onClick = onOpenUserGuide,
                 icon = { Icon(Icons.Outlined.HelpOutline, contentDescription = null, tint = colors.primary) },
                 label = { Text(stringResource(R.string.guide_title)) },
+                modifier = Modifier.padding(horizontal = VmDimens.space3)
+            )
+            NavigationDrawerItem(
+                selected = false,
+                onClick = onCheckUpdates,
+                icon = { Icon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = colors.primary) },
+                label = { Text(stringResource(R.string.action_check_updates)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
             if (onOpenGallery != null) {

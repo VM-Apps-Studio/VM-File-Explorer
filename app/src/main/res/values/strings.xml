@@ -531,5 +531,16 @@
     <string name="guide_appearance_body">• Settings → Choose System, Light, Dark, or AMOLED Pure Black theme, 6 accent colors, and Text Size (Small, Default, Large).
 • Time Format: Switch between 12-hour (AM/PM) and 24-hour clock.
 • Language: Switch instantly between English and Hindi inside the app.
-• App Lock: Protect app launch with your PIN.</string>
+• App Lock: Protect app launch with your PIN.\n• Check for Updates: Tap Check for Updates in the side menu to verify new versions and download/install on your tap (never auto-updates silently).</string>
+    <string name="action_check_updates">Check for Updates</string>
+    <string name="action_close">Close</string>
+    <string name="action_retry">Retry</string>
+    <string name="update_dialog_title">App Update</string>
+    <string name="update_checking_msg">Checking for the latest version…</string>
+    <string name="update_up_to_date_msg">You are already on the latest version (v%1$s).</string>
+    <string name="update_available_msg">New version v%1$s is available (current: v%2$s).</string>
+    <string name="update_downloading_msg">Downloading v%1$s…</string>
+    <string name="update_download_install_action">Download &amp; Install</string>
+    <string name="update_channel_not_ready_msg">Public release channel is not set up yet. Once published to app-releases, updates will appear here.</string>
+    <string name="update_error_msg">Could not check for updates: %1$s</string>
 </resources>

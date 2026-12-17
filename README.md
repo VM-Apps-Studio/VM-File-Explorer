@@ -2,7 +2,7 @@
 
 **VM File Explorer** is an offline-first Android file manager built with Kotlin, Jetpack Compose, and Material 3. It pairs multi-tab and dual-pane power-user features with **Modern Android UI Engine 2.0** (borderless tonal surfaces, soft pill controls, and clean typography). The app supports both English and Hindi inside the UI, while this repository documentation stays in English.
 
-## Current Features (v2.31.0)
+## Current Features (v2.32.0)
 - **Dual-Pane, Multi-Tab & Virtual Groups:** Open, switch, and close multiple directory tabs, toggle side-by-side split view, organize selected items into color-coded Virtual Groups (expand, rename, recolor, add items, ungroup, or delete), and apply color tags with type filters (`All`, `Folders`, `Files`).
 - **Direct 1-Tap Paste & Hidden Gestures:**
   - Tapping the top-bar **Paste** icon pastes or moves immediately with a brief confirmation notice (no interrupting popup).
@@ -35,6 +35,17 @@
 - **Min/Target SDK:** 26 / 35
 - **CI/CD:** GitHub Actions (Node 24-compatible `checkout@v6`, `setup-java@v5`, `setup-gradle@v6`, `upload-artifact@v6`), dynamic Gradle version via `gradle/wrapper/gradle-wrapper.properties`, Dependabot (`github-actions` + `gradle`), and auto-approve + squash auto-merge workflow.
 
+
+## In-App Updates (Hybrid Release Architecture)
+VM File Explorer includes a **user-triggered** `Check for Updates` dialog in the navigation drawer. It never silently auto-updates: it reads `versions.json` from the shared public `VM-Apps-Studio/app-releases` repository (no API rate limit and safe even if this source repository is later switched to Private), downloads the APK to `Download/` with progress, and launches the standard Android installer prompt.
+
+One-time setup to activate automated release publishing:
+1. Create one public repository named `VM-Apps-Studio/app-releases` with an empty `versions.json` (`{}`).
+2. Create a Fine-grained GitHub Personal Access Token scoped **only** to `VM-Apps-Studio/app-releases` with **Contents: Read & Write**.
+3. Save that token as a repository secret named `RELEASES_TOKEN` in this repository (and in any other VM Apps Studio repository).
+
+Once configured, `.github/workflows/publish-release.yml` automatically publishes `vm-file-explorer-v<version>.apk` and updates `versions.json` whenever `app/build.gradle.kts` changes on `main`.
+
 ## Tests & Build
 Unit tests live under `app/src/test/java/com/vm/fileexplorer/`:
 - `StringResourcesTest` (string key parity & locale script verification)
@@ -45,6 +56,7 @@ Unit tests live under `app/src/test/java/com/vm/fileexplorer/`:
 - `SearchFilterTest` (search size/date/category/content filtering)
 - `FtpClientTest` (Unix LIST entry parsing)
 - `SavedFtpServerTest` (Base64-safe DataStore bookmark encoding & sorting)
+- `AppUpdateCheckerTest` (`versions.json` parsing & version code comparison)
 
 Run tests and build locally:
 ```bash

@@ -152,6 +152,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vm.fileexplorer.R
+import com.vm.fileexplorer.feature.settings.AppUpdateDialog
 import com.vm.fileexplorer.core.common.ErrorReason
 import com.vm.fileexplorer.core.common.UiState
 import com.vm.fileexplorer.core.ui.components.ConfirmActionDialog
@@ -217,6 +218,7 @@ fun ExplorerScreen(
     var showTabMenu by remember { mutableStateOf(false) }
     var showToolsMenu by remember { mutableStateOf(false) }
     var showSelectionMoreMenu by remember { mutableStateOf(false) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
 
     val shareTitle = stringResource(R.string.explorer_action_share)
     val openWithTitle = stringResource(R.string.explorer_action_open_with)
@@ -353,6 +355,10 @@ fun ExplorerScreen(
                 onOpenUserGuide = {
                     scope.launch { drawerState.close() }
                     onOpenUserGuide()
+                },
+                onCheckUpdates = {
+                    scope.launch { drawerState.close() }
+                    showUpdateDialog = true
                 },
                 onOpenGallery = onOpenGallery?.let { nav ->
                     {
@@ -1445,6 +1451,10 @@ fun ExplorerScreen(
                 }
             }
         }
+    }
+
+    if (showUpdateDialog) {
+        AppUpdateDialog(onDismiss = { showUpdateDialog = false })
     }
 
     when (val dlg = state.activeDialog) {

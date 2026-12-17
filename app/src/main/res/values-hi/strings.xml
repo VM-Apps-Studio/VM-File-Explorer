@@ -531,5 +531,16 @@
     <string name="guide_appearance_body">• Settings में System, Light, Dark या AMOLED Pure Black थीम, 6 एक्सेंट रंग और टेक्स्ट साइज़ चुनें।
 • टाइम फ़ॉर्मेट: 12 घंटे (AM/PM) और 24 घंटे में कभी भी बदलें।
 • भाषा: ऐप के अंदर तुरंत इंग्लिश और हिंदी बदलें।
-• App Lock: ऐप खोलने पर PIN सुरक्षा लगाएं।</string>
+• App Lock: ऐप खोलने पर PIN सुरक्षा लगाएं।\n• अपडेट जांचें: साइड मेन्यू में Check for Updates पर टैप करके नया वर्ज़न जांचें और खुद टैप करके इंस्टॉल करें (ऐप चुपचाप ऑटो-अपडेट नहीं होता)।</string>
+    <string name="action_check_updates">अपडेट जांचें</string>
+    <string name="action_close">बंद करें</string>
+    <string name="action_retry">पुनः प्रयास</string>
+    <string name="update_dialog_title">ऐप अपडेट</string>
+    <string name="update_checking_msg">नया वर्ज़न जांचा जा रहा है…</string>
+    <string name="update_up_to_date_msg">आप पहले से सबसे नए वर्ज़न (v%1$s) पर हैं।</string>
+    <string name="update_available_msg">नया वर्ज़न v%1$s उपलब्ध है (वर्तमान: v%2$s)।</string>
+    <string name="update_downloading_msg">v%1$s डाउनलोड हो रहा है…</string>
+    <string name="update_download_install_action">डाउनलोड और इंस्टॉल करें</string>
+    <string name="update_channel_not_ready_msg">पब्लिक रिलीज़ चैनल अभी सेट नहीं हुआ है। app-releases पर पब्लिश होते ही अपडेट यहाँ दिखने लगेंगे।</string>
+    <string name="update_error_msg">अपडेट जांचने में समस्या आई: %1$s</string>
 </resources>
