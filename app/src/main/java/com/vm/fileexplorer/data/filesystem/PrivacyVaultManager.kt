@@ -1,6 +1,8 @@
 package com.vm.fileexplorer.data.filesystem
 
 import android.content.Context
+import android.net.Uri
+import android.os.Environment
 import android.media.MediaScannerConnection
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -525,6 +527,133 @@ class PrivacyVaultManager(private val context: Context) {
                 }
                 require(outZip.exists() && outZip.length() > 0L) { "Backup ZIP creation failed" }
                 outZip
+            } finally {
+                stageDir.deleteRecursively()
+            }
+        }
+    }
+
+    suspend fun importEncryptedBackupFromUri(
+        uri: Uri,
+        password: String,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<Int> = withContext(Dispatchers.IO) {
+        val tempZip = File(context.cacheDir, "vm_vault_import_zip_${System.nanoTime()}.zip")
+        try {
+            val stream = context.contentResolver.openInputStream(uri)
+                ?: return@withContext AppResult.Failure(ErrorReason.IO_ERROR, "Cannot open backup file")
+            stream.use { input ->
+                FileOutputStream(tempZip).use { output -> input.copyTo(output) }
+            }
+            importEncryptedBackup(tempZip, password, onProgress)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            AppResult.Failure(ErrorReason.IO_ERROR, e.message)
+        } finally {
+            tempZip.delete()
+        }
+    }
+
+    suspend fun importEncryptedBackup(
+        backupZip: File,
+        password: String,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<Int> = withContext(Dispatchers.IO) {
+        runCatchingResult {
+            require(backupZip.exists() && backupZip.length() > 0L) { "Backup file is empty or missing" }
+            val zip = ZipFile(backupZip, password.toCharArray())
+            require(zip.isValidZipFile) { "Invalid ZIP backup file" }
+            if (zip.isEncrypted) {
+                require(password.isNotEmpty()) { "Password required for encrypted backup" }
+            }
+
+            val stageDir = File(context.cacheDir, "vm_vault_import_${System.nanoTime()}").apply { mkdirs() }
+            try {
+                zip.extractAll(stageDir.absolutePath)
+                val children = stageDir.listFiles()?.toList().orEmpty()
+                require(children.isNotEmpty()) { "Backup archive is empty" }
+
+                val index = readIndex()
+                val dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                var imported = 0
+                val total = children.size
+
+                children.forEachIndexed { idx, child ->
+                    onProgress(FileOperationProgress(child.name, idx, total))
+                    val id = UUID.randomUUID().toString()
+                    val defaultRestorePath = File(dlDir, child.name).absolutePath
+
+                    if (child.isDirectory) {
+                        val destDir = File(vaultDataDir, id).apply { mkdirs() }
+                        var totalBytes = 0L
+                        var fileCount = 0
+                        val emptyDirs = JSONArray()
+                        var allEncrypted = true
+
+                        child.walkTopDown().forEach { entry ->
+                            val rel = entry.relativeTo(child).path
+                            if (entry.isDirectory) {
+                                if (rel.isNotEmpty() && (entry.list()?.isEmpty() == true)) {
+                                    emptyDirs.put(rel)
+                                }
+                            } else {
+                                totalBytes += entry.length()
+                                fileCount++
+                                val outEnc = File(destDir, "$rel.vmv")
+                                encryptFile(entry, outEnc)
+                                if (!outEnc.exists() || outEnc.length() < MAGIC_HEADER.size) {
+                                    allEncrypted = false
+                                }
+                            }
+                        }
+                        if (!allEncrypted) {
+                            destDir.deleteRecursively()
+                            throw IllegalStateException("Encryption verification failed for ${child.name}")
+                        }
+                        if (emptyDirs.length() > 0) {
+                            File(destDir, ".empty_dirs.json").writeText(emptyDirs.toString())
+                        }
+                        index.add(
+                            VaultItem(
+                                id = id,
+                                originalPath = defaultRestorePath,
+                                originalName = child.name,
+                                isDirectory = true,
+                                sizeBytes = totalBytes,
+                                itemCount = fileCount,
+                                hiddenAtMs = System.currentTimeMillis(),
+                                vaultRelPath = id
+                            )
+                        )
+                        imported++
+                    } else {
+                        val relName = "$id.vmv"
+                        val destFile = File(vaultDataDir, relName)
+                        val size = child.length()
+                        encryptFile(child, destFile)
+                        if (!destFile.exists() || destFile.length() < MAGIC_HEADER.size) {
+                            destFile.delete()
+                            throw IllegalStateException("Encryption verification failed for ${child.name}")
+                        }
+                        index.add(
+                            VaultItem(
+                                id = id,
+                                originalPath = defaultRestorePath,
+                                originalName = child.name,
+                                isDirectory = false,
+                                sizeBytes = size,
+                                itemCount = 1,
+                                hiddenAtMs = System.currentTimeMillis(),
+                                vaultRelPath = relName
+                            )
+                        )
+                        imported++
+                    }
+                    onProgress(FileOperationProgress(child.name, idx + 1, total))
+                }
+                writeIndex(index)
+                imported
             } finally {
                 stageDir.deleteRecursively()
             }

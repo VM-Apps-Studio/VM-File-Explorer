@@ -169,6 +169,12 @@ class FileRepository(
         onProgress: (FileOperationProgress) -> Unit = {}
     ): AppResult<File> = privacyVaultManager.exportEncryptedBackup(password, destDir, onProgress)
 
+    suspend fun importVaultBackupFromUri(
+        uri: android.net.Uri,
+        password: String,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<Int> = privacyVaultManager.importEncryptedBackupFromUri(uri, password, onProgress)
+
     suspend fun decryptVaultItemForPreview(item: VaultItem, cacheDir: File): AppResult<File> =
         privacyVaultManager.decryptToCacheForPreview(item, cacheDir)
 

@@ -227,6 +227,26 @@ fun ExplorerScreen(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { viewModel.refreshPermissionAndLoad() }
 
+    val vaultBackupPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            var displayName = "backup.zip"
+            context.contentResolver.query(
+                uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    displayName = cursor.getString(0) ?: displayName
+                }
+            }
+            viewModel.showDialog(ExplorerDialog.ImportVaultBackup(uri, displayName))
+        }
+    }
+
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -1205,6 +1225,11 @@ fun ExplorerScreen(
                                 onRestoreItems = viewModel::unhideVaultItems,
                                 onDeleteItems = { items -> viewModel.showDialog(ExplorerDialog.DeleteVaultItemsConfirm(items)) },
                                 onBackupVault = { viewModel.showDialog(ExplorerDialog.ExportVaultBackup) },
+                                onImportVaultBackup = {
+                                    vaultBackupPickerLauncher.launch(
+                                        arrayOf("application/zip", "application/x-zip-compressed", "*/*")
+                                    )
+                                },
                                 onLockVault = { viewModel.lockPrivacySession(context.cacheDir) }
                             )
                         } else if (isTrash) {
@@ -1579,6 +1604,42 @@ fun ExplorerScreen(
                         onClick = { viewModel.exportVaultBackup(backupPassword) }
                     ) {
                         Text(stringResource(R.string.vault_backup_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = viewModel::dismissDialog) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            )
+        }
+        is ExplorerDialog.ImportVaultBackup -> {
+            var importPassword by remember(dlg.uri) { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = viewModel::dismissDialog,
+                title = { Text(stringResource(R.string.vault_import_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+                        Text(
+                            text = stringResource(R.string.vault_import_body, dlg.displayName),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                        VmSoftTextField(
+                            value = importPassword,
+                            onValueChange = { importPassword = it },
+                            placeholder = stringResource(R.string.vault_import_password_hint),
+                            isPassword = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = importPassword.isNotEmpty(),
+                        onClick = { viewModel.importVaultBackup(dlg.uri, importPassword) }
+                    ) {
+                        Text(stringResource(R.string.vault_import_action))
                     }
                 },
                 dismissButton = {
@@ -2296,6 +2357,7 @@ private fun VaultPaneContent(
     onRestoreItems: (List<VaultItem>) -> Unit,
     onDeleteItems: (List<VaultItem>) -> Unit,
     onBackupVault: () -> Unit,
+    onImportVaultBackup: () -> Unit,
     onLockVault: () -> Unit
 ) {
     val colors = LocalVmColors.current
@@ -2305,40 +2367,54 @@ private fun VaultPaneContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = VmDimens.space4, vertical = VmDimens.space2),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.vault_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = stringResource(R.string.vault_subtitle),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (vaultItems.isNotEmpty()) {
-                    TextButton(onClick = onBackupVault) {
-                        Text(stringResource(R.string.vault_backup_action))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.vault_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = stringResource(R.string.vault_subtitle),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    TextButton(onClick = onLockVault) {
+                        Icon(
+                            Icons.Outlined.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.vault_lock_now))
                     }
                 }
-                TextButton(onClick = onLockVault) {
-                    Icon(
-                        Icons.Outlined.Lock,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.vault_lock_now))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (vaultItems.isNotEmpty()) {
+                        FilledTonalButton(onClick = onBackupVault) {
+                            Text(stringResource(R.string.vault_backup_action))
+                        }
+                    }
+                    FilledTonalButton(onClick = onImportVaultBackup) {
+                        Text(stringResource(R.string.vault_import_action))
+                    }
                 }
             }
         }

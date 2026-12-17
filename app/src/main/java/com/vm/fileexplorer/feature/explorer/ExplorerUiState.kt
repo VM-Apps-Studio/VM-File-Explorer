@@ -59,6 +59,7 @@ sealed interface ExplorerDialog {
     data object DeleteSelectedTrashConfirm : ExplorerDialog
     data class DeleteVaultItemsConfirm(val items: List<com.vm.fileexplorer.data.filesystem.VaultItem>) : ExplorerDialog
     data object ExportVaultBackup : ExplorerDialog
+    data class ImportVaultBackup(val uri: android.net.Uri, val displayName: String) : ExplorerDialog
     data class ZipName(val paths: List<String>) : ExplorerDialog
     data class ArchivePassword(
         val archivePath: String,

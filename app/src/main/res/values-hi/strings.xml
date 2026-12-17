@@ -471,4 +471,14 @@
     <string name="vault_backup_title">वॉल्ट बैकअप निर्यात करें</string>
     <string name="vault_backup_body">Download में AES-256 पासवर्ड-एन्क्रिप्टेड ZIP बनाता है ताकि रीइंस्टॉल या नए फ़ोन पर भी आपका वॉल्ट सुरक्षित रहे।</string>
     <string name="vault_backup_password_hint">बैकअप पासवर्ड (कम से कम 4 अक्षर)</string>
+    <string name="ftp_server_name_hint">सर्वर का नाम (वैकल्पिक)</string>
+    <string name="ftp_remember_password">पासवर्ड याद रखें</string>
+    <string name="ftp_save_server_action">सेव करें</string>
+    <string name="ftp_server_saved_msg">सर्वर सेव हो गया: %1$s</string>
+    <string name="ftp_saved_servers_header">सेव किए गए सर्वर</string>
+    <string name="ftp_delete_server_confirm_msg">सेव किया गया सर्वर %1$s हटाएं?</string>
+    <string name="vault_import_action">बैकअप वापस लाएं</string>
+    <string name="vault_import_title">वॉल्ट बैकअप पुनर्स्थापित करें</string>
+    <string name="vault_import_body">%1$s की फ़ाइलों को डिक्रिप्ट करके वापस प्राइवेसी वॉल्ट में लाने के लिए बैकअप पासवर्ड दर्ज करें।</string>
+    <string name="vault_import_password_hint">बैकअप पासवर्ड</string>
 </resources>

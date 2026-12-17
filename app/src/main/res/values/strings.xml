@@ -471,4 +471,14 @@
     <string name="vault_backup_title">Export Vault Backup</string>
     <string name="vault_backup_body">Creates an AES-256 password-encrypted ZIP in Download so your Vault stays safe across reinstalls or new phones.</string>
     <string name="vault_backup_password_hint">Backup password (min 4 chars)</string>
+    <string name="ftp_server_name_hint">Server name (optional)</string>
+    <string name="ftp_remember_password">Remember password</string>
+    <string name="ftp_save_server_action">Save</string>
+    <string name="ftp_server_saved_msg">Saved server: %1$s</string>
+    <string name="ftp_saved_servers_header">Saved Servers</string>
+    <string name="ftp_delete_server_confirm_msg">Remove saved server %1$s?</string>
+    <string name="vault_import_action">Restore Backup</string>
+    <string name="vault_import_title">Restore Vault Backup</string>
+    <string name="vault_import_body">Enter the password for %1$s to decrypt and import its items back into Privacy Vault.</string>
+    <string name="vault_import_password_hint">Backup password</string>
 </resources>

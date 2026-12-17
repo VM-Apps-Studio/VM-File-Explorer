@@ -1325,6 +1325,22 @@ class ExplorerViewModel(
         }
     }
 
+    fun importVaultBackup(uri: android.net.Uri, password: String) {
+        viewModelScope.launch {
+            dismissDialog()
+            val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.importVaultBackupFromUri(uri, password, onProgress)
+            }
+            when (res) {
+                is AppResult.Success -> {
+                    _messages.emit("${res.data} item(s) restored to Vault")
+                    loadActiveTab()
+                }
+                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+            }
+        }
+    }
+
     fun deleteVaultItemsPermanently(items: List<VaultItem>) {
         if (items.isEmpty()) return
         viewModelScope.launch {

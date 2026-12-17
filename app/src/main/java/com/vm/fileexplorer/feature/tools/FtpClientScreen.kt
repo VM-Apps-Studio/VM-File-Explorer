@@ -21,17 +21,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +55,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,9 +73,12 @@ import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.common.AppResult
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.components.VmSoftTextField
+import com.vm.fileexplorer.core.ui.components.VmSwitch
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
+import com.vm.fileexplorer.data.local.FtpServersDataStore
+import com.vm.fileexplorer.data.local.SavedFtpServer
 import com.vm.fileexplorer.data.network.FtpClient
 import com.vm.fileexplorer.data.network.FtpEntry
 import kotlinx.coroutines.Dispatchers
@@ -88,11 +96,15 @@ fun FtpClientScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val ftpClient = remember { FtpClient() }
+    val serversDataStore = remember { FtpServersDataStore(context.applicationContext) }
+    val savedServers by serversDataStore.serversFlow.collectAsState(initial = emptyList())
 
+    var serverLabel by remember { mutableStateOf("") }
     var host by remember { mutableStateOf("") }
     var port by remember { mutableStateOf("21") }
     var username by remember { mutableStateOf("anonymous") }
     var password by remember { mutableStateOf("") }
+    var rememberPassword by remember { mutableStateOf(false) }
 
     var connected by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
@@ -101,6 +113,7 @@ fun FtpClientScreen(
     var showNewFolderDialog by remember { mutableStateOf(false) }
     var newFolderName by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<FtpEntry?>(null) }
+    var pendingDeleteServer by remember { mutableStateOf<SavedFtpServer?>(null) }
 
     DisposableEffect(Unit) {
         onDispose { ftpClient.close() }
@@ -119,6 +132,22 @@ fun FtpClientScreen(
                 }
             }
             loading = false
+        }
+    }
+
+    fun connectToServer(targetHost: String, targetPort: Int, targetUser: String, targetPass: String) {
+        scope.launch {
+            loading = true
+            when (val res = ftpClient.connect(targetHost, targetPort, targetUser, targetPass)) {
+                is AppResult.Success -> {
+                    connected = true
+                    loadDir(res.data)
+                }
+                is AppResult.Failure -> {
+                    loading = false
+                    snackbarHostState.showSnackbar(res.detail ?: context.getString(R.string.state_error_generic))
+                }
+            }
         }
     }
 
@@ -210,79 +239,210 @@ fun FtpClientScreen(
                 .padding(horizontal = VmDimens.space3, vertical = VmDimens.space2)
         ) {
             if (!connected) {
-                Surface(
-                    shape = VmShapes.medium,
-                    color = colors.surface,
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(VmDimens.space3)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(VmDimens.cardPadding),
-                        verticalArrangement = Arrangement.spacedBy(VmDimens.space3)
+                    Surface(
+                        shape = VmShapes.medium,
+                        color = colors.surface,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = stringResource(R.string.ftp_connect_header),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.textPrimary
-                        )
-                        VmSoftTextField(
-                            value = host,
-                            onValueChange = { host = it },
-                            placeholder = stringResource(R.string.ftp_host_hint),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
-                            VmSoftTextField(
-                                value = username,
-                                onValueChange = { username = it },
-                                placeholder = stringResource(R.string.ftp_user_hint),
-                                modifier = Modifier.weight(1f)
+                        Column(
+                            modifier = Modifier.padding(VmDimens.cardPadding),
+                            verticalArrangement = Arrangement.spacedBy(VmDimens.space3)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ftp_connect_header),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.textPrimary
                             )
                             VmSoftTextField(
-                                value = port,
-                                onValueChange = { port = it.filter { ch -> ch.isDigit() } },
-                                placeholder = stringResource(R.string.ftp_port_hint),
-                                modifier = Modifier.width(96.dp)
+                                value = serverLabel,
+                                onValueChange = { serverLabel = it },
+                                placeholder = stringResource(R.string.ftp_server_name_hint),
+                                modifier = Modifier.fillMaxWidth()
                             )
-                        }
-                        VmSoftTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            placeholder = stringResource(R.string.ftp_pass_hint),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    loading = true
-                                    val portInt = port.toIntOrNull() ?: 21
-                                    when (val res = ftpClient.connect(host, portInt, username, password)) {
-                                        is AppResult.Success -> {
-                                            connected = true
-                                            loadDir(res.data)
+                            VmSoftTextField(
+                                value = host,
+                                onValueChange = { host = it },
+                                placeholder = stringResource(R.string.ftp_host_hint),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+                                VmSoftTextField(
+                                    value = username,
+                                    onValueChange = { username = it },
+                                    placeholder = stringResource(R.string.ftp_user_hint),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                VmSoftTextField(
+                                    value = port,
+                                    onValueChange = { port = it.filter { ch -> ch.isDigit() } },
+                                    placeholder = stringResource(R.string.ftp_port_hint),
+                                    modifier = Modifier.width(96.dp)
+                                )
+                            }
+                            VmSoftTextField(
+                                value = password,
+                                onValueChange = { password = it },
+                                placeholder = stringResource(R.string.ftp_pass_hint),
+                                isPassword = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.ftp_remember_password),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                                VmSwitch(
+                                    checked = rememberPassword,
+                                    onCheckedChange = { rememberPassword = it }
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val portInt = port.toIntOrNull()?.coerceIn(1, 65535) ?: 21
+                                            val saved = SavedFtpServer(
+                                                label = serverLabel,
+                                                host = host,
+                                                port = portInt,
+                                                username = username,
+                                                password = if (rememberPassword) password else ""
+                                            )
+                                            serversDataStore.saveServer(saved)
+                                            snackbarHostState.showSnackbar(
+                                                context.getString(R.string.ftp_server_saved_msg, saved.displayTitle)
+                                            )
                                         }
-                                        is AppResult.Failure -> {
-                                            loading = false
-                                            snackbarHostState.showSnackbar(res.detail ?: context.getString(R.string.state_error_generic))
-                                        }
+                                    },
+                                    enabled = host.isNotBlank() && !loading,
+                                    modifier = Modifier.height(VmDimens.buttonHeight)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.BookmarkAdd,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.ftp_save_server_action))
+                                }
+                                Button(
+                                    onClick = {
+                                        val portInt = port.toIntOrNull()?.coerceIn(1, 65535) ?: 21
+                                        connectToServer(host, portInt, username, password)
+                                    },
+                                    enabled = host.isNotBlank() && !loading,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(VmDimens.buttonHeight)
+                                ) {
+                                    if (loading) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = colors.onPrimary
+                                        )
+                                    } else {
+                                        Text(stringResource(R.string.ftp_connect_action))
                                     }
                                 }
-                            },
-                            enabled = host.isNotBlank() && !loading,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(VmDimens.buttonHeight)
-                        ) {
-                            if (loading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = colors.onPrimary
-                                )
-                            } else {
-                                Text(stringResource(R.string.ftp_connect_action))
                             }
                         }
                     }
+
+                    if (savedServers.isNotEmpty()) {
+                        Surface(
+                            shape = VmShapes.medium,
+                            color = colors.surface,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(vertical = VmDimens.space2)) {
+                                Text(
+                                    text = stringResource(R.string.ftp_saved_servers_header),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary,
+                                    modifier = Modifier.padding(
+                                        horizontal = VmDimens.cardPadding,
+                                        vertical = VmDimens.space1
+                                    )
+                                )
+                                savedServers.forEachIndexed { idx, server ->
+                                    if (idx > 0) {
+                                        HorizontalDivider(color = colors.outline.copy(alpha = 0.25f))
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(enabled = !loading) {
+                                                serverLabel = server.label
+                                                host = server.host
+                                                port = server.port.toString()
+                                                username = server.username
+                                                password = server.password
+                                                rememberPassword = server.password.isNotEmpty()
+                                                connectToServer(server.host, server.port, server.username, server.password)
+                                            }
+                                            .padding(horizontal = VmDimens.cardPadding, vertical = VmDimens.space2),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.primary.copy(alpha = 0.14f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Dns,
+                                                contentDescription = null,
+                                                tint = colors.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(VmDimens.space3))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = server.displayTitle,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${server.username}@${server.host}:${server.port}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        IconButton(onClick = { pendingDeleteServer = server }) {
+                                            Icon(
+                                                Icons.Outlined.DeleteOutline,
+                                                contentDescription = stringResource(R.string.dialog_delete_confirm),
+                                                tint = colors.error
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(VmDimens.space4))
                 }
             } else {
                 Row(
@@ -485,6 +645,30 @@ fun FtpClientScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
+    pendingDeleteServer?.let { server ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteServer = null },
+            title = { Text(stringResource(R.string.dialog_delete_title)) },
+            text = { Text(stringResource(R.string.ftp_delete_server_confirm_msg, server.displayTitle)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val id = server.id
+                        pendingDeleteServer = null
+                        scope.launch { serversDataStore.deleteServer(id) }
+                    }
+                ) {
+                    Text(stringResource(R.string.dialog_delete_confirm), color = colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteServer = null }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
