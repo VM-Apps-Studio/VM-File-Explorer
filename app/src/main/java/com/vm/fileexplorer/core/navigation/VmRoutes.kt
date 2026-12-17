@@ -5,6 +5,7 @@ import android.net.Uri
 object VmRoutes {
     const val EXPLORER = "explorer"
     const val APPEARANCE = "appearance"
+    const val USER_GUIDE = "user_guide"
     const val ANALYZER = "analyzer"
     const val DUPLICATES = "duplicates"
     const val APPS_MANAGER = "apps_manager"

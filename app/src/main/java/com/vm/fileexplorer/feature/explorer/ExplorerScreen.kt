@@ -200,6 +200,7 @@ fun ExplorerScreen(
     onOpenWifiShare: () -> Unit,
     onOpenFtpClient: () -> Unit,
     onOpenAppearance: () -> Unit,
+    onOpenUserGuide: () -> Unit,
     onOpenGallery: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -347,6 +348,10 @@ fun ExplorerScreen(
                 onOpenAppearance = {
                     scope.launch { drawerState.close() }
                     onOpenAppearance()
+                },
+                onOpenUserGuide = {
+                    scope.launch { drawerState.close() }
+                    onOpenUserGuide()
                 },
                 onOpenGallery = onOpenGallery?.let { nav ->
                     {

@@ -20,6 +20,7 @@ import com.vm.fileexplorer.feature.explorer.ExplorerViewModel
 import com.vm.fileexplorer.feature.gallery.ComponentGalleryScreen
 import com.vm.fileexplorer.feature.settings.AppearanceScreen
 import com.vm.fileexplorer.feature.settings.AppearanceViewModel
+import com.vm.fileexplorer.feature.settings.UserGuideScreen
 import com.vm.fileexplorer.feature.tools.AppsManagerScreen
 import com.vm.fileexplorer.feature.tools.AppsManagerViewModel
 import com.vm.fileexplorer.feature.tools.DuplicatesScreen
@@ -67,6 +68,7 @@ fun VmNavHost(
                 onOpenWifiShare = { navController.navigate(VmRoutes.WIFI_SHARE) },
                 onOpenFtpClient = { navController.navigate(VmRoutes.FTP_CLIENT) },
                 onOpenAppearance = { navController.navigate(VmRoutes.APPEARANCE) },
+                onOpenUserGuide = { navController.navigate(VmRoutes.USER_GUIDE) },
                 onOpenGallery = null
             )
         }
@@ -132,6 +134,11 @@ fun VmNavHost(
             )
             AppearanceScreen(
                 viewModel = viewModel,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(VmRoutes.USER_GUIDE) {
+            UserGuideScreen(
                 onBack = { navController.popBackStack() }
             )
         }

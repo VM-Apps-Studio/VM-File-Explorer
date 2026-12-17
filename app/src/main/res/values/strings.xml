@@ -481,4 +481,55 @@
     <string name="vault_import_title">Restore Vault Backup</string>
     <string name="vault_import_body">Enter the password for %1$s to decrypt and import its items back into Privacy Vault.</string>
     <string name="vault_import_password_hint">Backup password</string>
+    <string name="guide_title">User Guide</string>
+    <string name="guide_subtitle_version">Step-by-step guide • v%1$s</string>
+    <string name="guide_search_hint">Search features, gestures, tips…</string>
+    <string name="guide_no_results">No matching guide section found.</string>
+    <string name="guide_badge_tips">TIPS</string>
+    <string name="guide_footer_note">This guide stays updated inside the app whenever new features are added.</string>
+    <string name="guide_gestures_title">Hidden Gestures &amp; Shortcuts</string>
+    <string name="guide_gestures_body">• Direct 1-Tap Paste: After Copy or Cut, tap the top-bar Paste icon once to paste or move immediately — no popup window slows you down.
+• Clear Clipboard (Hidden): Long-press the top-bar Paste icon to clear the clipboard with a quick haptic buzz.
+• Multi-Select: Long-press any file or folder to start selecting multiple items.
+• Reorder Up &amp; Down (Slide): After selecting item(s), press and hold, then slide up or down until a guide line appears, and drop to set a custom order inside the folder.
+• Drag into Folder: Press and hold selected item(s), slide directly onto a folder (or across Dual-Pane), and release to move them in.
+• Pull to Refresh: Swipe down on any list to refresh safely.</string>
+    <string name="guide_tabs_groups_title">Tabs, Dual-Pane &amp; Virtual Groups</string>
+    <string name="guide_tabs_groups_body">• Multi-Tab: Open, switch, and close multiple folders as tabs from the top bar.
+• Dual-Pane: Turn on Split View to browse two folders side-by-side and drag or copy files between them.
+• Virtual Groups: Select multiple files/folders → tap Group → give it a name and color. Tap the group row to expand or collapse; use its menu to rename, recolor, add items, ungroup, or delete.
+• Color Tags &amp; Filters: Tag important items with colors and filter quickly by color or type (All, Folders, Files).</string>
+    <string name="guide_search_title">Advanced Search &amp; Filters</string>
+    <string name="guide_search_body">• Tap Search to find files recursively inside the current folder.
+• Filter chips below the search bar let you narrow by Size, Date, and multi-select Categories (Images, Videos, Audio, Documents, APK, Archives).
+• In Text: Turn on content search to look inside text and code files (up to 512 KB).</string>
+    <string name="guide_vault_title">Privacy Vault, Folder Lock &amp; Backups</string>
+    <string name="guide_vault_body">• Open Privacy Vault from the side menu. First time sets a Privacy PIN.
+• Real Encryption: Files moved to Vault are encrypted with Android Keystore AES-GCM and verified before originals are deleted.
+• Folder Lock: Select a folder to lock it in place with encryption and a .nomedia marker.
+• Export Backup: Tap Backup inside Vault to save an AES-256 password-encrypted ZIP (VM_Vault_Backup_*.zip) in Download.
+• Restore Backup: Tap Restore Backup (works even when Vault is empty on a new phone), select your backup ZIP, and enter its password to re-encrypt items straight back into Vault.</string>
+    <string name="guide_trash_title">Recycle Bin (Trash) &amp; Safe Operations</string>
+    <string name="guide_trash_body">• Deleting files sends them to Recycle Bin first so accidental deletes can be undone.
+• Inside Trash, restore single items, select multiple, tap Restore All, or Delete Forever (always asks for confirmation).
+• Move / Replace / Merge verifies the copied file size with disk sync before removing originals.</string>
+    <string name="guide_archives_title">Archives (ZIP, TAR, TAR.GZ, TGZ)</string>
+    <string name="guide_archives_body">• Tap any .zip, .tar, .tar.gz, or .tgz file to browse inside without extracting first.
+• Create password-protected ZIP archives, add or remove entries inside existing ZIPs, or extract safely with path-traversal protection.</string>
+    <string name="guide_rename_hash_title">Batch Rename &amp; Properties Hash</string>
+    <string name="guide_rename_hash_body">• Batch Rename: Select multiple files → tap Batch Rename. Use Find/Replace (regex supported), Prefix/Suffix, numbering, case change, and {date}/{time} tokens with live preview.
+• Hash Verification: Open Properties on any file to compute MD5, SHA-1, and SHA-256 hashes, copy in 1 tap, and paste another hash to compare.</string>
+    <string name="guide_network_title">FTP Client &amp; Wi-Fi Share</string>
+    <string name="guide_network_body">• FTP Client (side menu): Connect to passive-mode FTP servers to browse, upload, download to Download/, create folders, and delete.
+• Saved FTP Servers: Enter a server name and tap Save for 1-tap connect later. Use the Remember password toggle if you want the app to save the password.
+• Wi-Fi Share: Starts a local server so any phone or PC on the same Wi-Fi can upload and download files via a browser.</string>
+    <string name="guide_tools_title">Viewers &amp; Built-In Tools</string>
+    <string name="guide_tools_body">• Built-in Viewers: Text/code editor (edit + save), Markdown preview/source toggle, Image viewer, PDF renderer, Audio/Video player, and APK Inspector with direct Install support.
+• Tools: Storage Analyzer, Duplicate Finder (size + SHA-256), and Apps Manager.
+• System Picker: Other apps can pick recent files directly from the Downloads (VM) root.</string>
+    <string name="guide_appearance_title">Appearance, Language &amp; App Lock</string>
+    <string name="guide_appearance_body">• Settings → Choose System, Light, Dark, or AMOLED Pure Black theme, 6 accent colors, and Text Size (Small, Default, Large).
+• Time Format: Switch between 12-hour (AM/PM) and 24-hour clock.
+• Language: Switch instantly between English and Hindi inside the app.
+• App Lock: Protect app launch with your PIN.</string>
 </resources>
