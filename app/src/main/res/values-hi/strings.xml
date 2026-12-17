@@ -545,4 +545,5 @@
     <string name="viewer_html_code">कोड</string>
     <string name="viewer_code_copy">कॉपी</string>
     <string name="viewer_code_copied">कॉपी हुआ!</string>
+    <string name="update_success_banner">v%1$s पर सफलतापूर्वक अपडेट हो गया!</string>
 </resources>

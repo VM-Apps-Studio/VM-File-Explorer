@@ -152,6 +152,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vm.fileexplorer.R
+import android.content.Context
+import com.vm.fileexplorer.BuildConfig
 import com.vm.fileexplorer.feature.settings.AppUpdateDialog
 import com.vm.fileexplorer.core.common.ErrorReason
 import com.vm.fileexplorer.core.common.UiState
@@ -219,6 +221,22 @@ fun ExplorerScreen(
     var showToolsMenu by remember { mutableStateOf(false) }
     var showSelectionMoreMenu by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("vm_update_prefs", Context.MODE_PRIVATE)
+        val lastSeen = prefs.getInt("last_seen_version_code", -1)
+        val current = BuildConfig.VERSION_CODE
+        if (lastSeen == -1) {
+            prefs.edit().putInt("last_seen_version_code", current).apply()
+        } else if (current > lastSeen) {
+            prefs.edit().putInt("last_seen_version_code", current).apply()
+            // Clean up any leftover downloaded update APKs in cacheDir/updates
+            java.io.File(context.cacheDir, "updates").deleteRecursively()
+            snackbarHostState.showSnackbar(
+                context.getString(R.string.update_success_banner, BuildConfig.VERSION_NAME)
+            )
+        }
+    }
 
     val shareTitle = stringResource(R.string.explorer_action_share)
     val openWithTitle = stringResource(R.string.explorer_action_open_with)

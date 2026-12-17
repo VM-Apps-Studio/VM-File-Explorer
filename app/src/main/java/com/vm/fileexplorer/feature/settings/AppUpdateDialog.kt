@@ -1,6 +1,5 @@
 package com.vm.fileexplorer.feature.settings
 
-import android.os.Environment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -190,10 +189,8 @@ fun AppUpdateDialog(
                             downloadedBytes = 0L
                             totalBytes = -1L
                             scope.launch {
-                                val dlDir = Environment.getExternalStoragePublicDirectory(
-                                    Environment.DIRECTORY_DOWNLOADS
-                                )
-                                val apkFile = File(dlDir, "vm-file-explorer-v${s.info.versionName}.apk")
+                                val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+                                val apkFile = File(updatesDir, "vm-file-explorer-v${s.info.versionName}.apk")
                                 when (val res = AppUpdateChecker.downloadApk(
                                     apkUrl = s.info.apkUrl,
                                     destFile = apkFile,
