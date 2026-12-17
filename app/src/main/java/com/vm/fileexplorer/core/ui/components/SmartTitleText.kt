@@ -65,27 +65,33 @@ fun SmartAutoScrollTitle(
         scrollState.scrollTo(0)
     }
 
-    LaunchedEffect(text, scrollState.maxValue, isTouching, scrollState.isScrollInProgress, animationsEnabled) {
-        if (!animationsEnabled || scrollState.maxValue <= 0) return@LaunchedEffect
-        if (isTouching || scrollState.isScrollInProgress) return@LaunchedEffect
+    // IMPORTANT: Do NOT include scrollState.isScrollInProgress in keys, because
+    // animateScrollTo() sets isScrollInProgress = true and would cancel itself!
+    LaunchedEffect(text, scrollState.maxValue, isTouching, animationsEnabled) {
+        if (!animationsEnabled || scrollState.maxValue <= 0 || isTouching) return@LaunchedEffect
 
         // Calm initial/resume pause so the user can read or inspect naturally
-        delay(2200)
-        while (!isTouching && !scrollState.isScrollInProgress && scrollState.maxValue > 0) {
+        delay(1200)
+        while (!isTouching && scrollState.maxValue > 0) {
             val max = scrollState.maxValue
-            // ~32px per dp-scaled readable speed: clamped so short and long titles both feel calm
-            val toEndDuration = (max * 14).coerceIn(1400, 12000)
-            scrollState.animateScrollTo(
-                value = max,
-                animationSpec = tween(durationMillis = toEndDuration, easing = LinearEasing)
-            )
-            delay(1200)
-            val toStartDuration = (max * 9).coerceIn(900, 7000)
-            scrollState.animateScrollTo(
-                value = 0,
-                animationSpec = tween(durationMillis = toStartDuration, easing = LinearEasing)
-            )
-            delay(1800)
+            val remainingToEnd = (max - scrollState.value).coerceAtLeast(0)
+            if (remainingToEnd > 0) {
+                val toEndDuration = (remainingToEnd * 14).coerceIn(1000, 12000)
+                scrollState.animateScrollTo(
+                    value = max,
+                    animationSpec = tween(durationMillis = toEndDuration, easing = LinearEasing)
+                )
+            }
+            delay(1100)
+            val current = scrollState.value
+            if (current > 0) {
+                val toStartDuration = (current * 9).coerceIn(800, 7000)
+                scrollState.animateScrollTo(
+                    value = 0,
+                    animationSpec = tween(durationMillis = toStartDuration, easing = LinearEasing)
+                )
+            }
+            delay(1400)
         }
     }
 
@@ -145,10 +151,6 @@ fun SmartAutoScrollTitle(
 /**
  * Truncates long file or folder names in the middle so both the recognizable
  * start and the trailing suffix / file extension remain visible.
- *
- * Examples:
- * - "Ch08_Digital_Financial_Tools_2026_Final.docx" -> "Ch08_Digital_Fin…Final.docx"
- * - "My_Very_Long_Project_Folder_Backup_2026" -> "My_Very_Long_Pr…Backup_2026"
  */
 fun smartMiddleEllipsize(
     name: String,
@@ -162,7 +164,7 @@ fun smartMiddleEllipsize(
         val dotIdx = name.lastIndexOf('.')
         val hasExtension = dotIdx > 0 && dotIdx < name.length - 1 && (name.length - dotIdx) <= 10
         if (hasExtension) {
-            val ext = name.substring(dotIdx) // includes '.'
+            val ext = name.substring(dotIdx)
             val base = name.substring(0, dotIdx)
             val tailBaseKeep = minOf(6, (base.length / 4).coerceAtLeast(3))
             val available = maxChars - ext.length - ellipsis.length - tailBaseKeep
