@@ -40,20 +40,25 @@ class DuplicatesViewModel(
                 if (pullRefresh) it.copy(isRefreshing = true, selectedPaths = emptySet())
                 else it.copy(scanState = UiState.Loading, selectedPaths = emptySet())
             }
-            when (val res = fileRepository.findDuplicates(fileRepository.getPrimaryRootPath())) {
-                is AppResult.Success -> _uiState.update {
-                    it.copy(
-                        isRefreshing = false,
-                        scanState = if (res.data.isEmpty()) UiState.Empty else UiState.Success(res.data)
-                    )
-                }
-                is AppResult.Failure -> _uiState.update {
-                    it.copy(
-                        isRefreshing = false,
-                        scanState = UiState.Error(res.reason, res.detail)
-                    )
+            var finalState: UiState<List<DuplicateGroup>> = UiState.Empty
+            fileRepository.findDuplicatesStream(fileRepository.getPrimaryRootPath()).collect { res ->
+                when (res) {
+                    is AppResult.Success -> {
+                        if (res.data.isNotEmpty()) {
+                            finalState = UiState.Success(res.data)
+                            _uiState.update {
+                                it.copy(scanState = UiState.Success(res.data))
+                            }
+                        } else {
+                            finalState = UiState.Empty
+                        }
+                    }
+                    is AppResult.Failure -> {
+                        finalState = UiState.Error(res.reason, res.detail)
+                    }
                 }
             }
+            _uiState.update { it.copy(isRefreshing = false, scanState = finalState) }
         }
     }
 

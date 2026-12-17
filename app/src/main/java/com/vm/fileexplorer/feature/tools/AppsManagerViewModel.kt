@@ -91,14 +91,31 @@ class AppsManagerViewModel(
                 if (pullRefresh) it.copy(isRefreshing = true)
                 else it.copy(appsState = UiState.Loading)
             }
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val pm = context.packageManager
-                    val packages = pm.getInstalledApplications(PackageManager.GET_META_DATA)
-                    packages.mapNotNull { appInfo ->
-                        val srcPath = appInfo.sourceDir ?: return@mapNotNull null
+            val result = runCatching {
+                val pm = context.packageManager
+                val orderedApps = withContext(Dispatchers.IO) {
+                    pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                        .filter { it.sourceDir != null }
+                        .sortedWith(
+                            compareBy<ApplicationInfo> { (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0 }
+                                .thenBy { it.packageName.lowercase() }
+                        )
+                }
+
+                if (orderedApps.isEmpty()) {
+                    _uiState.update { it.copy(isRefreshing = false, appsState = UiState.Empty) }
+                    return@runCatching
+                }
+
+                val collected = ArrayList<InstalledAppItem>(orderedApps.size)
+                val batchSize = 20
+                var lastEmitted = 0
+
+                for (appInfo in orderedApps) {
+                    val item = withContext(Dispatchers.IO) {
+                        val srcPath = appInfo.sourceDir ?: return@withContext null
                         val pkgInfo = runCatching { pm.getPackageInfo(appInfo.packageName, 0) }.getOrNull()
-                        val label = appInfo.loadLabel(pm).toString()
+                        val label = runCatching { appInfo.loadLabel(pm).toString() }.getOrDefault(appInfo.packageName)
                         val iconBmp = runCatching {
                             val d = appInfo.loadIcon(pm)
                             val bmp = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
@@ -117,17 +134,30 @@ class AppsManagerViewModel(
                             isSystemApp = isSystem,
                             icon = iconBmp
                         )
-                    }.sortedBy { it.appName.lowercase() }
+                    } ?: continue
+
+                    collected.add(item)
+                    if (collected.size - lastEmitted >= batchSize) {
+                        lastEmitted = collected.size
+                        val snapshot = collected.sortedBy { it.appName.lowercase() }
+                        _uiState.update {
+                            it.copy(
+                                isRefreshing = false,
+                                appsState = UiState.Success(snapshot)
+                            )
+                        }
+                    }
                 }
-            }
-            result.onSuccess { list ->
+
+                val finalSorted = collected.sortedBy { it.appName.lowercase() }
                 _uiState.update {
                     it.copy(
                         isRefreshing = false,
-                        appsState = if (list.isEmpty()) UiState.Empty else UiState.Success(list)
+                        appsState = if (finalSorted.isEmpty()) UiState.Empty else UiState.Success(finalSorted)
                     )
                 }
-            }.onFailure { err ->
+            }
+            result.onFailure { err ->
                 _uiState.update {
                     it.copy(
                         isRefreshing = false,

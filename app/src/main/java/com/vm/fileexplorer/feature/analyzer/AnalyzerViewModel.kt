@@ -37,9 +37,11 @@ class AnalyzerViewModel(
                 _uiState.value = UiState.Loading
             }
             val root = fileRepository.getPrimaryRootPath()
-            _uiState.value = when (val res = fileRepository.analyzeStorage(root)) {
-                is AppResult.Success -> UiState.Success(res.data)
-                is AppResult.Failure -> UiState.Error(res.reason, res.detail)
+            fileRepository.analyzeStorageStream(root).collect { res ->
+                _uiState.value = when (res) {
+                    is AppResult.Success -> UiState.Success(res.data)
+                    is AppResult.Failure -> UiState.Error(res.reason, res.detail)
+                }
             }
             _isRefreshing.value = false
         }

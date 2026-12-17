@@ -152,6 +152,20 @@ class FileRepository(
         onProgress: (FileOperationProgress) -> Unit = {}
     ): AppResult<Int> = zipEngine.extractZip(zipPath, destDirPath, password, onProgress)
 
+    fun searchFilesStream(
+        rootPath: String,
+        query: String,
+        showHidden: Boolean,
+        filter: SearchFilter = SearchFilter()
+    ): Flow<AppResult<List<FileItem>>> =
+        localDataSource.searchFilesStream(rootPath, query, showHidden, filter)
+
+    fun analyzeStorageStream(rootPath: String): Flow<AppResult<StorageBreakdown>> =
+        localDataSource.analyzeStorageStream(rootPath)
+
+    fun findDuplicatesStream(rootPath: String): Flow<AppResult<List<DuplicateGroup>>> =
+        localDataSource.findDuplicatesStream(rootPath)
+
     suspend fun analyzeStorage(rootPath: String): AppResult<StorageBreakdown> =
         localDataSource.analyzeStorage(rootPath)
 

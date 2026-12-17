@@ -591,7 +591,192 @@ class LocalFileDataSource(private val context: Context) {
         }
     }
 
-    suspend fun analyzeStorage(rootPath: String, maxLargeFiles: Int = 20): AppResult<StorageBreakdown> =
+    fun analyzeStorageStream(
+        rootPath: String,
+        maxLargeFiles: Int = 20,
+        emitEveryFiles: Int = 350
+    ): Flow<AppResult<StorageBreakdown>> = flow {
+        try {
+            val root = File(rootPath)
+            if (!root.exists()) {
+                emit(AppResult.Failure(ErrorReason.NOT_FOUND, rootPath))
+                return@flow
+            }
+            val statFs = StatFs(root.absolutePath)
+            val totalBytes = statFs.totalBytes
+            val freeBytes = statFs.availableBytes
+            val usedBytes = (totalBytes - freeBytes).coerceAtLeast(0L)
+
+            val bytesByCat = mutableMapOf<FileCategory, Long>()
+            val countByCat = mutableMapOf<FileCategory, Int>()
+            val largeFiles = mutableListOf<FileItem>()
+            var scanned = 0
+            var lastEmitted = 0
+
+            fun buildSnapshot(): StorageBreakdown {
+                val categories = bytesByCat.entries
+                    .map { (cat, bytes) -> StorageCategoryStat(cat, bytes, countByCat[cat] ?: 0) }
+                    .sortedByDescending { it.bytes }
+                val topLarge = largeFiles.sortedByDescending { it.sizeBytes }.take(maxLargeFiles)
+                return StorageBreakdown(totalBytes, freeBytes, usedBytes, categories, topLarge)
+            }
+
+            val queue = ArrayDeque<File>()
+            queue.add(root)
+            while (queue.isNotEmpty()) {
+                kotlin.coroutines.coroutineContext.ensureActive()
+                val dir = queue.removeFirst()
+                if (dir.name == TrashManager.TRASH_DIR_NAME) continue
+                val children = dir.listFiles() ?: continue
+                for (child in children) {
+                    if (child.isDirectory) {
+                        queue.addLast(child)
+                    } else {
+                        val size = child.length()
+                        val ext = child.extension.lowercase(Locale.ROOT)
+                        val cat = detectCategory(ext)
+                        bytesByCat[cat] = (bytesByCat[cat] ?: 0L) + size
+                        countByCat[cat] = (countByCat[cat] ?: 0) + 1
+                        if (size >= 10L * 1024 * 1024) {
+                            largeFiles.add(
+                                FileItem(
+                                    name = child.name,
+                                    path = child.absolutePath,
+                                    isDirectory = false,
+                                    sizeBytes = size,
+                                    lastModifiedMs = child.lastModified(),
+                                    extension = ext,
+                                    isHidden = child.isHidden,
+                                    category = cat,
+                                    childCount = null,
+                                    isLocked = false
+                                )
+                            )
+                        }
+                        scanned++
+                        if (scanned - lastEmitted >= emitEveryFiles) {
+                            lastEmitted = scanned
+                            emit(AppResult.Success(buildSnapshot()))
+                        }
+                    }
+                }
+            }
+            emit(AppResult.Success(buildSnapshot()))
+        } catch (e: Exception) {
+            AppLogger.e("LocalFileDataSource", "Storage analysis stream failed", e)
+            emit(AppResult.Failure(ErrorReason.IO_ERROR, e.message))
+        }
+    }.flowOn(Dispatchers.IO)
+
+    fun findDuplicatesStream(rootPath: String): Flow<AppResult<List<DuplicateGroup>>> = flow {
+        val root = File(rootPath)
+        if (!root.exists() || !root.isDirectory) {
+            emit(AppResult.Failure(ErrorReason.NOT_FOUND, rootPath))
+            return@flow
+        }
+        try {
+            val bySize = HashMap<Long, MutableList<File>>()
+            val stack = ArrayDeque<File>()
+            stack.add(root)
+            var visited = 0
+            while (stack.isNotEmpty() && visited < 40_000) {
+                kotlin.coroutines.coroutineContext.ensureActive()
+                val dir = stack.removeLast()
+                val name = dir.name
+                if (name == TrashManager.TRASH_DIR_NAME || name == "Android") continue
+                val children = dir.listFiles() ?: continue
+                for (child in children) {
+                    visited++
+                    if (child.isDirectory) {
+                        if (!child.name.startsWith(".")) stack.add(child)
+                    } else {
+                        val len = child.length()
+                        if (len > 0L) {
+                            bySize.getOrPut(len) { mutableListOf() }.add(child)
+                        }
+                    }
+                }
+            }
+
+            val candidates = bySize.filterValues { it.size >= 2 }
+            val byHash = HashMap<String, MutableList<FileItem>>()
+            val buffer = ByteArray(16 * 1024)
+            var lastGroupCount = 0
+
+            fun buildGroups(): List<DuplicateGroup> = byHash.entries
+                .filter { it.value.size >= 2 }
+                .map { (key, items) ->
+                    DuplicateGroup(
+                        hash = key.substringAfter('_'),
+                        sizeBytes = items.first().sizeBytes,
+                        files = items.sortedByDescending { it.lastModifiedMs }
+                    )
+                }
+                .sortedByDescending { it.reclaimableBytes }
+
+            for ((size, files) in candidates) {
+                for (file in files) {
+                    kotlin.coroutines.coroutineContext.ensureActive()
+                    val digest = runCatching {
+                        val md = MessageDigest.getInstance("SHA-256")
+                        FileInputStream(file).use { fis ->
+                            var read = fis.read(buffer)
+                            while (read > 0) {
+                                md.update(buffer, 0, read)
+                                read = fis.read(buffer)
+                            }
+                        }
+                        md.digest().joinToString("") { "%02x".format(it) }
+                    }.getOrNull() ?: continue
+                    val key = "${size}_$digest"
+                    val list = byHash.getOrPut(key) { mutableListOf() }
+                    list.add(file.toFileItem(includeChildCount = false))
+                    if (list.size == 2) {
+                        val currentGroupCount = byHash.values.count { it.size >= 2 }
+                        if (currentGroupCount > lastGroupCount) {
+                            lastGroupCount = currentGroupCount
+                            emit(AppResult.Success(buildGroups()))
+                        }
+                    }
+                }
+            }
+            emit(AppResult.Success(buildGroups()))
+        } catch (e: Exception) {
+            AppLogger.e("LocalFileDataSource", "Duplicate stream scan failed", e)
+            emit(AppResult.Failure(ErrorReason.IO_ERROR, e.message))
+        }
+    }.flowOn(Dispatchers.IO)
+
+    fun searchFilesStream(
+        rootPath: String,
+        query: String,
+        showHidden: Boolean,
+        filter: SearchFilter = SearchFilter()
+    ): Flow<AppResult<List<FileItem>>> = flow {
+        val hasOnlyNameQuery = query.isNotBlank() && !filter.isActive
+
+        if (hasOnlyNameQuery) {
+            var emittedAny = false
+            MediaStoreQueryHelper.querySearchStream(
+                context = context,
+                rootPath = rootPath,
+                query = query,
+                showHidden = showHidden,
+                maxResults = 300,
+                batchSize = 25
+            ).collect { batch ->
+                if (batch.isNotEmpty()) {
+                    emittedAny = true
+                    emit(AppResult.Success(batch))
+                }
+            }
+            if (emittedAny) return@flow
+        }
+
+        emit(searchFiles(rootPath, query, showHidden, filter))
+    }.flowOn(Dispatchers.IO)
+
+        suspend fun analyzeStorage(rootPath: String, maxLargeFiles: Int = 20): AppResult<StorageBreakdown> =
         withContext(Dispatchers.IO) {
             try {
                 val root = File(rootPath)

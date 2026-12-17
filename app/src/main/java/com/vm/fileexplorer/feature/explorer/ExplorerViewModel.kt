@@ -289,17 +289,28 @@ class ExplorerViewModel(
                 return@launch
             }
 
-            val result = if (isSearchMode) {
-                fileRepository.searchFiles(tab.currentPath, state.searchQuery, state.showHidden, state.searchFilter)
-            } else {
-                fileRepository.listDirectory(
-                    path = tab.currentPath,
-                    showHidden = state.showHidden,
-                    sortField = state.sortField,
-                    sortOrder = state.sortOrder,
-                    archivePassword = archivePass
-                )
+            if (isSearchMode) {
+                fileRepository.searchFilesStream(
+                    tab.currentPath,
+                    state.searchQuery,
+                    state.showHidden,
+                    state.searchFilter
+                ).collect { batchResult ->
+                    val batchUi = when (batchResult) {
+                        is AppResult.Success -> if (batchResult.data.isEmpty()) UiState.Empty else UiState.Success(batchResult.data)
+                        is AppResult.Failure -> UiState.Error(batchResult.reason, batchResult.detail)
+                    }
+                    _uiState.update { it.copy(filesState = batchUi) }
+                }
+                return@launch
             }
+            val result = fileRepository.listDirectory(
+                path = tab.currentPath,
+                showHidden = state.showHidden,
+                sortField = state.sortField,
+                sortOrder = state.sortOrder,
+                archivePassword = archivePass
+            )
             val newUiState = when (result) {
                 is AppResult.Success -> {
                     val ordered = if (!isVirtualLocation(tab.currentPath) && !state.isSearchActive) {
