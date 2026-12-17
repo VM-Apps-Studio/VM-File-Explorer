@@ -546,4 +546,8 @@
     <string name="viewer_code_copy">Copy</string>
     <string name="viewer_code_copied">Copied!</string>
     <string name="update_success_banner">Updated to v%1$s successfully!</string>
+    <string name="viewer_office_quick_preview">Read-only quick preview</string>
+    <string name="viewer_preview_empty">No readable content found</string>
+    <string name="viewer_preview_truncated">Showing first 500 rows/blocks for speed</string>
+    <string name="viewer_csv_table">Table</string>
 </resources>

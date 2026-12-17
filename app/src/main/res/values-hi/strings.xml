@@ -546,4 +546,8 @@
     <string name="viewer_code_copy">कॉपी</string>
     <string name="viewer_code_copied">कॉपी हुआ!</string>
     <string name="update_success_banner">v%1$s पर सफलतापूर्वक अपडेट हो गया!</string>
+    <string name="viewer_office_quick_preview">केवल पढ़ने योग्य क्विक प्रीव्यू</string>
+    <string name="viewer_preview_empty">पढ़ने योग्य सामग्री नहीं मिली</string>
+    <string name="viewer_preview_truncated">तेज़ी के लिए पहले 500 रो/ब्लॉक दिखाए जा रहे हैं</string>
+    <string name="viewer_csv_table">टेबल</string>
 </resources>

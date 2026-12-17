@@ -127,8 +127,12 @@ private sealed interface ViewerContent {
         val truncated: Boolean,
         val isMarkdown: Boolean,
         val isHtml: Boolean = false,
+        val isCsv: Boolean = false,
+        val csvTable: OfficePreviewParser.TableSheet? = null,
         val canEdit: Boolean
     ) : ViewerContent
+    data class DocxData(val preview: OfficePreviewParser.DocxPreview) : ViewerContent
+    data class XlsxData(val preview: OfficePreviewParser.XlsxPreview) : ViewerContent
     data class ImageData(val bitmap: ImageBitmap) : ViewerContent
     data object AudioData : ViewerContent
     data object VideoData : ViewerContent
@@ -149,7 +153,7 @@ private sealed interface ViewerContent {
     data class Error(val message: String) : ViewerContent
 }
 
-private val OFFICE_BINARY_EXTS = setOf("doc", "docx", "xls", "xlsx", "ppt", "pptx")
+private val OFFICE_BINARY_EXTS = setOf("doc", "xls", "ppt", "pptx")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -169,6 +173,7 @@ fun ViewerScreen(
     var hasUnsavedChanges by remember(filePath) { mutableStateOf(false) }
     var showMdPreview by remember(filePath) { mutableStateOf(true) }
     var showHtmlLive by remember(filePath) { mutableStateOf(true) }
+    var showCsvTable by remember(filePath) { mutableStateOf(true) }
     var wordWrap by remember(filePath) { mutableStateOf(true) }
     var showFindBar by remember(filePath) { mutableStateOf(false) }
     var showViewerMenu by remember(filePath) { mutableStateOf(false) }
@@ -227,6 +232,12 @@ fun ViewerScreen(
                         if (bmp != null) ViewerContent.ImageData(bmp.asImageBitmap())
                         else ViewerContent.Unsupported
                     }
+                    ext == "docx" -> {
+                        ViewerContent.DocxData(OfficePreviewParser.parseDocxPreview(file))
+                    }
+                    ext == "xlsx" -> {
+                        ViewerContent.XlsxData(OfficePreviewParser.parseXlsxSheets(file))
+                    }
                     ext in OFFICE_BINARY_EXTS -> ViewerContent.Unsupported
                     cat == FileCategory.CODE || cat == FileCategory.DOCUMENT || cat == FileCategory.OTHER -> {
                         val maxBytes = 512 * 1024
@@ -235,12 +246,22 @@ fun ViewerScreen(
                         val decoded = bytes.decodeToString()
                         val isMd = ext == "md" || ext == "markdown"
                         val isHtml = ext == "html" || ext == "htm"
+                        val isCsv = ext == "csv" || ext == "tsv"
+                        val table = if (isCsv) {
+                            OfficePreviewParser.parseDelimitedTable(
+                                text = decoded,
+                                delimiter = if (ext == "tsv") '\t' else ',',
+                                sheetName = file.name
+                            )
+                        } else null
                         editedText = decoded
                         ViewerContent.TextData(
                             text = decoded,
                             truncated = truncated,
                             isMarkdown = isMd,
                             isHtml = isHtml,
+                            isCsv = isCsv,
+                            csvTable = table,
                             canEdit = !truncated && file.canWrite()
                         )
                     }
@@ -285,6 +306,14 @@ fun ViewerScreen(
                                     }
                                     "HTML · $label"
                                 }
+                                c.isCsv -> {
+                                    val label = when {
+                                        isEditing -> stringResource(R.string.viewer_edit_mode)
+                                        showCsvTable -> stringResource(R.string.viewer_csv_table)
+                                        else -> stringResource(R.string.viewer_md_source)
+                                    }
+                                    "CSV · $label"
+                                }
                                 else -> null
                             }
                             else -> null
@@ -314,7 +343,7 @@ fun ViewerScreen(
                 actions = {
                     when (val c = content) {
                         is ViewerContent.TextData -> {
-                            val showingCode = !isEditing && (!c.isMarkdown || !showMdPreview) && (!c.isHtml || !showHtmlLive)
+                            val showingCode = !isEditing && (!c.isMarkdown || !showMdPreview) && (!c.isHtml || !showHtmlLive) && (!c.isCsv || !showCsvTable)
                             if (showingCode) {
                                 IconButton(onClick = { showFindBar = !showFindBar }) {
                                     Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.viewer_find_placeholder))
@@ -343,7 +372,7 @@ fun ViewerScreen(
                                         )
                                     }
                                 }
-                                val inReadOnlySource = !isEditing && ((c.isMarkdown && !showMdPreview) || (c.isHtml && !showHtmlLive))
+                                val inReadOnlySource = !isEditing && ((c.isMarkdown && !showMdPreview) || (c.isHtml && !showHtmlLive) || (c.isCsv && !showCsvTable))
                                 val showViewIcon = isEditing || inReadOnlySource
                                 IconButton(onClick = {
                                     if (showViewIcon) {
@@ -351,10 +380,12 @@ fun ViewerScreen(
                                         showFindBar = false
                                         if (c.isMarkdown) showMdPreview = true
                                         if (c.isHtml) showHtmlLive = true
+                                        if (c.isCsv) showCsvTable = true
                                     } else {
                                         isEditing = true
                                         showMdPreview = false
                                         showHtmlLive = false
+                                        showCsvTable = false
                                         showFindBar = false
                                     }
                                 }) {
@@ -374,12 +405,24 @@ fun ViewerScreen(
                                     expanded = showViewerMenu,
                                     onDismissRequest = { showViewerMenu = false }
                                 ) {
-                                    if (!isEditing && (c.isMarkdown || c.isHtml)) {
-                                        val isRendered = (c.isMarkdown && showMdPreview) || (c.isHtml && showHtmlLive)
+                                    if (!isEditing && (c.isMarkdown || c.isHtml || c.isCsv)) {
+                                        val isRendered = (c.isMarkdown && showMdPreview) || (c.isHtml && showHtmlLive) || (c.isCsv && showCsvTable)
                                         val menuLabel = if (isRendered) {
-                                            stringResource(if (c.isMarkdown) R.string.viewer_md_source else R.string.viewer_html_code)
+                                            stringResource(
+                                                when {
+                                                    c.isMarkdown -> R.string.viewer_md_source
+                                                    c.isHtml -> R.string.viewer_html_code
+                                                    else -> R.string.viewer_md_source
+                                                }
+                                            )
                                         } else {
-                                            stringResource(if (c.isMarkdown) R.string.viewer_md_preview else R.string.viewer_html_live)
+                                            stringResource(
+                                                when {
+                                                    c.isMarkdown -> R.string.viewer_md_preview
+                                                    c.isHtml -> R.string.viewer_html_live
+                                                    else -> R.string.viewer_csv_table
+                                                }
+                                            )
                                         }
                                         DropdownMenuItem(
                                             leadingIcon = {
@@ -393,6 +436,7 @@ fun ViewerScreen(
                                                 showFindBar = false
                                                 if (c.isMarkdown) showMdPreview = !isRendered
                                                 if (c.isHtml) showHtmlLive = !isRendered
+                                                if (c.isCsv) showCsvTable = !isRendered
                                                 showViewerMenu = false
                                             }
                                         )
@@ -508,6 +552,14 @@ fun ViewerScreen(
                         }
                     }
                 }
+                is ViewerContent.DocxData -> DocxPreviewView(
+                    preview = c.preview,
+                    onOpenWith = { FileShareHelper.openWith(context, filePath, openWithTitle) }
+                )
+                is ViewerContent.XlsxData -> XlsxPreviewView(
+                    preview = c.preview,
+                    onOpenWith = { FileShareHelper.openWith(context, filePath, openWithTitle) }
+                )
                 is ViewerContent.Error -> ErrorStateView(message = c.message, onRetry = onBack)
                 ViewerContent.AudioData -> AudioPlayerView(file = file)
                 ViewerContent.VideoData -> VideoPlayerView(file = file)
@@ -612,6 +664,7 @@ fun ViewerScreen(
                         isEditing = isEditing,
                         showMdPreview = showMdPreview,
                         showHtmlLive = showHtmlLive,
+                    showCsvTable = showCsvTable,
                         wordWrap = wordWrap,
                         showFindBar = showFindBar,
                         findQuery = findQuery,
@@ -641,6 +694,7 @@ private fun TextEditorViewerContent(
     isEditing: Boolean,
     showMdPreview: Boolean,
     showHtmlLive: Boolean,
+    showCsvTable: Boolean,
     wordWrap: Boolean,
     showFindBar: Boolean,
     findQuery: String,
@@ -701,7 +755,13 @@ private fun TextEditorViewerContent(
             HorizontalDivider(color = colors.outline)
         }
 
-        if (textData.isHtml && showHtmlLive && !isEditing) {
+        if (textData.isCsv && showCsvTable && !isEditing && textData.csvTable != null) {
+            TableGridPreview(
+                sheet = textData.csvTable,
+                showRowNumbers = true,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (textData.isHtml && showHtmlLive && !isEditing) {
             HtmlLiveWebView(
                 html = editedText,
                 baseFile = baseFile,
