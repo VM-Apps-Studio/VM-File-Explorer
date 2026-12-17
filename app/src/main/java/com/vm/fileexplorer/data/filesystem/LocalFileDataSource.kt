@@ -108,6 +108,13 @@ class LocalFileDataSource(private val context: Context) {
         maxResults: Int = 300,
         batchSize: Int = 18
     ): Flow<List<FileItem>> = flow {
+        // Fast path: instant Android MediaStore SQLite index (~20-50ms)
+        val indexed = MediaStoreQueryHelper.queryQuickFilter(context, filter, showHidden, maxResults)
+        if (!indexed.isNullOrEmpty()) {
+            emit(indexed)
+            return@flow
+        }
+
         val root = File(rootPath)
         if (!root.exists()) {
             emit(emptyList())
@@ -159,6 +166,11 @@ class LocalFileDataSource(private val context: Context) {
         showHidden: Boolean,
         maxResults: Int = 300
     ): AppResult<List<FileItem>> = withContext(Dispatchers.IO) {
+        val indexed = MediaStoreQueryHelper.queryQuickFilter(context, filter, showHidden, maxResults)
+        if (!indexed.isNullOrEmpty()) {
+            return@withContext AppResult.Success(indexed)
+        }
+
         val root = File(rootPath)
         if (!root.exists()) return@withContext AppResult.Failure(ErrorReason.NOT_FOUND, rootPath)
 
