@@ -222,6 +222,24 @@ fun ExplorerScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshCurrentOnResume()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    var downloadFilter by remember { mutableStateOf(DownloadQuickFilter.ALL) }
+    val activePathForChips = state.activeTab?.currentPath.orEmpty()
+    LaunchedEffect(activePathForChips) {
+        if (!FolderOrderingHelper.isDownloadFolder(activePathForChips)) {
+            downloadFilter = DownloadQuickFilter.ALL
+        }
+    }
+
     var showCreateMenu by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showTabMenu by remember { mutableStateOf(false) }
@@ -2022,23 +2040,6 @@ private fun FilePaneBody(
 
                 if (viewMode == ViewMode.GRID) {
                     val scrollContext = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshCurrentOnResume()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    var downloadFilter by remember { mutableStateOf(DownloadQuickFilter.ALL) }
-    val activePathForChips = state.activeTab?.currentPath.orEmpty()
-    LaunchedEffect(activePathForChips) {
-        if (!FolderOrderingHelper.isDownloadFolder(activePathForChips)) {
-            downloadFilter = DownloadQuickFilter.ALL
-        }
-    }
                     val initialGridScroll = remember(panePath) { ScrollMemory.getListScroll(scrollContext, panePath) }
                     val gridState = rememberLazyGridState(
                         initialFirstVisibleItemIndex = initialGridScroll.index.coerceAtMost((items.size - 1).coerceAtLeast(0)),
