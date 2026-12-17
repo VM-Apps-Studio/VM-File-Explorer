@@ -22,7 +22,7 @@ data class AppUpdateInfo(
 object AppUpdateChecker {
     const val APP_KEY = "vm-file-explorer"
     const val VERSIONS_URL =
-        "https://raw.githubusercontent.com/VM-Apps-Studio/app-releases/main/versions.json"
+        "https://raw.githubusercontent.com/VM-Apps-Studio/vm-app-releases/main/versions.json"
 
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 15_000

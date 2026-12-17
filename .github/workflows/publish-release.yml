@@ -11,7 +11,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     env:
-      RELEASES_REPO: VM-Apps-Studio/app-releases
+      RELEASES_REPO: VM-Apps-Studio/vm-app-releases
       APP_KEY: vm-file-explorer
       GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
 
@@ -65,7 +65,7 @@ jobs:
           gradle assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.ver.outputs.apk }}"
 
-      - name: Publish APK to public app-releases repository
+      - name: Publish APK to public vm-app-releases repository
         if: steps.check-token.outputs.enabled == 'true'
         run: |
           TAG="${{ steps.ver.outputs.tag }}"
@@ -79,7 +79,7 @@ jobs:
               --notes "$NOTES"
           fi
 
-      - name: Update versions.json in app-releases
+      - name: Update versions.json in vm-app-releases
         if: steps.check-token.outputs.enabled == 'true'
         run: |
           export RELEASE_NOTES="$(git log -1 --pretty=%s | tr -d '\r')"

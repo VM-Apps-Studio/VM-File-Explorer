@@ -37,11 +37,11 @@
 
 
 ## In-App Updates (Hybrid Release Architecture)
-VM File Explorer includes a **user-triggered** `Check for Updates` dialog in the navigation drawer. It never silently auto-updates: it reads `versions.json` from the shared public `VM-Apps-Studio/app-releases` repository (no API rate limit and safe even if this source repository is later switched to Private), downloads the APK to `Download/` with progress, and launches the standard Android installer prompt.
+VM File Explorer includes a **user-triggered** `Check for Updates` dialog in the navigation drawer. It never silently auto-updates: it reads `versions.json` from the shared public `VM-Apps-Studio/vm-app-releases` repository (no API rate limit and safe even if this source repository is later switched to Private), downloads the APK to `Download/` with progress, and launches the standard Android installer prompt.
 
 One-time setup to activate automated release publishing:
-1. Create one public repository named `VM-Apps-Studio/app-releases` with an empty `versions.json` (`{}`).
-2. Create a Fine-grained GitHub Personal Access Token scoped **only** to `VM-Apps-Studio/app-releases` with **Contents: Read & Write**.
+1. Create one public repository named `VM-Apps-Studio/vm-app-releases` with an empty `versions.json` (`{}`).
+2. Create a Fine-grained GitHub Personal Access Token scoped **only** to `VM-Apps-Studio/vm-app-releases` with **Contents: Read & Write**.
 3. Save that token as a repository secret named `RELEASES_TOKEN` in this repository (and in any other VM Apps Studio repository).
 
 Once configured, `.github/workflows/publish-release.yml` automatically publishes `vm-file-explorer-v<version>.apk` and updates `versions.json` whenever `app/build.gradle.kts` changes on `main`.

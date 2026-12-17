@@ -15,7 +15,7 @@ class AppUpdateCheckerTest {
           "vm-file-explorer": {
             "versionCode": 81,
             "versionName": "2.33.0",
-            "apkUrl": "https://github.com/VM-Apps-Studio/app-releases/releases/download/vm-file-explorer-v2.33.0/vm-file-explorer-v2.33.0.apk",
+            "apkUrl": "https://github.com/VM-Apps-Studio/vm-app-releases/releases/download/vm-file-explorer-v2.33.0/vm-file-explorer-v2.33.0.apk",
             "notes": "Bug fixes\nand speed boost"
           },
           "other-app": {
