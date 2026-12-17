@@ -58,7 +58,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenuItem
 import com.vm.fileexplorer.core.ui.components.VmDropdownMenu
-import com.vm.fileexplorer.core.ui.components.VmSegmentedControl
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -260,18 +259,49 @@ fun ViewerScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = file.name.ifEmpty { stringResource(R.string.viewer_title) },
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false,
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
                         )
+                        val modeSubtitle = when (val c = content) {
+                            is ViewerContent.TextData -> when {
+                                c.isMarkdown -> {
+                                    val label = when {
+                                        isEditing -> stringResource(R.string.viewer_edit_mode)
+                                        showMdPreview -> stringResource(R.string.viewer_md_preview)
+                                        else -> stringResource(R.string.viewer_md_source)
+                                    }
+                                    "Markdown · $label"
+                                }
+                                c.isHtml -> {
+                                    val label = when {
+                                        isEditing -> stringResource(R.string.viewer_edit_mode)
+                                        showHtmlLive -> stringResource(R.string.viewer_html_live)
+                                        else -> stringResource(R.string.viewer_html_code)
+                                    }
+                                    "HTML · $label"
+                                }
+                                else -> null
+                            }
+                            else -> null
+                        }
                         if (hasUnsavedChanges) {
                             Text(
                                 text = stringResource(R.string.viewer_unsaved_badge),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.warning
+                                color = colors.warning,
+                                maxLines = 1
+                            )
+                        } else if (modeSubtitle != null) {
+                            Text(
+                                text = modeSubtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                                maxLines = 1
                             )
                         }
                     }
@@ -313,18 +343,25 @@ fun ViewerScreen(
                                         )
                                     }
                                 }
+                                val inReadOnlySource = !isEditing && ((c.isMarkdown && !showMdPreview) || (c.isHtml && !showHtmlLive))
+                                val showViewIcon = isEditing || inReadOnlySource
                                 IconButton(onClick = {
-                                    isEditing = !isEditing
-                                    if (isEditing) {
+                                    if (showViewIcon) {
+                                        isEditing = false
+                                        showFindBar = false
+                                        if (c.isMarkdown) showMdPreview = true
+                                        if (c.isHtml) showHtmlLive = true
+                                    } else {
+                                        isEditing = true
                                         showMdPreview = false
                                         showHtmlLive = false
                                         showFindBar = false
                                     }
                                 }) {
                                     Icon(
-                                        imageVector = if (isEditing) Icons.Outlined.Visibility else Icons.Outlined.Edit,
+                                        imageVector = if (showViewIcon) Icons.Outlined.Visibility else Icons.Outlined.Edit,
                                         contentDescription = stringResource(
-                                            if (isEditing) R.string.viewer_view_mode else R.string.viewer_edit_mode
+                                            if (showViewIcon) R.string.viewer_view_mode else R.string.viewer_edit_mode
                                         )
                                     )
                                 }
@@ -337,6 +374,29 @@ fun ViewerScreen(
                                     expanded = showViewerMenu,
                                     onDismissRequest = { showViewerMenu = false }
                                 ) {
+                                    if (!isEditing && (c.isMarkdown || c.isHtml)) {
+                                        val isRendered = (c.isMarkdown && showMdPreview) || (c.isHtml && showHtmlLive)
+                                        val menuLabel = if (isRendered) {
+                                            stringResource(if (c.isMarkdown) R.string.viewer_md_source else R.string.viewer_html_code)
+                                        } else {
+                                            stringResource(if (c.isMarkdown) R.string.viewer_md_preview else R.string.viewer_html_live)
+                                        }
+                                        DropdownMenuItem(
+                                            leadingIcon = {
+                                                Icon(
+                                                    if (isRendered) Icons.Outlined.Code else Icons.Outlined.Visibility,
+                                                    contentDescription = null
+                                                )
+                                            },
+                                            text = { Text(menuLabel) },
+                                            onClick = {
+                                                showFindBar = false
+                                                if (c.isMarkdown) showMdPreview = !isRendered
+                                                if (c.isHtml) showHtmlLive = !isRendered
+                                                showViewerMenu = false
+                                            }
+                                        )
+                                    }
                                     if (showingCode || isEditing) {
                                         DropdownMenuItem(
                                             leadingIcon = {
@@ -601,34 +661,6 @@ private fun TextEditorViewerContent(
                     modifier = Modifier.padding(horizontal = VmDimens.space4, vertical = VmDimens.space2)
                 )
             }
-        }
-
-        if (textData.isMarkdown && !isEditing) {
-            VmSegmentedControl(
-                options = listOf(true, false),
-                selectedOption = showMdPreview,
-                onOptionSelected = onToggleMdPreview,
-                labelProvider = { isPreview ->
-                    stringResource(if (isPreview) R.string.viewer_md_preview else R.string.viewer_md_source)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = VmDimens.space3, vertical = VmDimens.space1)
-            )
-        }
-
-        if (textData.isHtml && !isEditing) {
-            VmSegmentedControl(
-                options = listOf(true, false),
-                selectedOption = showHtmlLive,
-                onOptionSelected = onToggleHtmlLive,
-                labelProvider = { isLive ->
-                    stringResource(if (isLive) R.string.viewer_html_live else R.string.viewer_html_code)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = VmDimens.space3, vertical = VmDimens.space1)
-            )
         }
 
         if (showFindBar && !isEditing) {
