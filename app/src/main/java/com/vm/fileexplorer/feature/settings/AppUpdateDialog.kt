@@ -204,7 +204,7 @@ fun AppUpdateDialog(
                                 )) {
                                     is AppResult.Success -> {
                                         onDismiss()
-                                        FileShareHelper.installApk(context, res.data)
+                                        FileShareHelper.installApk(context, res.data.absolutePath)
                                     }
                                     is AppResult.Failure -> {
                                         uiState = UpdateDialogState.Error(res.detail)
