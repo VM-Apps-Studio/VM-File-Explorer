@@ -101,17 +101,81 @@ class LocalFileDataSource(private val context: Context) {
         }
     }
 
+    fun listDirectoryStream(
+        path: String,
+        showHidden: Boolean,
+        sortField: SortField,
+        sortOrder: SortOrder,
+        batchSize: Int = 40
+    ): Flow<AppResult<List<FileItem>>> = flow {
+        try {
+            val dir = File(path)
+            if (!dir.exists()) {
+                emit(AppResult.Failure(ErrorReason.NOT_FOUND, path))
+                return@flow
+            }
+            if (!dir.canRead()) {
+                emit(AppResult.Failure(ErrorReason.PERMISSION_DENIED, path))
+                return@flow
+            }
+            val raw = dir.listFiles()
+            if (raw == null) {
+                emit(AppResult.Failure(ErrorReason.PERMISSION_DENIED, path))
+                return@flow
+            }
+            val visible = raw.filter { showHidden || !it.isHidden }
+            if (visible.size <= 80) {
+                val items = visible
+                    .map { it.toFileItem() }
+                    .sortedWith(buildComparator(sortField, sortOrder))
+                emit(AppResult.Success(items))
+                return@flow
+            }
+            val comparator = buildComparator(sortField, sortOrder)
+            val collected = ArrayList<FileItem>(visible.size)
+            var lastEmitted = 0
+            for (f in visible) {
+                kotlin.coroutines.coroutineContext.ensureActive()
+                collected.add(f.toFileItem())
+                if (collected.size - lastEmitted >= batchSize) {
+                    lastEmitted = collected.size
+                    emit(AppResult.Success(collected.sortedWith(comparator)))
+                }
+            }
+            if (collected.size != lastEmitted || collected.isEmpty()) {
+                emit(AppResult.Success(collected.sortedWith(comparator)))
+            }
+        } catch (se: SecurityException) {
+            AppLogger.w("LocalFileDataSource", "Permission denied listing $path", se)
+            emit(AppResult.Failure(ErrorReason.PERMISSION_DENIED, se.message))
+        } catch (e: Exception) {
+            AppLogger.e("LocalFileDataSource", "Error listing $path", e)
+            emit(AppResult.Failure(ErrorReason.IO_ERROR, e.message))
+        }
+    }.flowOn(Dispatchers.IO)
+
     fun listQuickFilterStream(
         rootPath: String,
         filter: QuickFilter,
         showHidden: Boolean,
-        maxResults: Int = 300,
+        maxResults: Int = 1500,
         batchSize: Int = 18
     ): Flow<List<FileItem>> = flow {
-        // Fast path: instant Android MediaStore SQLite index (~20-50ms)
-        val indexed = MediaStoreQueryHelper.queryQuickFilter(context, filter, showHidden, maxResults)
-        if (!indexed.isNullOrEmpty()) {
-            emit(indexed)
+        // Fast path: progressive Android MediaStore SQLite index (first batch ~15-30ms)
+        var emittedIndexed = false
+        MediaStoreQueryHelper.queryQuickFilterStream(
+            context = context,
+            filter = filter,
+            showHidden = showHidden,
+            maxResults = maxResults,
+            batchSize = 30
+        ).collect { batch ->
+            if (batch.isNotEmpty()) {
+                emittedIndexed = true
+                emit(batch)
+            }
+        }
+        if (emittedIndexed) {
             return@flow
         }
 
@@ -164,7 +228,7 @@ class LocalFileDataSource(private val context: Context) {
         rootPath: String,
         filter: QuickFilter,
         showHidden: Boolean,
-        maxResults: Int = 300
+        maxResults: Int = 1500
     ): AppResult<List<FileItem>> = withContext(Dispatchers.IO) {
         val indexed = MediaStoreQueryHelper.queryQuickFilter(context, filter, showHidden, maxResults)
         if (!indexed.isNullOrEmpty()) {

@@ -48,6 +48,14 @@ class FileRepository(
     fun listQuickFilterStream(filter: QuickFilter, showHidden: Boolean): Flow<List<FileItem>> =
         localDataSource.listQuickFilterStream(getPrimaryRootPath(), filter, showHidden)
 
+    fun listDirectoryStream(
+        path: String,
+        showHidden: Boolean,
+        sortField: SortField,
+        sortOrder: SortOrder
+    ): Flow<AppResult<List<FileItem>>> =
+        localDataSource.listDirectoryStream(path, showHidden, sortField, sortOrder)
+
     suspend fun listDirectory(
         path: String,
         showHidden: Boolean,

@@ -266,10 +266,30 @@ class ExplorerViewModel(
                 return@launch
             }
             val archivePass = ZipEngine.parseVirtualPath(tab.currentPath)?.first?.let { state.archivePasswords[it] }
-            val result = if (state.isSearchActive && (state.searchQuery.isNotBlank() || state.searchFilter.isActive) &&
+            val isSearchMode = state.isSearchActive && (state.searchQuery.isNotBlank() || state.searchFilter.isActive) &&
                 !ZipEngine.isVirtualZipPath(tab.currentPath) &&
                 QuickFilter.fromVirtualPath(tab.currentPath) == null
-            ) {
+
+            if (!isSearchMode && !ZipEngine.isVirtualZipPath(tab.currentPath) && !isVirtualLocation(tab.currentPath)) {
+                fileRepository.listDirectoryStream(
+                    path = tab.currentPath,
+                    showHidden = state.showHidden,
+                    sortField = state.sortField,
+                    sortOrder = state.sortOrder
+                ).collect { batchResult ->
+                    val batchUi = when (batchResult) {
+                        is AppResult.Success -> {
+                            val ordered = applyOrdering(tab.currentPath, batchResult.data)
+                            if (ordered.isEmpty()) UiState.Empty else UiState.Success(ordered)
+                        }
+                        is AppResult.Failure -> UiState.Error(batchResult.reason, batchResult.detail)
+                    }
+                    _uiState.update { it.copy(filesState = batchUi) }
+                }
+                return@launch
+            }
+
+            val result = if (isSearchMode) {
                 fileRepository.searchFiles(tab.currentPath, state.searchQuery, state.showHidden, state.searchFilter)
             } else {
                 fileRepository.listDirectory(
@@ -313,6 +333,38 @@ class ExplorerViewModel(
                 it.copy(
                     secondaryFilesState = if (silent && it.secondaryFilesState is UiState.Success) it.secondaryFilesState else UiState.Loading
                 )
+            }
+            val secondaryFilter = QuickFilter.fromVirtualPath(path)
+            if (secondaryFilter != null) {
+                var emittedAny = false
+                fileRepository.listQuickFilterStream(secondaryFilter, state.showHidden).collect { batch ->
+                    if (batch.isNotEmpty()) {
+                        emittedAny = true
+                        _uiState.update { it.copy(secondaryFilesState = UiState.Success(batch)) }
+                    }
+                }
+                if (!emittedAny) {
+                    _uiState.update { it.copy(secondaryFilesState = UiState.Empty) }
+                }
+                return@launch
+            }
+            if (!ZipEngine.isVirtualZipPath(path) && !isVirtualLocation(path)) {
+                fileRepository.listDirectoryStream(
+                    path = path,
+                    showHidden = state.showHidden,
+                    sortField = state.sortField,
+                    sortOrder = state.sortOrder
+                ).collect { batchResult ->
+                    val batchUi = when (batchResult) {
+                        is AppResult.Success -> {
+                            val ordered = applyOrdering(path, batchResult.data)
+                            if (ordered.isEmpty()) UiState.Empty else UiState.Success(ordered)
+                        }
+                        is AppResult.Failure -> UiState.Error(batchResult.reason, batchResult.detail)
+                    }
+                    _uiState.update { it.copy(secondaryFilesState = batchUi) }
+                }
+                return@launch
             }
             val result = fileRepository.listDirectory(
                 path = path,
