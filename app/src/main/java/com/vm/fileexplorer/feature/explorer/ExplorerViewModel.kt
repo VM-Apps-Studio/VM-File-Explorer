@@ -226,7 +226,7 @@ class ExplorerViewModel(
                                 ColorItemTypeFilter.FOLDERS -> f.isDirectory
                                 ColorItemTypeFilter.FILES -> !f.isDirectory
                             }
-                            if (typeOk) f.toFileItem() else null
+                            if (typeOk) f.toFileItem(includeChildCount = false) else null
                         }
                         .sortedWith(compareByDescending<FileItem> { it.isDirectory }.thenBy { it.name.lowercase() })
                         .toList()

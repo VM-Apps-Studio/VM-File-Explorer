@@ -124,9 +124,10 @@ class LocalFileDataSource(private val context: Context) {
                 return@flow
             }
             val visible = raw.filter { showHidden || !it.isHidden }
+            val includeCounts = visible.size <= 40
             if (visible.size <= 80) {
                 val items = visible
-                    .map { it.toFileItem() }
+                    .map { it.toFileItem(includeChildCount = includeCounts) }
                     .sortedWith(buildComparator(sortField, sortOrder))
                 emit(AppResult.Success(items))
                 return@flow
@@ -136,7 +137,7 @@ class LocalFileDataSource(private val context: Context) {
             var lastEmitted = 0
             for (f in visible) {
                 kotlin.coroutines.coroutineContext.ensureActive()
-                collected.add(f.toFileItem())
+                collected.add(f.toFileItem(includeChildCount = false))
                 if (collected.size - lastEmitted >= batchSize) {
                     lastEmitted = collected.size
                     emit(AppResult.Success(collected.sortedWith(comparator)))
@@ -200,7 +201,7 @@ class LocalFileDataSource(private val context: Context) {
                 if (child.isDirectory) {
                     queue.addLast(child)
                 } else {
-                    val item = child.toFileItem()
+                    val item = child.toFileItem(includeChildCount = false)
                     val matches = when (filter) {
                         QuickFilter.RECENT -> item.lastModifiedMs >= sevenDaysAgoMs
                         QuickFilter.IMAGE -> item.category == FileCategory.IMAGE
@@ -254,7 +255,7 @@ class LocalFileDataSource(private val context: Context) {
                     if (child.isDirectory) {
                         queue.addLast(child)
                     } else {
-                        val item = child.toFileItem()
+                        val item = child.toFileItem(includeChildCount = false)
                         val matches = when (filter) {
                             QuickFilter.RECENT -> item.lastModifiedMs >= sevenDaysAgoMs
                             QuickFilter.IMAGE -> item.category == FileCategory.IMAGE

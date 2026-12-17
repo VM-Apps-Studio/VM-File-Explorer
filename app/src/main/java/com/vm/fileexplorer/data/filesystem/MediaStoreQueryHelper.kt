@@ -1,6 +1,7 @@
 package com.vm.fileexplorer.data.filesystem
 
 import android.content.Context
+import android.os.Build
 import android.provider.MediaStore
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource.Companion.detectCategory
 import kotlinx.coroutines.Dispatchers
@@ -10,11 +11,11 @@ import kotlinx.coroutines.flow.flowOn
 import java.util.Locale
 
 /**
- * Zero-syscall SQLite-backed MediaStore query helper for all QuickFilter categories
+ * Ultra-fast zero-syscall SQLite MediaStore query helper for all QuickFilter categories
  * (Recent, Images, Video, Audio, Documents, APKs, Archives) and instant global search.
  *
- * Reads name, size, and lastModified directly from cursor columns without per-row
- * File.exists() / stat() syscalls, delivering first batch in ~10-25ms.
+ * Avoids slow multi-way `LOWER(_data) LIKE` full-table scans on `MediaStore.Files`
+ * by filtering on indexed integer `MEDIA_TYPE` in SQLite and matching extensions in memory.
  */
 object MediaStoreQueryHelper {
 
@@ -27,11 +28,23 @@ object MediaStoreQueryHelper {
         "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "tgz", "tbz2", "iso"
     )
 
+    private const val MAX_CURSOR_ROWS_TO_SCAN = 12_000
+
     private data class QuerySpec(
         val uri: android.net.Uri,
         val selection: String?,
         val selectionArgs: Array<String>?
     )
+
+    private fun nonMediaSelection(): String {
+        val noneType = MediaStore.Files.FileColumns.MEDIA_TYPE_NONE
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val docType = MediaStore.Files.FileColumns.MEDIA_TYPE_DOCUMENT
+            "${MediaStore.MediaColumns.SIZE} > 0 AND (${MediaStore.Files.FileColumns.MEDIA_TYPE} = $noneType OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = $docType)"
+        } else {
+            "${MediaStore.MediaColumns.SIZE} > 0 AND ${MediaStore.Files.FileColumns.MEDIA_TYPE} = $noneType"
+        }
+    }
 
     private fun resolveQuerySpec(filter: QuickFilter): QuerySpec {
         val uri = when (filter) {
@@ -54,27 +67,11 @@ object MediaStoreQueryHelper {
                 selection = "${MediaStore.MediaColumns.SIZE} > 0",
                 selectionArgs = null
             )
-            QuickFilter.DOCUMENT -> {
-                val likeClause = DOCUMENT_EXTS.joinToString(" OR ") { "LOWER(${MediaStore.MediaColumns.DATA}) LIKE ?" }
-                QuerySpec(
-                    uri = uri,
-                    selection = "${MediaStore.MediaColumns.SIZE} > 0 AND ($likeClause)",
-                    selectionArgs = DOCUMENT_EXTS.map { "%.$it" }.toTypedArray()
-                )
-            }
-            QuickFilter.APK -> QuerySpec(
+            QuickFilter.DOCUMENT, QuickFilter.APK, QuickFilter.ARCHIVE -> QuerySpec(
                 uri = uri,
-                selection = "${MediaStore.MediaColumns.SIZE} > 0 AND LOWER(${MediaStore.MediaColumns.DATA}) LIKE ?",
-                selectionArgs = arrayOf("%.apk")
+                selection = nonMediaSelection(),
+                selectionArgs = null
             )
-            QuickFilter.ARCHIVE -> {
-                val likeClause = ARCHIVE_EXTS.joinToString(" OR ") { "LOWER(${MediaStore.MediaColumns.DATA}) LIKE ?" }
-                QuerySpec(
-                    uri = uri,
-                    selection = "${MediaStore.MediaColumns.SIZE} > 0 AND ($likeClause)",
-                    selectionArgs = ARCHIVE_EXTS.map { "%.$it" }.toTypedArray()
-                )
-            }
         }
     }
 
@@ -101,12 +98,26 @@ object MediaStoreQueryHelper {
         )
     }
 
+    private fun matchesExtension(filter: QuickFilter, ext: String): Boolean = when (filter) {
+        QuickFilter.DOCUMENT -> ext in DOCUMENT_EXTS
+        QuickFilter.APK -> ext == "apk"
+        QuickFilter.ARCHIVE -> ext in ARCHIVE_EXTS
+        else -> true
+    }
+
+    private fun extractExtensionFast(path: String): String {
+        val slash = path.lastIndexOf('/')
+        val dot = path.lastIndexOf('.')
+        if (dot <= slash || dot >= path.length - 1) return ""
+        return path.substring(dot + 1).lowercase(Locale.ROOT)
+    }
+
     fun queryQuickFilterStream(
         context: Context,
         filter: QuickFilter,
         showHidden: Boolean,
         maxResults: Int = 1500,
-        batchSize: Int = 30
+        batchSize: Int = 20
     ): Flow<List<FileItem>> = flow {
         val spec = resolveQuerySpec(filter)
         val projection = arrayOf(
@@ -117,6 +128,7 @@ object MediaStoreQueryHelper {
         val sortOrder = "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
         val results = ArrayList<FileItem>(minOf(maxResults, 128))
         var lastEmitted = 0
+        var scannedRows = 0
 
         runCatching {
             context.contentResolver.query(
@@ -131,20 +143,19 @@ object MediaStoreQueryHelper {
                 val dateCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
                 if (dataCol < 0) return@use
 
-                while (cursor.moveToNext() && results.size < maxResults) {
+                while (cursor.moveToNext() && results.size < maxResults && scannedRows < MAX_CURSOR_ROWS_TO_SCAN) {
+                    scannedRows++
                     val path = cursor.getString(dataCol) ?: continue
                     if (path.contains("/.VM_Trash") || path.contains("/Android/data/")) continue
+
+                    // Fast extension rejection before allocating FileItem
+                    val ext = extractExtensionFast(path)
+                    if (!matchesExtension(filter, ext)) continue
+
                     val sizeBytes = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
                     val dateSec = if (dateCol >= 0) cursor.getLong(dateCol) else 0L
                     val item = buildFileItemFromCursor(path, sizeBytes, dateSec)
                     if (!showHidden && item.isHidden) continue
-
-                    when (filter) {
-                        QuickFilter.DOCUMENT -> if (item.extension !in DOCUMENT_EXTS) continue
-                        QuickFilter.APK -> if (item.extension != "apk") continue
-                        QuickFilter.ARCHIVE -> if (item.extension !in ARCHIVE_EXTS) continue
-                        else -> Unit
-                    }
 
                     results.add(item)
                     if (results.size - lastEmitted >= batchSize) {
@@ -174,6 +185,7 @@ object MediaStoreQueryHelper {
         )
         val sortOrder = "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
         val results = ArrayList<FileItem>(minOf(maxResults, 128))
+        var scannedRows = 0
 
         return runCatching {
             context.contentResolver.query(
@@ -188,20 +200,19 @@ object MediaStoreQueryHelper {
                 val dateCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
                 if (dataCol < 0) return@runCatching null
 
-                while (cursor.moveToNext() && results.size < maxResults) {
+                while (cursor.moveToNext() && results.size < maxResults && scannedRows < MAX_CURSOR_ROWS_TO_SCAN) {
+                    scannedRows++
                     val path = cursor.getString(dataCol) ?: continue
                     if (path.contains("/.VM_Trash") || path.contains("/Android/data/")) continue
+
+                    val ext = extractExtensionFast(path)
+                    if (!matchesExtension(filter, ext)) continue
+
                     val sizeBytes = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
                     val dateSec = if (dateCol >= 0) cursor.getLong(dateCol) else 0L
                     val item = buildFileItemFromCursor(path, sizeBytes, dateSec)
                     if (!showHidden && item.isHidden) continue
 
-                    when (filter) {
-                        QuickFilter.DOCUMENT -> if (item.extension !in DOCUMENT_EXTS) continue
-                        QuickFilter.APK -> if (item.extension != "apk") continue
-                        QuickFilter.ARCHIVE -> if (item.extension !in ARCHIVE_EXTS) continue
-                        else -> Unit
-                    }
                     results.add(item)
                 }
             }
@@ -227,11 +238,13 @@ object MediaStoreQueryHelper {
             MediaStore.MediaColumns.DATE_MODIFIED
         )
         val normalizedRoot = rootPath.trimEnd('/') + "/"
-        val selection = "${MediaStore.MediaColumns.SIZE} > 0 AND LOWER(${MediaStore.MediaColumns.DATA}) LIKE ?"
+        // SQLite LIKE is ASCII case-insensitive; avoids LOWER() full-column allocation
+        val selection = "${MediaStore.MediaColumns.SIZE} > 0 AND ${MediaStore.MediaColumns.DATA} LIKE ?"
         val selectionArgs = arrayOf("%$trimmed%")
         val sortOrder = "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
         val results = ArrayList<FileItem>(minOf(maxResults, 64))
         var lastEmitted = 0
+        var scannedRows = 0
 
         runCatching {
             context.contentResolver.query(uri, projection, selection, selectionArgs, sortOrder)?.use { cursor ->
@@ -240,7 +253,8 @@ object MediaStoreQueryHelper {
                 val dateCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
                 if (dataCol < 0) return@use
 
-                while (cursor.moveToNext() && results.size < maxResults) {
+                while (cursor.moveToNext() && results.size < maxResults && scannedRows < MAX_CURSOR_ROWS_TO_SCAN) {
+                    scannedRows++
                     val path = cursor.getString(dataCol) ?: continue
                     if (!path.startsWith(normalizedRoot)) continue
                     if (path.contains("/.VM_Trash") || path.contains("/Android/data/")) continue
