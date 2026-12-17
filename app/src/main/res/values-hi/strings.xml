@@ -524,7 +524,7 @@
 • सेव किए गए FTP सर्वर: सर्वर का नाम डालकर Save दबाएं — अगली बार 1-टैप में जुड़ जाएंगे। पासवर्ड सेव करने के लिए Remember password स्विच चालू कर सकते हैं।
 • Wi-Fi शेयर: एक ही Wi-Fi पर किसी भी फ़ोन या PC के ब्राउज़र से फ़ाइलें भेजें और लें।</string>
     <string name="guide_tools_title">इनबिल्ट व्यूअर और टूल्स</string>
-    <string name="guide_tools_body">• व्यूअर: टेक्स्ट/कोड एडिटर (एडिट + सेव), Markdown प्रीव्यू/सोर्स, इमेज व्यूअर, PDF रेंडरर, ऑडियो/वीडियो प्लेयर और APK इंस्पेक्टर (सीधे इंस्टॉल के साथ)।
+    <string name="guide_tools_body">• व्यूअर: टेक्स्ट/कोड एडिटर (एडिट + सेव), Markdown प्रीव्यू/सोर्स (हर कोड बॉक्स पर फिक्स 1-टैप कॉपी बटन सहित), HTML लाइव/कोड व्यूअर (JavaScript और काम करने वाले Copy बटन सहित), इमेज व्यूअर, PDF रेंडरर, ऑडियो/वीडियो प्लेयर और APK इंस्पेक्टर (सीधे इंस्टॉल के साथ)।
 • टूल्स: Storage Analyzer, Duplicate Finder (साइज़ + SHA-256) और Apps Manager।
 • सिस्टम पिकर: दूसरे ऐप से सीधे Downloads (VM) की हाल की फ़ाइलें चुनी जा सकती हैं।</string>
     <string name="guide_appearance_title">थीम, भाषा और ऐप लॉक</string>
@@ -541,4 +541,8 @@
     <string name="update_download_install_action">डाउनलोड और इंस्टॉल करें</string>
     <string name="update_channel_not_ready_msg">पब्लिक रिलीज़ चैनल अभी सेट नहीं हुआ है। vm-app-releases पर पब्लिश होते ही अपडेट यहाँ दिखने लगेंगे।</string>
     <string name="update_error_msg">अपडेट जांचने में समस्या आई: %1$s</string>
+    <string name="viewer_html_live">लाइव</string>
+    <string name="viewer_html_code">कोड</string>
+    <string name="viewer_code_copy">कॉपी</string>
+    <string name="viewer_code_copied">कॉपी हुआ!</string>
 </resources>

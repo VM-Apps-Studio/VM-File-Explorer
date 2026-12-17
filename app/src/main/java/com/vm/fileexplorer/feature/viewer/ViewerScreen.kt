@@ -1,5 +1,13 @@
 package com.vm.fileexplorer.feature.viewer
 
+import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.ui.viewinterop.AndroidView
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -111,6 +119,7 @@ private sealed interface ViewerContent {
         val text: String,
         val truncated: Boolean,
         val isMarkdown: Boolean,
+        val isHtml: Boolean = false,
         val canEdit: Boolean
     ) : ViewerContent
     data class ImageData(val bitmap: ImageBitmap) : ViewerContent
@@ -152,6 +161,7 @@ fun ViewerScreen(
     var isEditing by remember(filePath) { mutableStateOf(false) }
     var hasUnsavedChanges by remember(filePath) { mutableStateOf(false) }
     var showMdPreview by remember(filePath) { mutableStateOf(true) }
+    var showHtmlLive by remember(filePath) { mutableStateOf(true) }
     var wordWrap by remember(filePath) { mutableStateOf(true) }
     var showFindBar by remember(filePath) { mutableStateOf(false) }
     var findQuery by remember(filePath) { mutableStateOf("") }
@@ -216,11 +226,13 @@ fun ViewerScreen(
                         val bytes = file.inputStream().use { it.readNBytes(maxBytes) }
                         val decoded = bytes.decodeToString()
                         val isMd = ext == "md" || ext == "markdown"
+                        val isHtml = ext == "html" || ext == "htm"
                         editedText = decoded
                         ViewerContent.TextData(
                             text = decoded,
                             truncated = truncated,
                             isMarkdown = isMd,
+                            isHtml = isHtml,
                             canEdit = !truncated && file.canWrite()
                         )
                     }
@@ -273,7 +285,17 @@ fun ViewerScreen(
                                     )
                                 }
                             }
-                            if (!isEditing && (!c.isMarkdown || !showMdPreview)) {
+                            if (c.isHtml && !isEditing) {
+                                IconButton(onClick = { showHtmlLive = !showHtmlLive }) {
+                                    Icon(
+                                        imageVector = if (showHtmlLive) Icons.Outlined.Code else Icons.Outlined.Visibility,
+                                        contentDescription = stringResource(
+                                            if (showHtmlLive) R.string.viewer_html_code else R.string.viewer_html_live
+                                        )
+                                    )
+                                }
+                            }
+                            if (!isEditing && (!c.isMarkdown || !showMdPreview) && (!c.isHtml || !showHtmlLive)) {
                                 IconButton(onClick = { showFindBar = !showFindBar }) {
                                     Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.viewer_find_placeholder))
                                 }
@@ -312,6 +334,7 @@ fun ViewerScreen(
                                     isEditing = !isEditing
                                     if (isEditing) {
                                         showMdPreview = false
+                                        showHtmlLive = false
                                         showFindBar = false
                                     }
                                 }) {
@@ -489,9 +512,11 @@ fun ViewerScreen(
                 is ViewerContent.TextData -> {
                     TextEditorViewerContent(
                         textData = c,
+                        baseFile = file,
                         editedText = editedText,
                         isEditing = isEditing,
                         showMdPreview = showMdPreview,
+                        showHtmlLive = showHtmlLive,
                         wordWrap = wordWrap,
                         showFindBar = showFindBar,
                         findQuery = findQuery,
@@ -504,7 +529,8 @@ fun ViewerScreen(
                             editedText = it
                             hasUnsavedChanges = (it != c.text)
                         },
-                        onToggleMdPreview = { showMdPreview = it }
+                        onToggleMdPreview = { showMdPreview = it },
+                        onToggleHtmlLive = { showHtmlLive = it }
                     )
                 }
             }
@@ -515,16 +541,19 @@ fun ViewerScreen(
 @Composable
 private fun TextEditorViewerContent(
     textData: ViewerContent.TextData,
+    baseFile: File,
     editedText: String,
     isEditing: Boolean,
     showMdPreview: Boolean,
+    showHtmlLive: Boolean,
     wordWrap: Boolean,
     showFindBar: Boolean,
     findQuery: String,
     onFindQueryChange: (String) -> Unit,
     onCloseFind: () -> Unit,
     onTextChange: (String) -> Unit,
-    onToggleMdPreview: (Boolean) -> Unit
+    onToggleMdPreview: (Boolean) -> Unit,
+    onToggleHtmlLive: (Boolean) -> Unit
 ) {
     val colors = LocalVmColors.current
     Column(modifier = Modifier.fillMaxSize()) {
@@ -546,6 +575,20 @@ private fun TextEditorViewerContent(
                 onOptionSelected = onToggleMdPreview,
                 labelProvider = { isPreview ->
                     stringResource(if (isPreview) R.string.viewer_md_preview else R.string.viewer_md_source)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = VmDimens.space3, vertical = VmDimens.space1)
+            )
+        }
+
+        if (textData.isHtml && !isEditing) {
+            VmSegmentedControl(
+                options = listOf(true, false),
+                selectedOption = showHtmlLive,
+                onOptionSelected = onToggleHtmlLive,
+                labelProvider = { isLive ->
+                    stringResource(if (isLive) R.string.viewer_html_live else R.string.viewer_html_code)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -591,7 +634,13 @@ private fun TextEditorViewerContent(
             HorizontalDivider(color = colors.outline)
         }
 
-        if (textData.isMarkdown && showMdPreview && !isEditing) {
+        if (textData.isHtml && showHtmlLive && !isEditing) {
+            HtmlLiveWebView(
+                html = editedText,
+                baseFile = baseFile,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (textData.isMarkdown && showMdPreview && !isEditing) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -968,3 +1017,82 @@ private fun loadApkInfo(context: android.content.Context, file: File): ViewerCon
         icon = iconBitmap
     )
 }.getOrNull()
+
+
+private class VmHtmlClipboardBridge(private val context: Context) {
+    @JavascriptInterface
+    fun copyText(text: String) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        cm.setPrimaryClip(ClipData.newPlainText("code", text))
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun HtmlLiveWebView(
+    html: String,
+    baseFile: File,
+    modifier: Modifier = Modifier
+) {
+    val baseUrl = remember(baseFile.absolutePath) {
+        val parent = baseFile.parentFile
+        if (parent != null) "file://${parent.absolutePath}/" else "file:///"
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            WebView(ctx).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.allowFileAccess = true
+                settings.allowContentAccess = true
+                settings.builtInZoomControls = true
+                settings.displayZoomControls = false
+                settings.loadWithOverviewMode = true
+                settings.useWideViewPort = true
+                settings.setSupportMultipleWindows(false)
+                addJavascriptInterface(VmHtmlClipboardBridge(ctx.applicationContext), "VmBridge")
+                webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        // Patch navigator.clipboard.writeText so HTML Copy buttons work inside WebView
+                        view?.evaluateJavascript(
+                            """
+                            (function() {
+                              if (window.VmBridge) {
+                                var poly = function(txt) {
+                                  window.VmBridge.copyText(String(txt || ''));
+                                  return Promise.resolve();
+                                };
+                                try {
+                                  if (navigator.clipboard && navigator.clipboard.writeText) {
+                                    navigator.clipboard.writeText = poly;
+                                  } else {
+                                    Object.defineProperty(navigator, 'clipboard', {
+                                      value: { writeText: poly },
+                                      configurable: true
+                                    });
+                                  }
+                                } catch (e) {
+                                  window.vmCopy = poly;
+                                }
+                              }
+                            })();
+                            """.trimIndent(),
+                            null
+                        )
+                    }
+                }
+                tag = html
+                loadDataWithBaseURL(baseUrl, html, "text/html", "UTF-8", null)
+            }
+        },
+        update = { webView ->
+            if (webView.tag != html) {
+                webView.tag = html
+                webView.loadDataWithBaseURL(baseUrl, html, "text/html", "UTF-8", null)
+            }
+        }
+    )
+}

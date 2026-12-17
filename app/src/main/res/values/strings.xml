@@ -524,7 +524,7 @@
 • Saved FTP Servers: Enter a server name and tap Save for 1-tap connect later. Use the Remember password toggle if you want the app to save the password.
 • Wi-Fi Share: Starts a local server so any phone or PC on the same Wi-Fi can upload and download files via a browser.</string>
     <string name="guide_tools_title">Viewers &amp; Built-In Tools</string>
-    <string name="guide_tools_body">• Built-in Viewers: Text/code editor (edit + save), Markdown preview/source toggle, Image viewer, PDF renderer, Audio/Video player, and APK Inspector with direct Install support.
+    <string name="guide_tools_body">• Built-in Viewers: Text/code editor (edit + save), Markdown preview/source toggle (with fixed 1-tap Copy button on every code block), HTML Live/Code viewer (with working JavaScript &amp; Copy buttons), Image viewer, PDF renderer, Audio/Video player, and APK Inspector with direct Install support.
 • Tools: Storage Analyzer, Duplicate Finder (size + SHA-256), and Apps Manager.
 • System Picker: Other apps can pick recent files directly from the Downloads (VM) root.</string>
     <string name="guide_appearance_title">Appearance, Language &amp; App Lock</string>
@@ -541,4 +541,8 @@
     <string name="update_download_install_action">Download &amp; Install</string>
     <string name="update_channel_not_ready_msg">Public release channel is not set up yet. Once published to vm-app-releases, updates will appear here.</string>
     <string name="update_error_msg">Could not check for updates: %1$s</string>
+    <string name="viewer_html_live">Live</string>
+    <string name="viewer_html_code">Code</string>
+    <string name="viewer_code_copy">Copy</string>
+    <string name="viewer_code_copied">Copied!</string>
 </resources>

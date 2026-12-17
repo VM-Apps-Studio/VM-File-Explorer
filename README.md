@@ -2,7 +2,7 @@
 
 **VM File Explorer** is an offline-first Android file manager built with Kotlin, Jetpack Compose, and Material 3. It pairs multi-tab and dual-pane power-user features with **Modern Android UI Engine 2.0** (borderless tonal surfaces, soft pill controls, and clean typography). The app supports both English and Hindi inside the UI, while this repository documentation stays in English.
 
-## Current Features (v2.32.0)
+## Current Features (v2.33.0)
 - **Dual-Pane, Multi-Tab & Virtual Groups:** Open, switch, and close multiple directory tabs, toggle side-by-side split view, organize selected items into color-coded Virtual Groups (expand, rename, recolor, add items, ungroup, or delete), and apply color tags with type filters (`All`, `Folders`, `Files`).
 - **Direct 1-Tap Paste & Hidden Gestures:**
   - Tapping the top-bar **Paste** icon pastes or moves immediately with a brief confirmation notice (no interrupting popup).
@@ -23,7 +23,7 @@
 - **Recycle Bin (Trash) & Safe File Operations:** Atomic temp-file copy with `fd.sync()` and size verification before removing sources during Move/Replace/Merge. Every permanent delete action (Explorer, Trash, Vault, Duplicates, FTP) requires explicit confirmation.
 - **Virtual Archive Browsing (`ZipEngine`):** Browse, add, remove, create, and extract `.zip` (with AES/ZipCrypto password support via `zip4j`), plus read/extract `.tar`, `.tar.gz`, and `.tgz` (via `commons-compress`), with Zip Slip protection.
 - **Batch Rename & Properties Hash:** Regex find/replace, prefix/suffix, numbering, case conversion, and `{date}`/`{time}` tokens with live preview; Properties dialog with MD5, SHA-1, and SHA-256 computation, 1-tap copy, and hash comparison.
-- **Built-in Viewers, Tools & SAF Provider:** Text/code editor (edit + save), Markdown preview/source toggle, Image viewer, PDF renderer (`PdfRenderer`), Audio/Video player, APK Inspector with direct install (`REQUEST_INSTALL_PACKAGES`), Storage Analyzer, Duplicate Finder (size + SHA-256), Apps Manager, and `VmDocumentsProvider` with a **Downloads (VM)** root.
+- **Built-in Viewers, Tools & SAF Provider:** Text/code editor (edit + save), Markdown preview/source toggle (with a fixed 1-tap Copy button header on every code block), interactive HTML Live/Code viewer (`WebView` with clipboard bridge so in-page Copy buttons work), Image viewer, PDF renderer (`PdfRenderer`), Audio/Video player, APK Inspector with direct install (`REQUEST_INSTALL_PACKAGES`), Storage Analyzer, Duplicate Finder (size + SHA-256), Apps Manager, and `VmDocumentsProvider` with a **Downloads (VM)** root.
 - **Appearance, Clock Format & Security:** System / Light / Dark / AMOLED Pure Black themes, 6 accent colors, Text Size (`Small / Default / Large`), **12-hour (AM/PM) / 24-hour** clock format switch (12H default), App Lock + Privacy PIN, and instant in-app language switching.
 
 ## Tech Stack
