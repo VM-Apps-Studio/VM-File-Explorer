@@ -559,4 +559,12 @@
     <string name="download_filter_images">इमेज</string>
     <string name="download_filter_docs">डॉक्स</string>
     <string name="viewer_readonly_badge">केवल पढ़ने योग्य</string>
+    <string name="audio_notif_channel">ऑडियो प्लेबैक</string>
+    <string name="player_prev">पिछला</string>
+    <string name="player_next">अगला</string>
+    <string name="player_repeat_auto">ऑटो-नेक्स्ट</string>
+    <string name="player_repeat_all">सभी दोहराएँ</string>
+    <string name="player_repeat_one">एक दोहराएँ</string>
+    <string name="player_focus_lock_on">अन्य ऐप्स अनदेखे: चालू</string>
+    <string name="player_focus_lock_off">अन्य ऐप्स पर रुकें</string>
 </resources>

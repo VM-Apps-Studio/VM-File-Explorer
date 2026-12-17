@@ -160,6 +160,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.snapshotFlow
 import com.vm.fileexplorer.data.local.ScrollMemory
+import com.vm.fileexplorer.feature.viewer.AudioPlaybackService
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import android.content.Context
@@ -346,6 +347,14 @@ fun ExplorerScreen(
                 viewModel.navigateTo(ZipEngine.buildVirtualPath(item.path))
             }
             else -> {
+                if (item.category == FileCategory.AUDIO) {
+                    val visibleItems = (state.filesState as? UiState.Success)?.data.orEmpty()
+                    val audioQueue = visibleItems
+                        .filter { !it.isDirectory && it.category == FileCategory.AUDIO }
+                        .map { it.path }
+                        .ifEmpty { listOf(item.path) }
+                    AudioPlaybackService.setPendingQueue(audioQueue)
+                }
                 viewModel.markLastVisited(currentPath, item.path)
                 onOpenFile(item)
             }

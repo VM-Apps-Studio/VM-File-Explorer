@@ -559,4 +559,12 @@
     <string name="download_filter_images">Images</string>
     <string name="download_filter_docs">Docs</string>
     <string name="viewer_readonly_badge">Read-only</string>
+    <string name="audio_notif_channel">Audio Playback</string>
+    <string name="player_prev">Previous</string>
+    <string name="player_next">Next</string>
+    <string name="player_repeat_auto">Auto-Next</string>
+    <string name="player_repeat_all">Repeat All</string>
+    <string name="player_repeat_one">Repeat One</string>
+    <string name="player_focus_lock_on">Ignore other apps: ON</string>
+    <string name="player_focus_lock_off">Pause on other apps</string>
 </resources>
