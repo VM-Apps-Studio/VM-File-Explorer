@@ -550,4 +550,12 @@
     <string name="viewer_preview_empty">No readable content found</string>
     <string name="viewer_preview_truncated">Showing first 500 rows/blocks for speed</string>
     <string name="viewer_csv_table">Table</string>
+    <string name="explorer_custom_order_active">Custom order active</string>
+    <string name="explorer_custom_order_reset">Reset</string>
+    <string name="badge_new_file">NEW</string>
+    <string name="download_filter_all">All</string>
+    <string name="download_filter_apk">APK</string>
+    <string name="download_filter_pdf">PDF</string>
+    <string name="download_filter_images">Images</string>
+    <string name="download_filter_docs">Docs</string>
 </resources>

@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -1237,6 +1238,68 @@ fun ExplorerScreen(
                             onSelectType = viewModel::setColorTypeFilter
                         )
                     }
+                    val currentFolderPath = state.activeTab?.currentPath.orEmpty()
+                    val hasCustomOrder = !isVault && !isColorFolders && state.customOrdersByParent[currentFolderPath]?.isNotEmpty() == true
+                    if (hasCustomOrder) {
+                        Surface(
+                            color = colors.primary.copy(alpha = 0.10f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = VmDimens.space4, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.explorer_custom_order_active),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.primary
+                                )
+                                TextButton(onClick = viewModel::resetCustomOrderForCurrentFolder) {
+                                    Text(
+                                        text = stringResource(R.string.explorer_custom_order_reset),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (!isVault && !isColorFolders && !state.isSearchActive && FolderOrderingHelper.isDownloadFolder(currentFolderPath)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = VmDimens.space3, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)
+                        ) {
+                            val chips = listOf(
+                                DownloadQuickFilter.ALL to R.string.download_filter_all,
+                                DownloadQuickFilter.APK to R.string.download_filter_apk,
+                                DownloadQuickFilter.PDF to R.string.download_filter_pdf,
+                                DownloadQuickFilter.IMAGES to R.string.download_filter_images,
+                                DownloadQuickFilter.DOCS to R.string.download_filter_docs
+                            )
+                            chips.forEach { (filter, labelRes) ->
+                                val selected = downloadFilter == filter
+                                Surface(
+                                    color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { downloadFilter = filter }
+                                ) {
+                                    Text(
+                                        text = stringResource(labelRes),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) colors.primary else colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                     PullToRefreshBox(
                         isRefreshing = state.isRefreshing,
                         onRefresh = viewModel::pullToRefresh,
@@ -1296,7 +1359,10 @@ fun ExplorerScreen(
                                             .background(if (state.activePane == 0) colors.primary.copy(alpha = 0.55f) else colors.outline.copy(alpha = 0.3f))
                                     )
                                     FilePaneBody(
-                                        filesState = state.filesState,
+                                        filesState = if (FolderOrderingHelper.isDownloadFolder(currentFolderPath) && downloadFilter != DownloadQuickFilter.ALL && state.filesState is UiState.Success) {
+                                    val filtered = FolderOrderingHelper.filterDownloadItems((state.filesState as UiState.Success).data, downloadFilter)
+                                    if (filtered.isEmpty()) UiState.Empty else UiState.Success(filtered)
+                                } else state.filesState,
                                         panePath = currentPath,
                                         viewMode = state.viewMode,
                                         selectedPaths = state.selectedPaths,
@@ -1956,6 +2022,23 @@ private fun FilePaneBody(
 
                 if (viewMode == ViewMode.GRID) {
                     val scrollContext = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshCurrentOnResume()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    var downloadFilter by remember { mutableStateOf(DownloadQuickFilter.ALL) }
+    val activePathForChips = state.activeTab?.currentPath.orEmpty()
+    LaunchedEffect(activePathForChips) {
+        if (!FolderOrderingHelper.isDownloadFolder(activePathForChips)) {
+            downloadFilter = DownloadQuickFilter.ALL
+        }
+    }
                     val initialGridScroll = remember(panePath) { ScrollMemory.getListScroll(scrollContext, panePath) }
                     val gridState = rememberLazyGridState(
                         initialFirstVisibleItemIndex = initialGridScroll.index.coerceAtMost((items.size - 1).coerceAtLeast(0)),

@@ -550,4 +550,12 @@
     <string name="viewer_preview_empty">पढ़ने योग्य सामग्री नहीं मिली</string>
     <string name="viewer_preview_truncated">तेज़ी के लिए पहले 500 रो/ब्लॉक दिखाए जा रहे हैं</string>
     <string name="viewer_csv_table">टेबल</string>
+    <string name="explorer_custom_order_active">कस्टम क्रम चालू है</string>
+    <string name="explorer_custom_order_reset">रीसेट करें</string>
+    <string name="badge_new_file">नया</string>
+    <string name="download_filter_all">सभी</string>
+    <string name="download_filter_apk">APK</string>
+    <string name="download_filter_pdf">PDF</string>
+    <string name="download_filter_images">इमेज</string>
+    <string name="download_filter_docs">डॉक्स</string>
 </resources>

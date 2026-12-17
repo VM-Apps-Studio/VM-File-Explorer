@@ -307,7 +307,10 @@ class ExplorerViewModel(
                 sortOrder = state.sortOrder
             )
             val ui = when (result) {
-                is AppResult.Success -> if (result.data.isEmpty()) UiState.Empty else UiState.Success(result.data)
+                is AppResult.Success -> {
+                    val ordered = if (!isVirtualLocation(path)) applyOrdering(path, result.data) else result.data
+                    if (ordered.isEmpty()) UiState.Empty else UiState.Success(ordered)
+                }
                 is AppResult.Failure -> UiState.Error(result.reason, result.detail)
             }
             _uiState.update { it.copy(secondaryFilesState = ui) }
@@ -785,13 +788,37 @@ class ExplorerViewModel(
 
     fun setSort(field: SortField, order: SortOrder) {
         val current = _uiState.value.activeTab?.currentPath
-        if (current != null && _uiState.value.customOrdersByParent.containsKey(current)) {
+        val hadCustom = current != null && _uiState.value.customOrdersByParent.containsKey(current)
+        _uiState.update {
+            it.copy(
+                sortField = field,
+                sortOrder = order,
+                customOrdersByParent = if (hadCustom && current != null) it.customOrdersByParent - current else it.customOrdersByParent
+            )
+        }
+        if (hadCustom && current != null) {
             viewModelScope.launch { preferencesRepository.setCustomOrder(current, emptyList()) }
         }
-        _uiState.update { it.copy(sortField = field, sortOrder = order) }
         persistViewSettings()
         loadActiveTab()
         if (_uiState.value.isDualPane) loadSecondaryPane()
+    }
+
+    fun resetCustomOrderForCurrentFolder() {
+        val current = _uiState.value.activeTab?.currentPath ?: return
+        if (!_uiState.value.customOrdersByParent.containsKey(current)) return
+        _uiState.update { it.copy(customOrdersByParent = it.customOrdersByParent - current) }
+        viewModelScope.launch { preferencesRepository.setCustomOrder(current, emptyList()) }
+        loadActiveTab(silent = true)
+        if (_uiState.value.isDualPane) loadSecondaryPane(silent = true)
+    }
+
+    fun refreshCurrentOnResume() {
+        val state = _uiState.value
+        if (!state.hasPermission || state.isSearchActive) return
+        val path = state.activeTab?.currentPath ?: return
+        if (path == PrivacyVaultManager.VAULT_VIRTUAL_PATH) return
+        refreshAllPanes(silent = true)
     }
 
     fun setViewMode(mode: ViewMode) {
@@ -1466,12 +1493,7 @@ class ExplorerViewModel(
     private fun applyOrdering(parentPath: String, items: List<FileItem>): List<FileItem> {
         val state = _uiState.value
         val customOrder = state.customOrdersByParent[parentPath]
-        val base = if (!customOrder.isNullOrEmpty()) {
-            val rank = customOrder.withIndex().associate { it.value to it.index }
-            items.sortedWith(compareBy { rank[it.path] ?: Int.MAX_VALUE })
-        } else {
-            items
-        }
+        val base = FolderOrderingHelper.applySmartCustomOrder(items, customOrder)
         val pinned = state.pinnedPaths
         if (pinned.isEmpty()) return base
         val (pinnedItems, unpinnedItems) = base.partition { it.path in pinned }
