@@ -168,7 +168,11 @@ import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.FileCategory
+import com.vm.fileexplorer.data.filesystem.FileCategory
 import com.vm.fileexplorer.data.filesystem.FileItem
+import com.vm.fileexplorer.data.filesystem.SearchDateFilter
+import com.vm.fileexplorer.data.filesystem.SearchFilter
+import com.vm.fileexplorer.data.filesystem.SearchSizeFilter
 import com.vm.fileexplorer.data.filesystem.FolderColorOption
 import com.vm.fileexplorer.data.filesystem.FileShareHelper
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource.Companion.toFileItem
@@ -195,6 +199,7 @@ fun ExplorerScreen(
     onOpenDuplicates: () -> Unit,
     onOpenApps: () -> Unit,
     onOpenWifiShare: () -> Unit,
+    onOpenFtpClient: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenGallery: (() -> Unit)?,
     modifier: Modifier = Modifier
@@ -315,6 +320,10 @@ fun ExplorerScreen(
                 onOpenWifiShare = {
                     scope.launch { drawerState.close() }
                     onOpenWifiShare()
+                },
+                onOpenFtpClient = {
+                    scope.launch { drawerState.close() }
+                    onOpenFtpClient()
                 },
                 onOpenAppearance = {
                     scope.launch { drawerState.close() }
@@ -509,6 +518,14 @@ fun ExplorerScreen(
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.surface)
+                        )
+                        SearchFilterBar(
+                            filter = state.searchFilter,
+                            onToggleCategory = viewModel::toggleSearchCategory,
+                            onSelectSize = viewModel::setSearchSizeFilter,
+                            onSelectDate = viewModel::setSearchDateFilter,
+                            onToggleContent = viewModel::toggleSearchContent,
+                            onClearFilters = viewModel::clearSearchFilters
                         )
                     } else {
                         val itemCount = when {
@@ -1188,6 +1205,7 @@ fun ExplorerScreen(
                                 },
                                 onRestoreItems = viewModel::unhideVaultItems,
                                 onDeleteItems = { items -> viewModel.showDialog(ExplorerDialog.DeleteVaultItemsConfirm(items)) },
+                                onBackupVault = { viewModel.showDialog(ExplorerDialog.ExportVaultBackup) },
                                 onLockVault = { viewModel.lockPrivacySession(context.cacheDir) }
                             )
                         } else if (isTrash) {
@@ -1535,6 +1553,42 @@ fun ExplorerScreen(
             onConfirm = { viewModel.removeSelectedFromZip(dlg.paths) },
             onDismiss = viewModel::dismissDialog
         )
+        ExplorerDialog.ExportVaultBackup -> {
+            var backupPassword by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = viewModel::dismissDialog,
+                title = { Text(stringResource(R.string.vault_backup_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+                        Text(
+                            text = stringResource(R.string.vault_backup_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                        VmSoftTextField(
+                            value = backupPassword,
+                            onValueChange = { backupPassword = it },
+                            placeholder = stringResource(R.string.vault_backup_password_hint),
+                            isPassword = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = backupPassword.length >= 4,
+                        onClick = { viewModel.exportVaultBackup(backupPassword) }
+                    ) {
+                        Text(stringResource(R.string.vault_backup_action))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = viewModel::dismissDialog) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            )
+        }
         ExplorerDialog.EmptyTrashConfirm -> ConfirmActionDialog(
             title = stringResource(R.string.dialog_empty_trash_title),
             body = stringResource(R.string.dialog_empty_trash_body),
@@ -2242,6 +2296,7 @@ private fun VaultPaneContent(
     onItemClick: (VaultItem) -> Unit,
     onRestoreItems: (List<VaultItem>) -> Unit,
     onDeleteItems: (List<VaultItem>) -> Unit,
+    onBackupVault: () -> Unit,
     onLockVault: () -> Unit
 ) {
     val colors = LocalVmColors.current
@@ -2271,6 +2326,11 @@ private fun VaultPaneContent(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+                if (vaultItems.isNotEmpty()) {
+                    TextButton(onClick = onBackupVault) {
+                        Text(stringResource(R.string.vault_backup_action))
+                    }
                 }
                 TextButton(onClick = onLockVault) {
                     Icon(
@@ -2599,5 +2659,124 @@ private fun VirtualGroupRow(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SearchFilterBar(
+    filter: SearchFilter,
+    onToggleCategory: (FileCategory) -> Unit,
+    onSelectSize: (SearchSizeFilter) -> Unit,
+    onSelectDate: (SearchDateFilter) -> Unit,
+    onToggleContent: () -> Unit,
+    onClearFilters: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.surface)
+    ) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = VmDimens.space1),
+            horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (filter.isActive) {
+                item {
+                    SearchFilterPill(
+                        label = stringResource(R.string.search_filter_clear),
+                        selected = true,
+                        isError = true,
+                        onClick = onClearFilters
+                    )
+                }
+            }
+            item {
+                SearchFilterPill(
+                    label = stringResource(R.string.search_filter_content),
+                    selected = filter.searchInContent,
+                    onClick = onToggleContent
+                )
+            }
+            items(
+                listOf(
+                    FileCategory.IMAGE to R.string.cat_images,
+                    FileCategory.VIDEO to R.string.cat_videos,
+                    FileCategory.AUDIO to R.string.cat_audio,
+                    FileCategory.DOCUMENT to R.string.cat_documents,
+                    FileCategory.APK to R.string.cat_apks,
+                    FileCategory.ARCHIVE to R.string.cat_archives
+                )
+            ) { (cat, labelRes) ->
+                SearchFilterPill(
+                    label = stringResource(labelRes),
+                    selected = cat in filter.categories,
+                    onClick = { onToggleCategory(cat) }
+                )
+            }
+            items(
+                listOf(
+                    SearchSizeFilter.SMALL to R.string.search_size_small,
+                    SearchSizeFilter.MEDIUM to R.string.search_size_medium,
+                    SearchSizeFilter.LARGE to R.string.search_size_large
+                )
+            ) { (sz, labelRes) ->
+                SearchFilterPill(
+                    label = stringResource(labelRes),
+                    selected = filter.sizeFilter == sz,
+                    onClick = { onSelectSize(sz) }
+                )
+            }
+            items(
+                listOf(
+                    SearchDateFilter.TODAY to R.string.search_date_today,
+                    SearchDateFilter.WEEK to R.string.search_date_week,
+                    SearchDateFilter.MONTH to R.string.search_date_month
+                )
+            ) { (dt, labelRes) ->
+                SearchFilterPill(
+                    label = stringResource(labelRes),
+                    selected = filter.dateFilter == dt,
+                    onClick = { onSelectDate(dt) }
+                )
+            }
+        }
+        HorizontalDivider(color = colors.outline.copy(alpha = 0.45f))
+    }
+}
+
+@Composable
+private fun SearchFilterPill(
+    label: String,
+    selected: Boolean,
+    isError: Boolean = false,
+    onClick: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    val bg = when {
+        selected && isError -> colors.error.copy(alpha = 0.14f)
+        selected -> colors.primary.copy(alpha = 0.16f)
+        else -> colors.surfaceVariant.copy(alpha = 0.72f)
+    }
+    val fg = when {
+        selected && isError -> colors.error
+        selected -> colors.primary
+        else -> colors.textSecondary
+    }
+    Surface(
+        shape = CircleShape,
+        color = bg,
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        VmAutoFitText(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = fg,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
     }
 }

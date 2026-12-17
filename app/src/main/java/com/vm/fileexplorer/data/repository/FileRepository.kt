@@ -10,6 +10,7 @@ import com.vm.fileexplorer.data.filesystem.LocalFileDataSource
 import com.vm.fileexplorer.data.filesystem.PrivacyVaultManager
 import com.vm.fileexplorer.data.filesystem.VaultItem
 import com.vm.fileexplorer.data.filesystem.QuickFilter
+import com.vm.fileexplorer.data.filesystem.SearchFilter
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.StorageBreakdown
@@ -109,8 +110,9 @@ class FileRepository(
     suspend fun searchFiles(
         rootPath: String,
         query: String,
-        showHidden: Boolean
-    ): AppResult<List<FileItem>> = localDataSource.searchFiles(rootPath, query, showHidden)
+        showHidden: Boolean,
+        filter: SearchFilter = SearchFilter()
+    ): AppResult<List<FileItem>> = localDataSource.searchFiles(rootPath, query, showHidden, filter)
 
     suspend fun createZip(
         sourcePaths: List<String>,
@@ -160,6 +162,12 @@ class FileRepository(
 
     suspend fun deleteVaultItemsPermanently(items: List<VaultItem>): AppResult<Int> =
         privacyVaultManager.deleteVaultItemsPermanently(items)
+
+    suspend fun exportVaultBackup(
+        password: String,
+        destDir: File,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<File> = privacyVaultManager.exportEncryptedBackup(password, destDir, onProgress)
 
     suspend fun decryptVaultItemForPreview(item: VaultItem, cacheDir: File): AppResult<File> =
         privacyVaultManager.decryptToCacheForPreview(item, cacheDir)

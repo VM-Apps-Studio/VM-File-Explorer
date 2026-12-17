@@ -9,6 +9,7 @@ object VmRoutes {
     const val DUPLICATES = "duplicates"
     const val APPS_MANAGER = "apps_manager"
     const val WIFI_SHARE = "wifi_share"
+    const val FTP_CLIENT = "ftp_client"
     const val COMPONENT_GALLERY = "component_gallery"
     const val VIEWER_ARG_PATH = "path"
     const val VIEWER = "viewer/{$VIEWER_ARG_PATH}"

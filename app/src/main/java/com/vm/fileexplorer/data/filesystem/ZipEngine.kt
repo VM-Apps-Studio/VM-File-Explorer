@@ -34,7 +34,7 @@ class ZipEngine {
         const val ZIP_SEP = "!/"
         const val PASSWORD_REQUIRED_TOKEN = "PASSWORD_REQUIRED"
 
-        private val SUPPORTED_ARCHIVE_EXTS = setOf("zip", "rar", "tar", "gz", "tgz")
+        private val SUPPORTED_ARCHIVE_EXTS = setOf("zip", "tar", "gz", "tgz")
 
         fun isSupportedArchive(fileName: String): Boolean {
             val lower = fileName.lowercase(Locale.ROOT)

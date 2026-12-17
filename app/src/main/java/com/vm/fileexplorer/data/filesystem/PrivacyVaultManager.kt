@@ -9,6 +9,13 @@ import com.vm.fileexplorer.core.common.ErrorReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.model.ZipParameters
+import net.lingala.zip4j.model.enums.CompressionLevel
+import net.lingala.zip4j.model.enums.EncryptionMethod
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -468,6 +475,59 @@ class PrivacyVaultManager(private val context: Context) {
             File(dir, ".nomedia").delete()
             notifyMediaScanner(scannedPaths)
             restored
+        }
+    }
+
+
+    suspend fun exportEncryptedBackup(
+        password: String,
+        destDir: File,
+        onProgress: (FileOperationProgress) -> Unit = {}
+    ): AppResult<File> = withContext(Dispatchers.IO) {
+        runCatchingResult {
+            require(password.length >= 4) { "Password must be at least 4 characters" }
+            val items = readIndex()
+            require(items.isNotEmpty()) { "Privacy Vault is empty" }
+            if (!destDir.exists()) destDir.mkdirs()
+
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val outZip = File(destDir, "VM_Vault_Backup_$stamp.zip")
+            val stageDir = File(context.cacheDir, "vm_vault_export_${System.nanoTime()}").apply { mkdirs() }
+            try {
+                items.forEachIndexed { idx, item ->
+                    onProgress(FileOperationProgress(item.originalName, idx, items.size))
+                    val stored = File(vaultDataDir, item.vaultRelPath)
+                    if (!stored.exists()) return@forEachIndexed
+                    val target = resolveUniqueTarget(File(stageDir, item.originalName), item.isDirectory)
+                    if (item.isDirectory) {
+                        target.mkdirs()
+                        stored.walkTopDown()
+                            .filter { it.isFile && it.name != ".empty_dirs.json" && it.name.endsWith(".vmv") }
+                            .forEach { encFile ->
+                                val rel = encFile.relativeTo(stored).path.removeSuffix(".vmv")
+                                decryptFile(encFile, File(target, rel))
+                            }
+                    } else {
+                        decryptFile(stored, target)
+                    }
+                    onProgress(FileOperationProgress(item.originalName, idx + 1, items.size))
+                }
+
+                val params = ZipParameters().apply {
+                    compressionLevel = CompressionLevel.NORMAL
+                    isEncryptFiles = true
+                    encryptionMethod = EncryptionMethod.AES
+                }
+                val zip = ZipFile(outZip, password.toCharArray())
+                stageDir.listFiles()?.forEach { child ->
+                    if (child.isDirectory) zip.addFolder(child, params)
+                    else zip.addFile(child, params)
+                }
+                require(outZip.exists() && outZip.length() > 0L) { "Backup ZIP creation failed" }
+                outZip
+            } finally {
+                stageDir.deleteRecursively()
+            }
         }
     }
 

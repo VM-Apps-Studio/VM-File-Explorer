@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VideoFile
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +63,7 @@ fun ExplorerDrawerContent(
     onOpenDuplicates: () -> Unit,
     onOpenApps: () -> Unit,
     onOpenWifiShare: () -> Unit,
+    onOpenFtpClient: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenGallery: (() -> Unit)?
 ) {
@@ -204,6 +206,13 @@ fun ExplorerDrawerContent(
                 onClick = onOpenWifiShare,
                 icon = { Icon(Icons.Outlined.Wifi, contentDescription = null, tint = Color(0xFF3949AB)) },
                 label = { Text(stringResource(R.string.action_open_wifi_share)) },
+                modifier = Modifier.padding(horizontal = VmDimens.space3)
+            )
+            NavigationDrawerItem(
+                selected = false,
+                onClick = onOpenFtpClient,
+                icon = { Icon(Icons.Outlined.Cloud, contentDescription = null, tint = Color(0xFF0277BD)) },
+                label = { Text(stringResource(R.string.action_open_ftp_client)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
             HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = VmDimens.space2))

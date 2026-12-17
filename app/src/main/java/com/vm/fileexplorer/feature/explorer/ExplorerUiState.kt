@@ -4,6 +4,7 @@ import com.vm.fileexplorer.core.common.UiState
 import com.vm.fileexplorer.data.filesystem.BookmarkItem
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.FileOperationProgress
+import com.vm.fileexplorer.data.filesystem.SearchFilter
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.StorageRoot
@@ -57,6 +58,7 @@ sealed interface ExplorerDialog {
     data object EmptyTrashConfirm : ExplorerDialog
     data object DeleteSelectedTrashConfirm : ExplorerDialog
     data class DeleteVaultItemsConfirm(val items: List<com.vm.fileexplorer.data.filesystem.VaultItem>) : ExplorerDialog
+    data object ExportVaultBackup : ExplorerDialog
     data class ZipName(val paths: List<String>) : ExplorerDialog
     data class ArchivePassword(
         val archivePath: String,
@@ -108,6 +110,7 @@ data class ExplorerUiState(
     val archivePasswords: Map<String, String> = emptyMap(),
     val isSearchActive: Boolean = false,
     val searchQuery: String = "",
+    val searchFilter: SearchFilter = SearchFilter(),
     val sortField: SortField = SortField.DATE,
     val sortOrder: SortOrder = SortOrder.DESCENDING,
     val viewMode: ViewMode = ViewMode.LIST,

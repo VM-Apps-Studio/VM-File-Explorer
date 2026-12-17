@@ -24,6 +24,7 @@ import com.vm.fileexplorer.feature.tools.AppsManagerScreen
 import com.vm.fileexplorer.feature.tools.AppsManagerViewModel
 import com.vm.fileexplorer.feature.tools.DuplicatesScreen
 import com.vm.fileexplorer.feature.tools.DuplicatesViewModel
+import com.vm.fileexplorer.feature.tools.FtpClientScreen
 import com.vm.fileexplorer.feature.tools.WifiShareScreen
 import com.vm.fileexplorer.feature.viewer.ViewerScreen
 
@@ -64,6 +65,7 @@ fun VmNavHost(
                 onOpenDuplicates = { navController.navigate(VmRoutes.DUPLICATES) },
                 onOpenApps = { navController.navigate(VmRoutes.APPS_MANAGER) },
                 onOpenWifiShare = { navController.navigate(VmRoutes.WIFI_SHARE) },
+                onOpenFtpClient = { navController.navigate(VmRoutes.FTP_CLIENT) },
                 onOpenAppearance = { navController.navigate(VmRoutes.APPEARANCE) },
                 onOpenGallery = null
             )
@@ -116,6 +118,11 @@ fun VmNavHost(
         composable(VmRoutes.WIFI_SHARE) {
             WifiShareScreen(
                 rootPath = container.fileRepository.getPrimaryRootPath(),
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(VmRoutes.FTP_CLIENT) {
+            FtpClientScreen(
                 onBack = { navController.popBackStack() }
             )
         }

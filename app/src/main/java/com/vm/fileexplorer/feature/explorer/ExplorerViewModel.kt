@@ -14,7 +14,11 @@ import com.vm.fileexplorer.data.filesystem.FileOperationProgress
 import com.vm.fileexplorer.data.filesystem.LocalFileDataSource.Companion.toFileItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.vm.fileexplorer.data.filesystem.FileCategory
 import com.vm.fileexplorer.data.filesystem.QuickFilter
+import com.vm.fileexplorer.data.filesystem.SearchDateFilter
+import com.vm.fileexplorer.data.filesystem.SearchFilter
+import com.vm.fileexplorer.data.filesystem.SearchSizeFilter
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.StoragePermissionHelper
@@ -246,11 +250,11 @@ class ExplorerViewModel(
             }
 
             val archivePass = ZipEngine.parseVirtualPath(tab.currentPath)?.first?.let { state.archivePasswords[it] }
-            val result = if (state.isSearchActive && state.searchQuery.isNotBlank() &&
+            val result = if (state.isSearchActive && (state.searchQuery.isNotBlank() || state.searchFilter.isActive) &&
                 !ZipEngine.isVirtualZipPath(tab.currentPath) &&
                 QuickFilter.fromVirtualPath(tab.currentPath) == null
             ) {
-                fileRepository.searchFiles(tab.currentPath, state.searchQuery, state.showHidden)
+                fileRepository.searchFiles(tab.currentPath, state.searchQuery, state.showHidden, state.searchFilter)
             } else {
                 fileRepository.listDirectory(
                     path = tab.currentPath,
@@ -639,12 +643,58 @@ class ExplorerViewModel(
     }
 
     fun toggleSearch(active: Boolean) {
-        _uiState.update { it.copy(isSearchActive = active, searchQuery = if (active) it.searchQuery else "") }
+        _uiState.update {
+            it.copy(
+                isSearchActive = active,
+                searchQuery = if (active) it.searchQuery else "",
+                searchFilter = if (active) it.searchFilter else SearchFilter()
+            )
+        }
         if (!active) loadActiveTab()
     }
 
     fun onSearchQueryChanged(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
+        loadActiveTab()
+    }
+
+    fun toggleSearchCategory(category: FileCategory) {
+        _uiState.update { state ->
+            val next = if (category in state.searchFilter.categories) {
+                state.searchFilter.categories - category
+            } else {
+                state.searchFilter.categories + category
+            }
+            state.copy(searchFilter = state.searchFilter.copy(categories = next))
+        }
+        loadActiveTab()
+    }
+
+    fun setSearchSizeFilter(sizeFilter: SearchSizeFilter) {
+        _uiState.update { state ->
+            val next = if (state.searchFilter.sizeFilter == sizeFilter) SearchSizeFilter.ALL else sizeFilter
+            state.copy(searchFilter = state.searchFilter.copy(sizeFilter = next))
+        }
+        loadActiveTab()
+    }
+
+    fun setSearchDateFilter(dateFilter: SearchDateFilter) {
+        _uiState.update { state ->
+            val next = if (state.searchFilter.dateFilter == dateFilter) SearchDateFilter.ALL else dateFilter
+            state.copy(searchFilter = state.searchFilter.copy(dateFilter = next))
+        }
+        loadActiveTab()
+    }
+
+    fun toggleSearchContent() {
+        _uiState.update { state ->
+            state.copy(searchFilter = state.searchFilter.copy(searchInContent = !state.searchFilter.searchInContent))
+        }
+        loadActiveTab()
+    }
+
+    fun clearSearchFilters() {
+        _uiState.update { it.copy(searchFilter = SearchFilter()) }
         loadActiveTab()
     }
 
@@ -1254,6 +1304,23 @@ class ExplorerViewModel(
                     _uiState.update { it.copy(activeProgress = null) }
                     _messages.emit(res.detail ?: res.reason.name)
                 }
+            }
+        }
+    }
+
+
+    fun exportVaultBackup(password: String) {
+        viewModelScope.launch {
+            dismissDialog()
+            val dlDir = android.os.Environment.getExternalStoragePublicDirectory(
+                android.os.Environment.DIRECTORY_DOWNLOADS
+            )
+            val res = runWithDebouncedProgress { onProgress ->
+                fileRepository.exportVaultBackup(password, dlDir, onProgress)
+            }
+            when (res) {
+                is AppResult.Success -> _messages.emit("Vault backup saved: ${res.data.name}")
+                is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
             }
         }
     }

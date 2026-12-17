@@ -377,17 +377,27 @@ class LocalFileDataSource(private val context: Context) {
         return allOk
     }
 
+    private val textSearchExts = setOf(
+        "txt", "md", "log", "json", "xml", "csv", "kt", "java", "py", "js", "ts",
+        "html", "css", "yml", "yaml", "toml", "gradle", "properties", "sh", "ini"
+    )
+
     suspend fun searchFiles(
         rootPath: String,
         query: String,
         showHidden: Boolean,
+        filter: SearchFilter = SearchFilter(),
         maxResults: Int = 200
     ): AppResult<List<FileItem>> = withContext(Dispatchers.IO) {
         val trimmed = query.trim().lowercase(Locale.getDefault())
-        if (trimmed.isEmpty()) return@withContext AppResult.Success(emptyList())
+        if (trimmed.isEmpty() && !filter.isActive) return@withContext AppResult.Success(emptyList())
         val root = File(rootPath)
         if (!root.exists()) return@withContext AppResult.Failure(ErrorReason.NOT_FOUND, rootPath)
 
+        val now = System.currentTimeMillis()
+        val minTime = filter.dateFilter.withinMs?.let { now - it }
+        val minSize = filter.sizeFilter.minBytes
+        val maxSize = filter.sizeFilter.maxBytes
         val results = mutableListOf<FileItem>()
         val queue = ArrayDeque<File>()
         queue.add(root)
@@ -400,16 +410,50 @@ class LocalFileDataSource(private val context: Context) {
                 val children = current.listFiles() ?: continue
                 for (child in children) {
                     if (!showHidden && child.isHidden) continue
-                    if (child.name.lowercase(Locale.getDefault()).contains(trimmed)) {
-                        results.add(child.toFileItem(includeChildCount = false))
-                        if (results.size >= maxResults) break
+                    val isDir = child.isDirectory
+                    val nameMatches = trimmed.isEmpty() || child.name.lowercase(Locale.getDefault()).contains(trimmed)
+                    val dateMatches = minTime == null || child.lastModified() >= minTime
+                    val sizeMatches = when {
+                        minSize == null && maxSize == null -> true
+                        isDir -> false
+                        else -> {
+                            val len = child.length()
+                            (minSize == null || len >= minSize) && (maxSize == null || len < maxSize)
+                        }
                     }
-                    if (child.isDirectory) {
+
+                    if (dateMatches && sizeMatches) {
+                        val item = if (nameMatches || (filter.searchInContent && !isDir && trimmed.isNotEmpty())) {
+                            child.toFileItem(includeChildCount = false)
+                        } else null
+
+                        val categoryMatches = item != null && (filter.categories.isEmpty() || (!isDir && item.category in filter.categories))
+                        val contentMatches = if (
+                            !nameMatches &&
+                            item != null &&
+                            categoryMatches &&
+                            filter.searchInContent &&
+                            !isDir &&
+                            trimmed.isNotEmpty() &&
+                            child.extension.lowercase(Locale.ROOT) in textSearchExts &&
+                            child.length() in 1L..(512L * 1024)
+                        ) {
+                            runCatching {
+                                child.readText().lowercase(Locale.getDefault()).contains(trimmed)
+                            }.getOrDefault(false)
+                        } else false
+
+                        if (item != null && categoryMatches && (nameMatches || contentMatches)) {
+                            results.add(item)
+                            if (results.size >= maxResults) break
+                        }
+                    }
+                    if (isDir) {
                         queue.addLast(child)
                     }
                 }
             }
-            AppResult.Success(results)
+            AppResult.Success(results.sortedByDescending { it.lastModifiedMs })
         } catch (e: Exception) {
             AppLogger.e("LocalFileDataSource", "Search failed", e)
             AppResult.Failure(ErrorReason.IO_ERROR, e.message)
