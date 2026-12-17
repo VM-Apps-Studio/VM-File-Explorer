@@ -152,6 +152,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vm.fileexplorer.R
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.snapshotFlow
+import com.vm.fileexplorer.data.local.ScrollMemory
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
 import android.content.Context
 import com.vm.fileexplorer.BuildConfig
 import com.vm.fileexplorer.feature.settings.AppUpdateDialog
@@ -1291,6 +1297,7 @@ fun ExplorerScreen(
                                     )
                                     FilePaneBody(
                                         filesState = state.filesState,
+                                        panePath = currentPath,
                                         viewMode = state.viewMode,
                                         selectedPaths = state.selectedPaths,
                                         lastVisitedPath = state.lastVisitedChildByParent[currentPath],
@@ -1341,6 +1348,7 @@ fun ExplorerScreen(
                                         HorizontalDivider(color = colors.outline)
                                         FilePaneBody(
                                             filesState = state.secondaryFilesState,
+                                            panePath = state.secondaryPath,
                                             viewMode = state.viewMode,
                                             selectedPaths = emptySet(),
                                             folderColors = state.folderColors,
@@ -1359,6 +1367,7 @@ fun ExplorerScreen(
                         } else {
                             FilePaneBody(
                                 filesState = state.filesState,
+                                panePath = currentPath,
                                 viewMode = state.viewMode,
                                 selectedPaths = state.selectedPaths,
                                 lastVisitedPath = state.lastVisitedChildByParent[currentPath],
@@ -1764,6 +1773,7 @@ fun ExplorerScreen(
 @Composable
 private fun FilePaneBody(
     filesState: UiState<List<FileItem>>,
+    panePath: String = "",
     viewMode: ViewMode,
     selectedPaths: Set<String>,
     lastVisitedPath: String? = null,
@@ -1945,7 +1955,22 @@ private fun FilePaneBody(
                 }
 
                 if (viewMode == ViewMode.GRID) {
+                    val scrollContext = LocalContext.current
+                    val initialGridScroll = remember(panePath) { ScrollMemory.getListScroll(scrollContext, panePath) }
+                    val gridState = rememberLazyGridState(
+                        initialFirstVisibleItemIndex = initialGridScroll.index.coerceAtMost((items.size - 1).coerceAtLeast(0)),
+                        initialFirstVisibleItemScrollOffset = initialGridScroll.offset
+                    )
+                    LaunchedEffect(panePath, gridState) {
+                        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
+                            .distinctUntilChanged()
+                            .collectLatest { (idx, off) ->
+                                kotlinx.coroutines.delay(150L)
+                                ScrollMemory.saveListScroll(scrollContext, panePath, idx, off)
+                            }
+                    }
                     LazyVerticalGrid(
+                        state = gridState,
                         columns = GridCells.Adaptive(minSize = 112.dp),
                         contentPadding = PaddingValues(VmDimens.space3),
                         horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
@@ -1989,7 +2014,22 @@ private fun FilePaneBody(
                         if (groupedPathSet.isEmpty()) items else items.filterNot { it.path in groupedPathSet }
                     }
 
+                    val scrollContext = LocalContext.current
+                    val initialListScroll = remember(panePath) { ScrollMemory.getListScroll(scrollContext, panePath) }
+                    val listState = rememberLazyListState(
+                        initialFirstVisibleItemIndex = initialListScroll.index.coerceAtMost((items.size - 1).coerceAtLeast(0)),
+                        initialFirstVisibleItemScrollOffset = initialListScroll.offset
+                    )
+                    LaunchedEffect(panePath, listState) {
+                        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+                            .distinctUntilChanged()
+                            .collectLatest { (idx, off) ->
+                                kotlinx.coroutines.delay(150L)
+                                ScrollMemory.saveListScroll(scrollContext, panePath, idx, off)
+                            }
+                    }
                     LazyColumn(
+                        state = listState,
                         contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = VmDimens.space2),
                         verticalArrangement = Arrangement.spacedBy(VmDimens.space1),
                         modifier = Modifier.fillMaxSize()

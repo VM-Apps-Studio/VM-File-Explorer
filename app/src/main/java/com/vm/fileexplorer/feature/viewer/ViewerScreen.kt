@@ -80,6 +80,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import com.vm.fileexplorer.data.local.ScrollMemory
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -671,10 +676,22 @@ private fun TextEditorViewerContent(
                 modifier = Modifier.fillMaxSize()
             )
         } else if (textData.isMarkdown && showMdPreview && !isEditing) {
+            val mdContext = LocalContext.current
+            val mdKey = "${baseFile.absolutePath}#md"
+            val mdInitialScroll = remember(mdKey) { ScrollMemory.getFileScroll(mdContext, mdKey) }
+            val mdScrollState = rememberScrollState(initial = mdInitialScroll)
+            LaunchedEffect(mdKey, mdScrollState) {
+                snapshotFlow { mdScrollState.value }
+                    .distinctUntilChanged()
+                    .collectLatest { value ->
+                        delay(200)
+                        ScrollMemory.saveFileScroll(mdContext, mdKey, value)
+                    }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(mdScrollState)
                     .padding(VmDimens.space4)
             ) {
                 MarkdownRenderer(markdown = editedText)
@@ -710,10 +727,22 @@ private fun TextEditorViewerContent(
             val highlighted = remember(editedText, findQuery, colors.surfaceVariant) {
                 buildHighlightedText(editedText, findQuery, colors.surfaceVariant)
             }
+            val txtContext = LocalContext.current
+            val txtKey = "${baseFile.absolutePath}#txt"
+            val txtInitialScroll = remember(txtKey) { ScrollMemory.getFileScroll(txtContext, txtKey) }
+            val txtScrollState = rememberScrollState(initial = txtInitialScroll)
+            LaunchedEffect(txtKey, txtScrollState) {
+                snapshotFlow { txtScrollState.value }
+                    .distinctUntilChanged()
+                    .collectLatest { value ->
+                        delay(200)
+                        ScrollMemory.saveFileScroll(txtContext, txtKey, value)
+                    }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(txtScrollState)
                     .padding(VmDimens.space3)
             ) {
                 LineNumbersColumn(lineCount = displayLines.size)
@@ -1049,11 +1078,19 @@ private fun loadApkInfo(context: android.content.Context, file: File): ViewerCon
 }.getOrNull()
 
 
-private class VmHtmlClipboardBridge(private val context: Context) {
+private class VmHtmlClipboardBridge(
+    private val context: Context,
+    private val scrollKey: String
+) {
     @JavascriptInterface
     fun copyText(text: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         cm.setPrimaryClip(ClipData.newPlainText("code", text))
+    }
+
+    @JavascriptInterface
+    fun saveScroll(scrollY: Int) {
+        ScrollMemory.saveFileScroll(context, scrollKey, scrollY)
     }
 }
 
@@ -1082,7 +1119,9 @@ private fun HtmlLiveWebView(
                 settings.loadWithOverviewMode = true
                 settings.useWideViewPort = true
                 settings.setSupportMultipleWindows(false)
-                addJavascriptInterface(VmHtmlClipboardBridge(ctx.applicationContext), "VmBridge")
+                val htmlScrollKey = "${baseFile.absolutePath}#html"
+                val savedScrollY = ScrollMemory.getFileScroll(ctx.applicationContext, htmlScrollKey)
+                addJavascriptInterface(VmHtmlClipboardBridge(ctx.applicationContext, htmlScrollKey), "VmBridge")
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
@@ -1108,6 +1147,20 @@ private fun HtmlLiveWebView(
                                   window.vmCopy = poly;
                                 }
                               }
+                              var savedY = $savedScrollY;
+                              if (savedY > 0) {
+                                setTimeout(function() { window.scrollTo(0, savedY); }, 80);
+                              }
+                              var scrollTimer = null;
+                              window.addEventListener('scroll', function() {
+                                if (scrollTimer) clearTimeout(scrollTimer);
+                                scrollTimer = setTimeout(function() {
+                                  if (window.VmBridge) {
+                                    var y = Math.round(window.scrollY || document.documentElement.scrollTop || 0);
+                                    window.VmBridge.saveScroll(y);
+                                  }
+                                }, 200);
+                              }, { passive: true });
                             })();
                             """.trimIndent(),
                             null
