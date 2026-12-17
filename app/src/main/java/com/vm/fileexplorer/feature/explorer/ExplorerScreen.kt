@@ -222,16 +222,6 @@ fun ExplorerScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshCurrentOnResume()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
     var downloadFilter by remember { mutableStateOf(DownloadQuickFilter.ALL) }
     val activePathForChips = state.activeTab?.currentPath.orEmpty()
     LaunchedEffect(activePathForChips) {
@@ -299,6 +289,7 @@ fun ExplorerScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshPermissionAndLoad()
+                viewModel.refreshCurrentOnResume()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
