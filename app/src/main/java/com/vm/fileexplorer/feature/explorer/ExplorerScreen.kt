@@ -183,7 +183,7 @@ import com.vm.fileexplorer.data.filesystem.ZipEngine
 import kotlinx.coroutines.launch
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ExplorerScreen(
     viewModel: ExplorerViewModel,
