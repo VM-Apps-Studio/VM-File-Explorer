@@ -214,6 +214,39 @@ fun DuplicatesScreen(
             }
         }
     }
+    if (showConfirmTrash) {
+        AlertDialog(
+            onDismissRequest = { showConfirmTrash = false },
+            title = { Text(stringResource(R.string.duplicates_confirm_title)) },
+            text = { Text(stringResource(R.string.duplicates_confirm_msg, state.selectedPaths.size)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConfirmTrash = false
+                        viewModel.trashSelected(
+                            onDone = { count ->
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(R.string.trash_moved_msg, count)
+                                    )
+                                }
+                            },
+                            onError = { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        )
+                    }
+                ) {
+                    Text(stringResource(R.string.dialog_delete_confirm), color = colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmTrash = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -305,38 +338,5 @@ private fun DuplicateGroupCard(
                 }
             }
         }
-    }
-    if (showConfirmTrash) {
-        AlertDialog(
-            onDismissRequest = { showConfirmTrash = false },
-            title = { Text(stringResource(R.string.duplicates_confirm_title)) },
-            text = { Text(stringResource(R.string.duplicates_confirm_msg, state.selectedPaths.size)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showConfirmTrash = false
-                        viewModel.trashSelected(
-                            onDone = { count ->
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        context.getString(R.string.trash_moved_msg, count)
-                                    )
-                                }
-                            },
-                            onError = { msg ->
-                                scope.launch { snackbarHostState.showSnackbar(msg) }
-                            }
-                        )
-                    }
-                ) {
-                    Text(stringResource(R.string.dialog_delete_confirm), color = colors.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmTrash = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
-        )
     }
 }
