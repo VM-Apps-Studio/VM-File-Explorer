@@ -12,6 +12,9 @@ enum class DownloadQuickFilter {
     APK,
     PDF,
     IMAGES,
+    AUDIO,
+    VIDEO,
+    ARCHIVES,
     DOCS
 }
 
@@ -63,6 +66,11 @@ object FolderOrderingHelper {
                 DownloadQuickFilter.APK -> item.extension.equals("apk", ignoreCase = true)
                 DownloadQuickFilter.PDF -> item.extension.equals("pdf", ignoreCase = true)
                 DownloadQuickFilter.IMAGES -> item.category == FileCategory.IMAGE
+                DownloadQuickFilter.AUDIO -> item.category == FileCategory.AUDIO
+                DownloadQuickFilter.VIDEO -> item.category == FileCategory.VIDEO
+                DownloadQuickFilter.ARCHIVES -> item.category == FileCategory.ARCHIVE || item.extension.lowercase() in setOf(
+                    "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "tgz", "tbz2", "iso"
+                )
                 DownloadQuickFilter.DOCS -> item.extension.lowercase() in setOf(
                     "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "tsv", "txt", "md", "html", "htm"
                 )

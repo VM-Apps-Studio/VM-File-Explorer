@@ -88,6 +88,9 @@ import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Unarchive
@@ -1291,14 +1294,19 @@ fun ExplorerScreen(
                                 .padding(horizontal = VmDimens.space3, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)
                         ) {
-                            val chips = listOf(
+                            val textChips = listOf(
                                 DownloadQuickFilter.ALL to R.string.download_filter_all,
                                 DownloadQuickFilter.APK to R.string.download_filter_apk,
                                 DownloadQuickFilter.PDF to R.string.download_filter_pdf,
-                                DownloadQuickFilter.IMAGES to R.string.download_filter_images,
                                 DownloadQuickFilter.DOCS to R.string.download_filter_docs
                             )
-                            chips.forEach { (filter, labelRes) ->
+                            val iconChips = listOf(
+                                DownloadQuickFilter.ARCHIVES to Icons.Outlined.FolderZip,
+                                DownloadQuickFilter.IMAGES to Icons.Outlined.Image,
+                                DownloadQuickFilter.AUDIO to Icons.Outlined.MusicNote,
+                                DownloadQuickFilter.VIDEO to Icons.Outlined.Movie
+                            )
+                            textChips.forEach { (filter, labelRes) ->
                                 val selected = downloadFilter == filter
                                 Surface(
                                     color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
@@ -1312,6 +1320,25 @@ fun ExplorerScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = if (selected) colors.primary else colors.textSecondary,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                            iconChips.forEach { (filter, iconVec) ->
+                                val selected = downloadFilter == filter
+                                Surface(
+                                    color = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { downloadFilter = filter }
+                                ) {
+                                    Icon(
+                                        imageVector = iconVec,
+                                        contentDescription = filter.name,
+                                        tint = if (selected) colors.primary else colors.textSecondary,
+                                        modifier = Modifier
+                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                            .size(18.dp)
                                     )
                                 }
                             }

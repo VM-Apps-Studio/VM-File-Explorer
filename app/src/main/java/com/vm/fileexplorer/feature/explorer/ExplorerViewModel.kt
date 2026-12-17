@@ -251,6 +251,20 @@ class ExplorerViewModel(
                 return@launch
             }
 
+            val quickFilter = QuickFilter.fromVirtualPath(tab.currentPath)
+            if (quickFilter != null) {
+                var emittedAny = false
+                fileRepository.listQuickFilterStream(quickFilter, state.showHidden).collect { batch ->
+                    if (batch.isNotEmpty()) {
+                        emittedAny = true
+                        _uiState.update { it.copy(filesState = UiState.Success(batch)) }
+                    }
+                }
+                if (!emittedAny) {
+                    _uiState.update { it.copy(filesState = UiState.Empty) }
+                }
+                return@launch
+            }
             val archivePass = ZipEngine.parseVirtualPath(tab.currentPath)?.first?.let { state.archivePasswords[it] }
             val result = if (state.isSearchActive && (state.searchQuery.isNotBlank() || state.searchFilter.isActive) &&
                 !ZipEngine.isVirtualZipPath(tab.currentPath) &&

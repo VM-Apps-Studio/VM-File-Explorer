@@ -10,6 +10,9 @@ import com.vm.fileexplorer.core.common.ErrorReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.Flow
 import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
@@ -97,6 +100,58 @@ class LocalFileDataSource(private val context: Context) {
             AppResult.Failure(ErrorReason.IO_ERROR, e.message)
         }
     }
+
+    fun listQuickFilterStream(
+        rootPath: String,
+        filter: QuickFilter,
+        showHidden: Boolean,
+        maxResults: Int = 300,
+        batchSize: Int = 18
+    ): Flow<List<FileItem>> = flow {
+        val root = File(rootPath)
+        if (!root.exists()) {
+            emit(emptyList())
+            return@flow
+        }
+        val sevenDaysAgoMs = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        val results = mutableListOf<FileItem>()
+        val queue = ArrayDeque<File>()
+        queue.add(root)
+        var lastEmittedCount = 0
+
+        while (queue.isNotEmpty() && results.size < maxResults) {
+            kotlin.coroutines.coroutineContext.ensureActive()
+            val dir = queue.removeFirst()
+            if (dir.name == ".VM_Trash" || dir.absolutePath.endsWith("/Android/data")) continue
+            val children = dir.listFiles() ?: continue
+            for (child in children) {
+                if (!showHidden && child.isHidden) continue
+                if (child.isDirectory) {
+                    queue.addLast(child)
+                } else {
+                    val item = child.toFileItem()
+                    val matches = when (filter) {
+                        QuickFilter.RECENT -> item.lastModifiedMs >= sevenDaysAgoMs
+                        QuickFilter.IMAGE -> item.category == FileCategory.IMAGE
+                        QuickFilter.VIDEO -> item.category == FileCategory.VIDEO
+                        QuickFilter.AUDIO -> item.category == FileCategory.AUDIO
+                        QuickFilter.DOCUMENT -> item.category == FileCategory.DOCUMENT
+                        QuickFilter.APK -> item.category == FileCategory.APK
+                        QuickFilter.ARCHIVE -> item.category == FileCategory.ARCHIVE
+                    }
+                    if (matches) {
+                        results.add(item)
+                        if (results.size - lastEmittedCount >= batchSize) {
+                            lastEmittedCount = results.size
+                            emit(results.sortedByDescending { it.lastModifiedMs })
+                        }
+                        if (results.size >= maxResults) break
+                    }
+                }
+            }
+        }
+        emit(results.sortedByDescending { it.lastModifiedMs })
+    }.flowOn(Dispatchers.IO)
 
     suspend fun listQuickFilter(
         rootPath: String,

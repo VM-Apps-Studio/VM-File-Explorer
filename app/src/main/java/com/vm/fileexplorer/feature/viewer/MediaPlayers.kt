@@ -35,6 +35,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +69,7 @@ fun AudioPlayerView(
     val colors = LocalVmColors.current
     var isPlaying by remember(file.absolutePath) { mutableStateOf(false) }
     var isLooping by remember(file.absolutePath) { mutableStateOf(false) }
+    var playbackSpeed by remember(file.absolutePath) { mutableFloatStateOf(1f) }
     var durationMs by remember(file.absolutePath) { mutableIntStateOf(0) }
     var positionMs by remember(file.absolutePath) { mutableIntStateOf(0) }
     var player by remember(file.absolutePath) { mutableStateOf<MediaPlayer?>(null) }
@@ -227,7 +232,33 @@ fun AudioPlayerView(
                             contentDescription = stringResource(R.string.player_forward)
                         )
                     }
-                    Spacer(modifier = Modifier.size(VmDimens.space10))
+                    Surface(
+                        color = if (playbackSpeed != 1f) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                val next = when (playbackSpeed) {
+                                    1f -> 1.25f
+                                    1.25f -> 1.5f
+                                    1.5f -> 2f
+                                    else -> 1f
+                                }
+                                playbackSpeed = next
+                                runCatching {
+                                    player?.let { mp ->
+                                        mp.playbackParams = mp.playbackParams.setSpeed(next)
+                                    }
+                                }
+                            }
+                    ) {
+                        Text(
+                            text = if (playbackSpeed == playbackSpeed.toInt().toFloat()) "${playbackSpeed.toInt()}x" else "${playbackSpeed}x",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (playbackSpeed != 1f) colors.primary else colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
         }
@@ -244,6 +275,7 @@ fun VideoPlayerView(
     var mediaPlayerRef by remember(file.absolutePath) { mutableStateOf<MediaPlayer?>(null) }
     var isPlaying by remember(file.absolutePath) { mutableStateOf(false) }
     var isMuted by remember(file.absolutePath) { mutableStateOf(false) }
+    var playbackSpeed by remember(file.absolutePath) { mutableFloatStateOf(1f) }
     var durationMs by remember(file.absolutePath) { mutableIntStateOf(0) }
     var positionMs by remember(file.absolutePath) { mutableIntStateOf(0) }
 
@@ -326,6 +358,33 @@ fun VideoPlayerView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(VmDimens.space1)
                     ) {
+                        Surface(
+                            color = if (playbackSpeed != 1f) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    val next = when (playbackSpeed) {
+                                        1f -> 1.25f
+                                        1.25f -> 1.5f
+                                        1.5f -> 2f
+                                        else -> 1f
+                                    }
+                                    playbackSpeed = next
+                                    runCatching {
+                                        mediaPlayerRef?.let { mp ->
+                                            mp.playbackParams = mp.playbackParams.setSpeed(next)
+                                        }
+                                    }
+                                }
+                        ) {
+                            Text(
+                                text = if (playbackSpeed == playbackSpeed.toInt().toFloat()) "${playbackSpeed.toInt()}x" else "${playbackSpeed}x",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (playbackSpeed != 1f) colors.primary else colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                            )
+                        }
                         IconButton(onClick = {
                             val target = (positionMs - 10_000).coerceAtLeast(0)
                             positionMs = target
@@ -380,7 +439,12 @@ fun VideoPlayerView(
 
 private fun formatMediaTime(ms: Int): String {
     val totalSec = (ms / 1000).coerceAtLeast(0)
-    val mins = totalSec / 60
+    val hrs = totalSec / 3600
+    val mins = (totalSec % 3600) / 60
     val secs = totalSec % 60
-    return String.format(Locale.US, "%02d:%02d", mins, secs)
+    return if (hrs > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", hrs, mins, secs)
+    } else {
+        String.format(Locale.US, "%02d:%02d", mins, secs)
+    }
 }

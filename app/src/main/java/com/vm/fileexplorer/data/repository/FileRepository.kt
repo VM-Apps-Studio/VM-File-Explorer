@@ -45,6 +45,9 @@ class FileRepository(
     suspend fun removeBookmark(path: String) =
         bookmarksDataStore.removeBookmark(path)
 
+    fun listQuickFilterStream(filter: QuickFilter, showHidden: Boolean): Flow<List<FileItem>> =
+        localDataSource.listQuickFilterStream(getPrimaryRootPath(), filter, showHidden)
+
     suspend fun listDirectory(
         path: String,
         showHidden: Boolean,
