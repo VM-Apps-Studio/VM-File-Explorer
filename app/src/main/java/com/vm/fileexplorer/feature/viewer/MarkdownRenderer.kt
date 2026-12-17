@@ -1,6 +1,7 @@
 package com.vm.fileexplorer.feature.viewer
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +58,7 @@ private sealed interface MdBlock {
     data class Quote(val text: String) : MdBlock
     data class Bullet(val marker: String, val text: String) : MdBlock
     data object Divider : MdBlock
+    data class Table(val headers: List<String>, val rows: List<List<String>>) : MdBlock
     data class Paragraph(val text: String) : MdBlock
 }
 
@@ -94,6 +96,12 @@ fun MarkdownRenderer(
                     MarkdownCodeBlock(
                         code = block.code,
                         language = block.language
+                    )
+                }
+                is MdBlock.Table -> {
+                    MarkdownTableBlock(
+                        headers = block.headers,
+                        rows = block.rows
                     )
                 }
                 is MdBlock.Quote -> {
@@ -231,6 +239,93 @@ private fun MarkdownCodeBlock(
     }
 }
 
+@Composable
+private fun MarkdownTableBlock(
+    headers: List<String>,
+    rows: List<List<String>>
+) {
+    val colors = LocalVmColors.current
+    val colWidthsDp = remember(headers, rows) {
+        computeUniformColumnWidthsDp(
+            rows = listOf(headers) + rows,
+            minDp = 96,
+            maxDp = 260
+        )
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(VmShapes.small)
+            .horizontalScroll(rememberScrollState())
+            .border(0.5.dp, colors.outline, VmShapes.small)
+    ) {
+        // Header row
+        Row(
+            modifier = Modifier
+                .height(IntrinsicSize.Min)
+                .background(colors.primary.copy(alpha = 0.14f))
+        ) {
+            colWidthsDp.forEachIndexed { idx, w ->
+                val text = headers.getOrElse(idx) { "" }
+                Box(
+                    modifier = Modifier
+                        .width(w.dp)
+                        .fillMaxHeight()
+                        .border(0.5.dp, colors.outline.copy(alpha = 0.6f))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = renderInlineMarkdown(text, colors),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+        // Data rows
+        rows.forEachIndexed { rIdx, row ->
+            val bg = if (rIdx % 2 == 1) colors.surfaceVariant.copy(alpha = 0.4f) else colors.surface
+            Row(
+                modifier = Modifier
+                    .height(IntrinsicSize.Min)
+                    .background(bg)
+            ) {
+                colWidthsDp.forEachIndexed { cIdx, w ->
+                    val cell = row.getOrElse(cIdx) { "" }
+                    Box(
+                        modifier = Modifier
+                            .width(w.dp)
+                            .fillMaxHeight()
+                            .border(0.5.dp, colors.outline.copy(alpha = 0.45f))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = renderInlineMarkdown(cell, colors),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun splitMdTableRow(line: String): List<String> {
+    val cleaned = line.trim().removePrefix("|").removeSuffix("|")
+    return cleaned.split("|").map { it.trim() }
+}
+
+private fun isMdTableSeparator(line: String): Boolean {
+    val trimmed = line.trim()
+    if (!trimmed.contains("|")) return false
+    val cells = splitMdTableRow(trimmed)
+    return cells.isNotEmpty() && cells.all { it.matches(Regex("^:?-{2,}:?$")) }
+}
+
 private fun parseMarkdownBlocks(raw: String): List<MdBlock> {
     val lines = raw.lines()
     val blocks = mutableListOf<MdBlock>()
@@ -292,6 +387,20 @@ private fun parseMarkdownBlocks(raw: String): List<MdBlock> {
             continue
         }
 
+        if (trimmed.contains("|") && i + 1 < lines.size && isMdTableSeparator(lines[i + 1])) {
+            val headers = splitMdTableRow(trimmed)
+            val tableRows = mutableListOf<List<String>>()
+            i += 2
+            while (i < lines.size) {
+                val rTrim = lines[i].trim()
+                if (rTrim.isEmpty() || !rTrim.contains("|")) break
+                tableRows.add(splitMdTableRow(rTrim))
+                i++
+            }
+            blocks.add(MdBlock.Table(headers = headers, rows = tableRows))
+            continue
+        }
+
         val paraLines = mutableListOf(trimmed)
         i++
         while (i < lines.size) {
@@ -304,7 +413,8 @@ private fun parseMarkdownBlocks(raw: String): List<MdBlock> {
                 next.startsWith("* ") ||
                 numberedRegex.matches(next) ||
                 next == "---" ||
-                next == "***"
+                next == "***" ||
+                (next.contains("|") && i + 1 < lines.size && isMdTableSeparator(lines[i + 1]))
             ) {
                 break
             }

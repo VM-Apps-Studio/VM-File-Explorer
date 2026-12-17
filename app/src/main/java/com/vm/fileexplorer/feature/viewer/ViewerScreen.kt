@@ -1311,6 +1311,31 @@ private fun HtmlLiveWebView(
                                   window.vmCopy = poly;
                                 }
                               }
+                              // Universal horizontal scroll + nowrap code pills for HTML tables
+                              try {
+                                if (!document.getElementById('vm-table-enhance-style')) {
+                                  var st = document.createElement('style');
+                                  st.id = 'vm-table-enhance-style';
+                                  st.textContent =
+                                    '.vm-table-scroll{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0;border-radius:8px;}' +
+                                    '.vm-table-scroll>table{width:max-content;min-width:100%;border-collapse:collapse;}' +
+                                    '.vm-table-scroll th,.vm-table-scroll td code,.vm-table-scroll th code{white-space:nowrap;word-break:normal;overflow-wrap:normal;}' +
+                                    '.vm-table-scroll td{word-break:normal;overflow-wrap:normal;}';
+                                  (document.head || document.documentElement).appendChild(st);
+                                }
+                                var tables = document.querySelectorAll('table');
+                                for (var ti = 0; ti < tables.length; ti++) {
+                                  var tb = tables[ti];
+                                  if (tb.getAttribute('data-vm-scroll-wrapped') === '1') continue;
+                                  var parent = tb.parentElement;
+                                  if (parent && parent.classList && parent.classList.contains('vm-table-scroll')) continue;
+                                  var wrap = document.createElement('div');
+                                  wrap.className = 'vm-table-scroll';
+                                  parent.insertBefore(wrap, tb);
+                                  wrap.appendChild(tb);
+                                  tb.setAttribute('data-vm-scroll-wrapped', '1');
+                                }
+                              } catch (e) {}
                               var savedY = $savedScrollY;
                               if (savedY > 0) {
                                 setTimeout(function() { window.scrollTo(0, savedY); }, 80);
