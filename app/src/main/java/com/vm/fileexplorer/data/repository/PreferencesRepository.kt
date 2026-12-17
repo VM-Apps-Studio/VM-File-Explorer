@@ -45,6 +45,8 @@ class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
         dataStore.saveExplorerViewSettings(viewMode, sortField, sortOrder, showHidden)
     suspend fun saveExplorerTabs(tabPaths: List<String>, activeTabIndex: Int) =
         dataStore.saveExplorerTabs(tabPaths, activeTabIndex)
+    suspend fun saveExplorerDualPane(isDualPane: Boolean, secondaryPath: String) =
+        dataStore.saveExplorerDualPane(isDualPane, secondaryPath)
     suspend fun saveVirtualGroups(groups: List<VirtualGroup>) = dataStore.saveVirtualGroups(groups)
 
     suspend fun resetToDefaults() {

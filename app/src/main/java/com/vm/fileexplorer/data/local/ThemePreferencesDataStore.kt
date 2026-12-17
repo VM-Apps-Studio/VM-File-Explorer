@@ -35,7 +35,9 @@ data class ExplorerViewPrefs(
     val sortOrder: SortOrder = SortOrder.DESCENDING,
     val showHidden: Boolean = false,
     val tabPaths: List<String> = emptyList(),
-    val activeTabIndex: Int = 0
+    val activeTabIndex: Int = 0,
+    val isDualPane: Boolean = false,
+    val secondaryPath: String = ""
 )
 
 class ThemePreferencesDataStore(private val context: Context) {
@@ -55,6 +57,8 @@ class ThemePreferencesDataStore(private val context: Context) {
         val SHOW_HIDDEN = booleanPreferencesKey("explorer_show_hidden")
         val TAB_PATHS = stringPreferencesKey("explorer_tab_paths")
         val ACTIVE_TAB_INDEX = intPreferencesKey("explorer_active_tab_index")
+        val DUAL_PANE = booleanPreferencesKey("explorer_dual_pane")
+        val SECONDARY_PATH = stringPreferencesKey("explorer_secondary_path")
         val FOLDER_COLORS = stringPreferencesKey("explorer_folder_colors")
         val PINNED_PATHS = stringSetPreferencesKey("explorer_pinned_paths")
         val CUSTOM_ORDERS = stringPreferencesKey("explorer_custom_orders")
@@ -121,7 +125,9 @@ class ThemePreferencesDataStore(private val context: Context) {
         val showHidden = p[Keys.SHOW_HIDDEN] ?: false
         val tabPaths = p[Keys.TAB_PATHS]?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
         val activeIdx = p[Keys.ACTIVE_TAB_INDEX] ?: 0
-        return ExplorerViewPrefs(viewMode, sortField, sortOrder, showHidden, tabPaths, activeIdx)
+        val isDualPane = p[Keys.DUAL_PANE] ?: false
+        val secondaryPath = p[Keys.SECONDARY_PATH].orEmpty()
+        return ExplorerViewPrefs(viewMode, sortField, sortOrder, showHidden, tabPaths, activeIdx, isDualPane, secondaryPath)
     }
 
     suspend fun saveExplorerViewSettings(
@@ -142,6 +148,13 @@ class ThemePreferencesDataStore(private val context: Context) {
         context.themeDataStore.edit {
             it[Keys.TAB_PATHS] = tabPaths.joinToString("\n")
             it[Keys.ACTIVE_TAB_INDEX] = activeTabIndex
+        }
+    }
+
+    suspend fun saveExplorerDualPane(isDualPane: Boolean, secondaryPath: String) {
+        context.themeDataStore.edit {
+            it[Keys.DUAL_PANE] = isDualPane
+            it[Keys.SECONDARY_PATH] = secondaryPath
         }
     }
 

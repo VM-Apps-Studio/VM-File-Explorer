@@ -70,23 +70,25 @@ class ExplorerViewModel(
     init {
         val rootPath = fileRepository.getPrimaryRootPath()
         val saved = runBlocking { preferencesRepository.getExplorerViewPrefs() }
-        val restoredPaths = saved.tabPaths.filter {
-            it == TrashManager.TRASH_VIRTUAL_PATH ||
-                it == COLOR_FOLDERS_VIRTUAL_PATH ||
-                QuickFilter.fromVirtualPath(it) != null ||
-                ZipEngine.isVirtualZipPath(it) ||
-                File(it).exists()
-        }.ifEmpty { listOf(rootPath) }
+        val restoredPaths = saved.tabPaths
+            .map { resolveRestoredPath(it, rootPath) }
+            .ifEmpty { listOf(rootPath) }
         val restoredTabs = restoredPaths.map { p ->
             ExplorerTab(id = nextTabId++, title = tabTitleFor(p), currentPath = p)
         }
         val safeIdx = saved.activeTabIndex.coerceIn(0, restoredTabs.lastIndex)
+        val restoredSecondary = if (saved.secondaryPath.isNotBlank()) {
+            resolveRestoredPath(saved.secondaryPath, rootPath)
+        } else {
+            rootPath
+        }
         _uiState.update {
             it.copy(
                 hasPermission = permissionHelper.hasFullStorageAccess(),
                 tabs = restoredTabs,
                 activeTabIndex = safeIdx,
-                secondaryPath = rootPath,
+                isDualPane = saved.isDualPane,
+                secondaryPath = restoredSecondary,
                 viewMode = saved.viewMode,
                 sortField = saved.sortField,
                 sortOrder = saved.sortOrder,
@@ -321,6 +323,7 @@ class ExplorerViewModel(
                 secondaryPath = it.secondaryPath.ifEmpty { fileRepository.getPrimaryRootPath() }
             )
         }
+        persistDualPane()
         if (next) loadSecondaryPane()
     }
 
@@ -338,6 +341,7 @@ class ExplorerViewModel(
             path != TrashManager.TRASH_VIRTUAL_PATH && path != PrivacyVaultManager.VAULT_VIRTUAL_PATH && path != COLOR_FOLDERS_VIRTUAL_PATH && QuickFilter.fromVirtualPath(path) == null
         ) {
             _uiState.update { it.copy(secondaryPath = path) }
+            persistDualPane()
             loadSecondaryPane()
             return
         }
@@ -354,10 +358,12 @@ class ExplorerViewModel(
             )
         }
         loadActiveTab()
+        persistTabs()
     }
 
     fun navigateSecondaryTo(path: String) {
         _uiState.update { it.copy(secondaryPath = path, activePane = 1) }
+        persistDualPane()
         loadSecondaryPane()
     }
 
@@ -833,6 +839,36 @@ class ExplorerViewModel(
                 activeTabIndex = s.activeTabIndex
             )
         }
+    }
+
+    private fun persistDualPane() {
+        val s = _uiState.value
+        val safeSecondary = s.secondaryPath
+            .takeIf { it.isNotBlank() && it != PrivacyVaultManager.VAULT_VIRTUAL_PATH }
+            ?: fileRepository.getPrimaryRootPath()
+        viewModelScope.launch {
+            preferencesRepository.saveExplorerDualPane(
+                isDualPane = s.isDualPane,
+                secondaryPath = safeSecondary
+            )
+        }
+    }
+
+    private fun resolveRestoredPath(path: String, fallbackRoot: String): String {
+        if (path == PrivacyVaultManager.VAULT_VIRTUAL_PATH) return fallbackRoot
+        if (path == TrashManager.TRASH_VIRTUAL_PATH ||
+            path == COLOR_FOLDERS_VIRTUAL_PATH ||
+            QuickFilter.fromVirtualPath(path) != null ||
+            ZipEngine.isVirtualZipPath(path)
+        ) {
+            return path
+        }
+        var current: File? = File(path)
+        while (current != null) {
+            if (current.exists() && current.isDirectory) return current.absolutePath
+            current = current.parentFile
+        }
+        return fallbackRoot
     }
 
     fun showDialog(dialog: ExplorerDialog) {
