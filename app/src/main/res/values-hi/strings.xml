@@ -45,7 +45,7 @@
     <!-- ड्रॉअर -->
     <string name="drawer_storage_section">स्टोरेज</string>
     <string name="drawer_bookmarks_section">बुकमार्क्स</string>
-    <string name="drawer_tools_section">टूल्स और सेटिंग्स</string>
+    <string name="drawer_tools_section">टूल्स</string>
     <string name="drawer_free_space">%2$s में से %1$s खाली</string>
     <string name="drawer_remove_bookmark">बुकमार्क हटाएँ</string>
 
@@ -346,6 +346,9 @@
     <string name="conflict_skip_desc">मौजूदा आइटम को न बदलें</string>
     <string name="explorer_pasted_count">%1$d आइटम पेस्ट हो गए</string>
     <string name="drawer_private_vault">प्राइवेट वॉल्ट</string>
+    <string name="drawer_downloads">डाउनलोड्स</string>
+    <string name="drawer_privacy_section">गोपनीयता और रिकवरी</string>
+    <string name="drawer_app_section">ऐप और सेटिंग्स</string>
     <string name="explorer_action_hide">हाइड करें</string>
     <string name="explorer_action_show">शो (अन्हाइड) करें</string>
     <string name="explorer_action_lock_folder">फ़ोल्डर लॉक करें</string>

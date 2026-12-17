@@ -45,7 +45,7 @@
     <!-- Drawer -->
     <string name="drawer_storage_section">Storage</string>
     <string name="drawer_bookmarks_section">Bookmarks</string>
-    <string name="drawer_tools_section">Tools &amp; Settings</string>
+    <string name="drawer_tools_section">Tools</string>
     <string name="drawer_free_space">%1$s free of %2$s</string>
     <string name="drawer_remove_bookmark">Remove bookmark</string>
 
@@ -346,6 +346,9 @@
     <string name="conflict_skip_desc">Keep existing item untouched</string>
     <string name="explorer_pasted_count">%1$d item(s) pasted</string>
     <string name="drawer_private_vault">Private Vault</string>
+    <string name="drawer_downloads">Downloads</string>
+    <string name="drawer_privacy_section">Privacy &amp; Recovery</string>
+    <string name="drawer_app_section">App &amp; Settings</string>
     <string name="explorer_action_hide">Hide</string>
     <string name="explorer_action_show">Show (Unhide)</string>
     <string name="explorer_action_lock_folder">Lock folder</string>

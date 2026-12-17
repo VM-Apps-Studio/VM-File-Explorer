@@ -19,7 +19,9 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import android.os.Environment
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Lock
@@ -132,12 +134,14 @@ fun ExplorerDrawerContent(
                 HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = VmDimens.space2))
             }
 
-            // Quick Access: Recent, Recycle Bin, Media Categories
+            // Quick Access: Recent, Downloads, Media Categories
+            val downloadsPath = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS
+            ).absolutePath
             DrawerSectionTitle(stringResource(R.string.drawer_quick_section))
             val quickItems = listOf(
                 Triple(QuickFilter.toVirtualPath(QuickFilter.RECENT), R.string.filter_recent, Icons.Outlined.History to Color(0xFF1976D2)),
-                Triple(TrashManager.TRASH_VIRTUAL_PATH, R.string.filter_trash, Icons.Outlined.DeleteOutline to Color(0xFFD32F2F)),
-                Triple(PrivacyVaultManager.VAULT_VIRTUAL_PATH, R.string.drawer_private_vault, Icons.Outlined.Lock to Color(0xFF5E35B1)),
+                Triple(downloadsPath, R.string.drawer_downloads, Icons.Outlined.Download to Color(0xFF00897B)),
                 Triple(QuickFilter.toVirtualPath(QuickFilter.IMAGE), R.string.cat_images, Icons.Outlined.Image to Color(0xFFD81B60)),
                 Triple(QuickFilter.toVirtualPath(QuickFilter.VIDEO), R.string.cat_videos, Icons.Outlined.VideoFile to Color(0xFF8E24AA)),
                 Triple(QuickFilter.toVirtualPath(QuickFilter.AUDIO), R.string.cat_audio, Icons.Outlined.AudioFile to Color(0xFFF4511E)),
@@ -220,6 +224,24 @@ fun ExplorerDrawerContent(
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
             HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = VmDimens.space2))
+            DrawerSectionTitle(stringResource(R.string.drawer_privacy_section))
+            NavigationDrawerItem(
+                selected = currentPath == PrivacyVaultManager.VAULT_VIRTUAL_PATH,
+                onClick = { onSelectPath(PrivacyVaultManager.VAULT_VIRTUAL_PATH) },
+                icon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color(0xFF5E35B1)) },
+                label = { Text(stringResource(R.string.drawer_private_vault)) },
+                modifier = Modifier.padding(horizontal = VmDimens.space3)
+            )
+            NavigationDrawerItem(
+                selected = currentPath == TrashManager.TRASH_VIRTUAL_PATH,
+                onClick = { onSelectPath(TrashManager.TRASH_VIRTUAL_PATH) },
+                icon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = Color(0xFFD32F2F)) },
+                label = { Text(stringResource(R.string.filter_trash)) },
+                modifier = Modifier.padding(horizontal = VmDimens.space3)
+            )
+
+            HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = VmDimens.space2))
+            DrawerSectionTitle(stringResource(R.string.drawer_app_section))
             NavigationDrawerItem(
                 selected = false,
                 onClick = onOpenAppearance,
