@@ -168,7 +168,6 @@ import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.FileCategory
-import com.vm.fileexplorer.data.filesystem.FileCategory
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.filesystem.SearchDateFilter
 import com.vm.fileexplorer.data.filesystem.SearchFilter
