@@ -12,8 +12,8 @@ android {
         applicationId = "com.vm.fileexplorer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 81
-        versionName = "2.32.1"
+        versionCode = 82
+        versionName = "2.32.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
