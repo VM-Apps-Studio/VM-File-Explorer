@@ -210,7 +210,6 @@ fun ExplorerScreen(
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showTabMenu by remember { mutableStateOf(false) }
     var showToolsMenu by remember { mutableStateOf(false) }
-    var showPasteMenu by remember { mutableStateOf(false) }
     var showSelectionMoreMenu by remember { mutableStateOf(false) }
 
     val shareTitle = stringResource(R.string.explorer_action_share)
@@ -555,36 +554,28 @@ fun ExplorerScreen(
                                 }
                                 state.clipboard?.let { clip ->
                                     if (!isVirtual || isRealZipArchive) {
-                                        Box {
-                                            IconButton(onClick = { showPasteMenu = true }) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.ContentPaste,
-                                                    contentDescription = stringResource(R.string.explorer_action_paste),
-                                                    tint = colors.primary
-                                                )
-                                            }
-                                            VmDropdownMenu(
-                                                expanded = showPasteMenu,
-                                                onDismissRequest = { showPasteMenu = false }
-                                            ) {
-                                                VmDropdownMenuItem(
-                                                    text = stringResource(R.string.explorer_paste_count, clip.paths.size),
-                                                    icon = Icons.Outlined.ContentPaste,
+                                        val pasteHaptics = LocalHapticFeedback.current
+                                        Box(
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .clip(CircleShape)
+                                                .combinedClickable(
                                                     onClick = {
-                                                        showPasteMenu = false
                                                         if (isRealZipArchive) viewModel.addClipboardIntoCurrentZip()
                                                         else viewModel.pasteClipboard()
-                                                    }
-                                                )
-                                                VmDropdownMenuItem(
-                                                    text = stringResource(R.string.explorer_clear_clipboard),
-                                                    icon = Icons.Outlined.Close,
-                                                    onClick = {
-                                                        showPasteMenu = false
+                                                    },
+                                                    onLongClick = {
+                                                        pasteHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         viewModel.clearClipboard()
                                                     }
-                                                )
-                                            }
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.ContentPaste,
+                                                contentDescription = stringResource(R.string.explorer_paste_count, clip.paths.size),
+                                                tint = colors.primary
+                                            )
                                         }
                                     }
                                 }
