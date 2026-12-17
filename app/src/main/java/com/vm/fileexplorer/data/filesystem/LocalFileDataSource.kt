@@ -304,13 +304,9 @@ class LocalFileDataSource(private val context: Context) {
                 if (!directTarget.exists()) {
                     if (move && src.renameTo(directTarget)) {
                         count++
-                    } else {
-                        copyRecursive(src, directTarget)
-                        val copiedOk = directTarget.exists() && (src.isDirectory || directTarget.length() == src.length())
-                        if (copiedOk) {
-                            if (move) src.deleteRecursively()
-                            count++
-                        }
+                    } else if (copyRecursiveVerified(src, directTarget)) {
+                        if (move) src.deleteRecursively()
+                        count++
                     }
                 } else {
                     when (conflictResolution) {
@@ -319,19 +315,14 @@ class LocalFileDataSource(private val context: Context) {
                             val unique = resolveUniqueTarget(destDir, src.name)
                             if (move && src.renameTo(unique)) {
                                 count++
-                            } else {
-                                copyRecursive(src, unique)
+                            } else if (copyRecursiveVerified(src, unique)) {
                                 if (move) src.deleteRecursively()
                                 count++
                             }
                         }
                         ConflictResolution.REPLACE -> {
                             if (!sameLocation) {
-                                directTarget.deleteRecursively()
-                                if (move && src.renameTo(directTarget)) {
-                                    count++
-                                } else {
-                                    copyRecursive(src, directTarget)
+                                if (copyRecursiveVerified(src, directTarget)) {
                                     if (move) src.deleteRecursively()
                                     count++
                                 }
@@ -340,14 +331,11 @@ class LocalFileDataSource(private val context: Context) {
                         ConflictResolution.MERGE -> {
                             if (sameLocation) return@forEachIndexed
                             if (src.isDirectory && directTarget.isDirectory) {
-                                mergeFolders(src, directTarget, move)
-                                count++
-                            } else {
-                                directTarget.deleteRecursively()
-                                if (move && src.renameTo(directTarget)) {
+                                if (mergeFolders(src, directTarget, move)) {
                                     count++
-                                } else {
-                                    copyRecursive(src, directTarget)
+                                }
+                            } else {
+                                if (copyRecursiveVerified(src, directTarget)) {
                                     if (move) src.deleteRecursively()
                                     count++
                                 }
@@ -367,22 +355,26 @@ class LocalFileDataSource(private val context: Context) {
         }
     }
 
-    private fun mergeFolders(srcDir: File, destDir: File, move: Boolean) {
+    private fun mergeFolders(srcDir: File, destDir: File, move: Boolean): Boolean {
+        var allOk = true
         srcDir.listFiles()?.forEach { child ->
             val target = File(destDir, child.name)
             if (child.isDirectory && target.exists() && target.isDirectory) {
-                mergeFolders(child, target, move)
+                if (!mergeFolders(child, target, move)) allOk = false
             } else {
-                if (target.exists()) target.deleteRecursively()
-                if (move && child.renameTo(target)) {
-                    // moved directly
-                } else {
-                    copyRecursive(child, target)
+                val childOk = if (!target.exists() && move && child.renameTo(target)) {
+                    true
+                } else if (copyRecursiveVerified(child, target)) {
                     if (move) child.deleteRecursively()
+                    true
+                } else {
+                    false
                 }
+                if (!childOk) allOk = false
             }
         }
-        if (move) srcDir.deleteRecursively()
+        if (move && allOk) srcDir.deleteRecursively()
+        return allOk
     }
 
     suspend fun searchFiles(
@@ -485,19 +477,76 @@ class LocalFileDataSource(private val context: Context) {
             }
         }
 
-    private fun copyRecursive(src: File, dest: File) {
-        if (src.isDirectory) {
-            if (!dest.exists()) dest.mkdirs()
-            src.listFiles()?.forEach { child ->
-                copyRecursive(child, File(dest, child.name))
-            }
-        } else {
-            dest.parentFile?.mkdirs()
-            FileInputStream(src).use { input ->
-                FileOutputStream(dest).use { output ->
-                    input.copyTo(output, bufferSize = 16 * 1024)
+    private fun copyRecursiveVerified(src: File, dest: File): Boolean {
+        return try {
+            if (src.isDirectory) {
+                if (dest.exists() && !dest.isDirectory) {
+                    val backup = File(dest.parentFile, ".vm_bak_${System.nanoTime()}_${dest.name}")
+                    if (!dest.renameTo(backup)) return false
+                    if (!dest.mkdirs()) {
+                        backup.renameTo(dest)
+                        return false
+                    }
+                    var allOk = true
+                    src.listFiles()?.forEach { child ->
+                        if (!copyRecursiveVerified(child, File(dest, child.name))) allOk = false
+                    }
+                    if (allOk) backup.deleteRecursively() else {
+                        dest.deleteRecursively()
+                        backup.renameTo(dest)
+                    }
+                    allOk
+                } else {
+                    if (!dest.exists() && !dest.mkdirs()) return false
+                    var allOk = true
+                    src.listFiles()?.forEach { child ->
+                        if (!copyRecursiveVerified(child, File(dest, child.name))) allOk = false
+                    }
+                    allOk
+                }
+            } else {
+                val parent = dest.parentFile ?: return false
+                if (!parent.exists() && !parent.mkdirs()) return false
+                val tmp = File(parent, ".vm_tmp_${System.nanoTime()}_${dest.name}")
+                FileInputStream(src).use { input ->
+                    FileOutputStream(tmp).use { output ->
+                        input.copyTo(output, bufferSize = 16 * 1024)
+                        output.fd.sync()
+                    }
+                }
+                if (!tmp.exists() || tmp.length() != src.length()) {
+                    tmp.delete()
+                    return false
+                }
+                if (dest.exists()) {
+                    val backup = File(parent, ".vm_bak_${System.nanoTime()}_${dest.name}")
+                    if (dest.isDirectory) {
+                        if (!dest.renameTo(backup)) {
+                            tmp.delete()
+                            return false
+                        }
+                    } else if (!dest.renameTo(backup)) {
+                        tmp.delete()
+                        return false
+                    }
+                    if (tmp.renameTo(dest)) {
+                        backup.deleteRecursively()
+                        true
+                    } else {
+                        tmp.delete()
+                        backup.renameTo(dest)
+                        false
+                    }
+                } else {
+                    if (tmp.renameTo(dest)) true else {
+                        tmp.delete()
+                        false
+                    }
                 }
             }
+        } catch (e: Exception) {
+            AppLogger.e("LocalFileDataSource", "Verified copy failed for ${src.name}", e)
+            false
         }
     }
 

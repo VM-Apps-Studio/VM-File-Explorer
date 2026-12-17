@@ -435,4 +435,10 @@
     <string name="appearance_section_time_format">Time Format</string>
     <string name="time_format_12h">12 Hour (AM/PM)</string>
     <string name="time_format_24h">24 Hour</string>
+    <string name="trash_delete_selected_title">Delete Permanently?</string>
+    <string name="trash_delete_selected_msg">Permanently delete %1$d selected item(s) from Recycle Bin? This cannot be undone.</string>
+    <string name="vault_delete_selected_title">Delete from Vault?</string>
+    <string name="vault_delete_selected_msg">Permanently delete %1$d selected item(s) from Privacy Vault? This cannot be undone.</string>
+    <string name="duplicates_confirm_title">Move Duplicates to Recycle Bin?</string>
+    <string name="duplicates_confirm_msg">Move %1$d selected duplicate file(s) to Recycle Bin?</string>
 </resources>

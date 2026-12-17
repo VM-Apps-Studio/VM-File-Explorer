@@ -395,7 +395,7 @@ fun ExplorerScreen(
                                         color = colors.primary
                                     )
                                 }
-                                TextButton(onClick = viewModel::deleteSelectedTrashPermanently) {
+                                TextButton(onClick = { viewModel.showDialog(ExplorerDialog.DeleteSelectedTrashConfirm) }) {
                                     Icon(
                                         Icons.Outlined.DeleteForever,
                                         contentDescription = null,
@@ -993,7 +993,7 @@ fun ExplorerScreen(
                                         color = colors.primary
                                     )
                                 }
-                                TextButton(onClick = { viewModel.deleteSelectedTrashPermanently() }) {
+                                TextButton(onClick = { viewModel.showDialog(ExplorerDialog.DeleteSelectedTrashConfirm) }) {
                                     Icon(
                                         Icons.Outlined.DeleteForever,
                                         contentDescription = null,
@@ -1196,7 +1196,7 @@ fun ExplorerScreen(
                                     }
                                 },
                                 onRestoreItems = viewModel::unhideVaultItems,
-                                onDeleteItems = viewModel::deleteVaultItemsPermanently,
+                                onDeleteItems = { items -> viewModel.showDialog(ExplorerDialog.DeleteVaultItemsConfirm(items)) },
                                 onLockVault = { viewModel.lockPrivacySession(context.cacheDir) }
                             )
                         } else if (isTrash) {
@@ -1207,7 +1207,7 @@ fun ExplorerScreen(
                                 onRestore = viewModel::restoreTrashItem,
                                 onDeleteForever = viewModel::deleteTrashPermanently,
                                 onRestoreSelected = viewModel::restoreSelectedTrash,
-                                onDeleteSelected = viewModel::deleteSelectedTrashPermanently,
+                                onDeleteSelected = { viewModel.showDialog(ExplorerDialog.DeleteSelectedTrashConfirm) },
                                 onRestoreAll = viewModel::restoreAllTrash,
                                 onEmptyTrash = { viewModel.showDialog(ExplorerDialog.EmptyTrashConfirm) }
                             )
@@ -1550,6 +1550,22 @@ fun ExplorerScreen(
             confirmLabel = stringResource(R.string.trash_empty_action),
             isDestructive = true,
             onConfirm = viewModel::emptyTrash,
+            onDismiss = viewModel::dismissDialog
+        )
+        ExplorerDialog.DeleteSelectedTrashConfirm -> ConfirmActionDialog(
+            title = stringResource(R.string.trash_delete_selected_title),
+            body = stringResource(R.string.trash_delete_selected_msg, state.selectedTrashIds.size),
+            confirmLabel = stringResource(R.string.dialog_delete_confirm),
+            isDestructive = true,
+            onConfirm = viewModel::deleteSelectedTrashPermanently,
+            onDismiss = viewModel::dismissDialog
+        )
+        is ExplorerDialog.DeleteVaultItemsConfirm -> ConfirmActionDialog(
+            title = stringResource(R.string.vault_delete_selected_title),
+            body = stringResource(R.string.vault_delete_selected_msg, dlg.items.size),
+            confirmLabel = stringResource(R.string.dialog_delete_confirm),
+            isDestructive = true,
+            onConfirm = { viewModel.deleteVaultItemsPermanently(dlg.items) },
             onDismiss = viewModel::dismissDialog
         )
         is ExplorerDialog.Properties -> FilePropertiesDialog(

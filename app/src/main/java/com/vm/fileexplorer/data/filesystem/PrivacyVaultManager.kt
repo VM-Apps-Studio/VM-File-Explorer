@@ -199,6 +199,7 @@ class PrivacyVaultManager(private val context: Context) {
                     var fileCount = 0
                     val emptyDirs = JSONArray()
 
+                    var allEncrypted = true
                     src.walkTopDown().forEach { entry ->
                         val rel = entry.relativeTo(src).path
                         if (entry.isDirectory) {
@@ -209,8 +210,16 @@ class PrivacyVaultManager(private val context: Context) {
                             totalBytes += entry.length()
                             fileCount++
                             scannedPaths.add(entry.absolutePath)
-                            encryptFile(entry, File(destDir, "$rel.vmv"))
+                            val outEnc = File(destDir, "$rel.vmv")
+                            encryptFile(entry, outEnc)
+                            if (!outEnc.exists() || outEnc.length() < MAGIC_HEADER.size) {
+                                allEncrypted = false
+                            }
                         }
+                    }
+                    if (!allEncrypted) {
+                        destDir.deleteRecursively()
+                        throw IllegalStateException("Encryption verification failed for ${src.name}")
                     }
                     if (emptyDirs.length() > 0) {
                         File(destDir, ".empty_dirs.json").writeText(emptyDirs.toString())
@@ -234,6 +243,10 @@ class PrivacyVaultManager(private val context: Context) {
                     val destFile = File(vaultDataDir, relName)
                     val size = src.length()
                     encryptFile(src, destFile)
+                    if (!destFile.exists() || destFile.length() < MAGIC_HEADER.size) {
+                        destFile.delete()
+                        throw IllegalStateException("Encryption verification failed for ${src.name}")
+                    }
                     scannedPaths.add(src.absolutePath)
                     src.delete()
                     index.add(
@@ -289,18 +302,22 @@ class PrivacyVaultManager(private val context: Context) {
                             }
                         }
                     }
+                    var allDecrypted = true
                     stored.walkTopDown()
                         .filter { it.isFile && it.name != ".empty_dirs.json" && it.name.endsWith(".vmv") }
                         .forEach { encFile ->
                             val rel = encFile.relativeTo(stored).path.removeSuffix(".vmv")
                             val outFile = File(targetBase, rel)
                             decryptFile(encFile, outFile)
+                            if (!outFile.exists()) allDecrypted = false
                             scannedPaths.add(outFile.absolutePath)
                         }
+                    if (!allDecrypted) throw IllegalStateException("Decryption verification failed for ${item.originalName}")
                     stored.deleteRecursively()
                 } else {
                     targetBase.parentFile?.mkdirs()
                     decryptFile(stored, targetBase)
+                    if (!targetBase.exists()) throw IllegalStateException("Decryption verification failed for ${item.originalName}")
                     scannedPaths.add(targetBase.absolutePath)
                     stored.delete()
                 }

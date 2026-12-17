@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.FileCopy
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.shape.CircleShape
@@ -34,12 +35,15 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -76,6 +80,7 @@ fun DuplicatesScreen(
     val colors = LocalVmColors.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var showConfirmTrash by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -166,20 +171,7 @@ fun DuplicatesScreen(
                                         )
                                     }
                                     Button(
-                                        onClick = {
-                                            viewModel.trashSelected(
-                                                onDone = { count ->
-                                                    scope.launch {
-                                                        snackbarHostState.showSnackbar(
-                                                            context.getString(R.string.trash_moved_msg, count)
-                                                        )
-                                                    }
-                                                },
-                                                onError = { msg ->
-                                                    scope.launch { snackbarHostState.showSnackbar(msg) }
-                                                }
-                                            )
-                                        },
+                                        onClick = { showConfirmTrash = true },
                                         enabled = state.selectedPaths.isNotEmpty(),
                                         colors = ButtonDefaults.buttonColors(containerColor = colors.error),
                                         contentPadding = PaddingValues(horizontal = VmDimens.space2),
@@ -313,5 +305,38 @@ private fun DuplicateGroupCard(
                 }
             }
         }
+    }
+    if (showConfirmTrash) {
+        AlertDialog(
+            onDismissRequest = { showConfirmTrash = false },
+            title = { Text(stringResource(R.string.duplicates_confirm_title)) },
+            text = { Text(stringResource(R.string.duplicates_confirm_msg, state.selectedPaths.size)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConfirmTrash = false
+                        viewModel.trashSelected(
+                            onDone = { count ->
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(R.string.trash_moved_msg, count)
+                                    )
+                                }
+                            },
+                            onError = { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        )
+                    }
+                ) {
+                    Text(stringResource(R.string.dialog_delete_confirm), color = colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmTrash = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 }

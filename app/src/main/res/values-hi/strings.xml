@@ -435,4 +435,10 @@
     <string name="appearance_section_time_format">समय प्रारूप</string>
     <string name="time_format_12h">12 घंटे (AM/PM)</string>
     <string name="time_format_24h">24 घंटे</string>
+    <string name="trash_delete_selected_title">स्थायी रूप से हटाएं?</string>
+    <string name="trash_delete_selected_msg">रीसाइकल बिन से चयनित %1$d आइटम स्थायी रूप से हटाएं? इन्हें वापस नहीं लाया जा सकेगा।</string>
+    <string name="vault_delete_selected_title">वॉल्ट से हटाएं?</string>
+    <string name="vault_delete_selected_msg">प्राइवेसी वॉल्ट से चयनित %1$d आइटम स्थायी रूप से हटाएं? इन्हें वापस नहीं लाया जा सकेगा।</string>
+    <string name="duplicates_confirm_title">डुप्लिकेट रीसाइकल बिन में भेजें?</string>
+    <string name="duplicates_confirm_msg">चयनित %1$d डुप्लिकेट फ़ाइल(ें) रीसाइकल बिन में भेजें?</string>
 </resources>

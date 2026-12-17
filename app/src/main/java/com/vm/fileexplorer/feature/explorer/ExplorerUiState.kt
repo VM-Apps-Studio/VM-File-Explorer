@@ -55,6 +55,8 @@ sealed interface ExplorerDialog {
     data class GroupColorPicker(val group: VirtualGroup) : ExplorerDialog
     data class DeleteZipEntriesConfirm(val paths: List<String>) : ExplorerDialog
     data object EmptyTrashConfirm : ExplorerDialog
+    data object DeleteSelectedTrashConfirm : ExplorerDialog
+    data class DeleteVaultItemsConfirm(val items: List<com.vm.fileexplorer.data.filesystem.VaultItem>) : ExplorerDialog
     data class ZipName(val paths: List<String>) : ExplorerDialog
     data class ArchivePassword(
         val archivePath: String,
