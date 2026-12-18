@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Bluetooth
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.ThemePreferences
@@ -161,13 +163,32 @@ fun FileListRow(
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = thumbnail
+                    val isPdfFile = item.extension.equals("pdf", ignoreCase = true)
                     if (bmp != null) {
                         Image(
                             bitmap = bmp,
                             contentDescription = null,
-                            contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
+                            contentScale = if (item.category == FileCategory.APK || isPdfFile) ContentScale.Fit else ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (isPdfFile) Modifier.background(Color.White) else Modifier)
                         )
+                        if (item.category == FileCategory.VIDEO) {
+                            Box(
+                                modifier = Modifier
+                                    .size(if (compact) 16.dp else 18.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.56f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(if (compact) 11.dp else 12.dp)
+                                )
+                            }
+                        }
                     } else if (!item.isDirectory) {
                         FileTypeIconBadge(
                             fileName = item.name,
@@ -198,6 +219,23 @@ fun FileListRow(
                             contentDescription = null,
                             tint = colors.onPrimary,
                             modifier = Modifier.size(if (compact) 9.dp else 10.dp)
+                        )
+                    }
+                } else if (thumbnail != null && item.extension.equals("pdf", ignoreCase = true)) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color(0xFFD32F2F))
+                            .padding(horizontal = 2.dp, vertical = 0.5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "PDF",
+                            color = Color.White,
+                            fontSize = 6.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 7.sp
                         )
                     }
                 }
@@ -373,13 +411,32 @@ fun FileGridTile(
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = thumbnail
+                    val isPdfFile = item.extension.equals("pdf", ignoreCase = true)
                     if (bmp != null) {
                         Image(
                             bitmap = bmp,
                             contentDescription = null,
-                            contentScale = if (item.category == FileCategory.APK) ContentScale.Fit else ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
+                            contentScale = if (item.category == FileCategory.APK || isPdfFile) ContentScale.Fit else ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (isPdfFile) Modifier.background(Color.White) else Modifier)
                         )
+                        if (item.category == FileCategory.VIDEO) {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.56f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
                     } else if (!item.isDirectory) {
                         FileTypeIconBadge(
                             fileName = item.name,
@@ -410,6 +467,23 @@ fun FileGridTile(
                             contentDescription = null,
                             tint = colors.onPrimary,
                             modifier = Modifier.size(10.dp)
+                        )
+                    }
+                } else if (thumbnail != null && item.extension.equals("pdf", ignoreCase = true)) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color(0xFFD32F2F))
+                            .padding(horizontal = 3.dp, vertical = 1.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "PDF",
+                            color = Color.White,
+                            fontSize = 7.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 8.sp
                         )
                     }
                 }
