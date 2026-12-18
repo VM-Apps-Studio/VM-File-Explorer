@@ -51,12 +51,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
@@ -150,6 +152,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -822,23 +825,25 @@ fun ExplorerScreen(
                         }
                         if (!isTrash && !isFilter && !isColorFolders) {
                             val activeRoot = state.storageRoots.firstOrNull { currentPath.startsWith(it.path) }
-                            Row(
+                            val isAtRoot = activeRoot != null && currentPath.trimEnd('/') == activeRoot.path.trimEnd('/')
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(colors.surface),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .background(colors.surface)
                             ) {
-                                Box(modifier = Modifier.weight(1f).padding(end = VmDimens.space2)) {
-                                    BreadcrumbBar(path = currentPath, onNavigateTo = viewModel::navigateTo)
-                                }
-                                if (activeRoot != null && activeRoot.totalBytes > 0L) {
+                                BreadcrumbBar(path = currentPath, onNavigateTo = viewModel::navigateTo)
+                                if (isAtRoot && activeRoot != null && activeRoot.totalBytes > 0L) {
                                     val usedPct = (((activeRoot.totalBytes - activeRoot.freeBytes) * 100L) / activeRoot.totalBytes).toInt().coerceIn(0, 100)
                                     Text(
                                         text = "${FileFormatters.formatBytes(activeRoot.freeBytes)} free • $usedPct%",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.textSecondary,
                                         maxLines = 1,
-                                        modifier = Modifier.padding(end = VmDimens.space3)
+                                        modifier = Modifier.padding(
+                                            start = VmDimens.space4,
+                                            end = VmDimens.space3,
+                                            bottom = VmDimens.space1
+                                        )
                                     )
                                 }
                             }
@@ -910,6 +915,14 @@ fun ExplorerScreen(
                                 }) {
                                     Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.explorer_action_delete))
                                 }
+                                if (hasFilesOnly) {
+                                    IconButton(onClick = {
+                                        FileShareHelper.shareFiles(context, state.selectedPaths.toList(), shareTitle)
+                                        viewModel.clearSelection()
+                                    }) {
+                                        Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.explorer_action_share))
+                                    }
+                                }
                                 if (singleItem != null) {
                                     IconButton(onClick = { viewModel.showDialog(ExplorerDialog.Rename(singleItem)) }) {
                                         Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
@@ -919,28 +932,23 @@ fun ExplorerScreen(
                                         Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = stringResource(R.string.explorer_action_rename))
                                     }
                                 }
-                                IconButton(onClick = { viewModel.showDialog(ExplorerDialog.ColorPicker(state.selectedPaths.toList())) }) {
-                                    Icon(Icons.Outlined.Palette, contentDescription = stringResource(R.string.explorer_action_color))
-                                }
                                 Box {
                                     IconButton(onClick = { showSelectionMoreMenu = true }) {
                                         Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.explorer_more_cd))
                                     }
                                     VmDropdownMenu(
                                         expanded = showSelectionMoreMenu,
-                                        onDismissRequest = { showSelectionMoreMenu = false }
+                                        onDismissRequest = { showSelectionMoreMenu = false },
+                                        offset = DpOffset(x = 8.dp, y = (-8).dp)
                                     ) {
-                                        if (hasFilesOnly) {
-                                            VmDropdownMenuItem(
-                                                text = stringResource(R.string.explorer_action_share),
-                                                icon = Icons.Outlined.Share,
-                                                onClick = {
-                                                    showSelectionMoreMenu = false
-                                                    FileShareHelper.shareFiles(context, state.selectedPaths.toList(), shareTitle)
-                                                    viewModel.clearSelection()
-                                                }
-                                            )
-                                        }
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.explorer_action_color),
+                                            icon = Icons.Outlined.Palette,
+                                            onClick = {
+                                                showSelectionMoreMenu = false
+                                                viewModel.showDialog(ExplorerDialog.ColorPicker(state.selectedPaths.toList()))
+                                            }
+                                        )
                                         if (singleItem != null && !singleItem.isDirectory) {
                                             VmDropdownMenuItem(
                                                 text = stringResource(R.string.explorer_action_open_with),
@@ -980,16 +988,6 @@ fun ExplorerScreen(
                                                 onClick = {
                                                     showSelectionMoreMenu = false
                                                     viewModel.togglePinPaths(state.selectedPaths.toList())
-                                                }
-                                            )
-                                        }
-                                        if (singleItem != null) {
-                                            VmDropdownMenuItem(
-                                                text = stringResource(R.string.explorer_action_properties),
-                                                icon = Icons.Outlined.Info,
-                                                onClick = {
-                                                    showSelectionMoreMenu = false
-                                                    viewModel.openProperties(singleItem)
                                                 }
                                             )
                                         }
@@ -1047,6 +1045,17 @@ fun ExplorerScreen(
                                                     }
                                                 )
                                             }
+                                        }
+                                        if (singleItem != null) {
+                                            HorizontalDivider(color = colors.outline)
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.explorer_action_properties),
+                                                icon = Icons.Outlined.Info,
+                                                onClick = {
+                                                    showSelectionMoreMenu = false
+                                                    viewModel.openProperties(singleItem)
+                                                }
+                                            )
                                         }
                                     }
                                 }
@@ -1159,11 +1168,12 @@ fun ExplorerScreen(
                                 }
                                 Box {
                                     IconButton(onClick = { showToolsMenu = true }) {
-                                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.explorer_tools_cd))
+                                        Icon(Icons.Outlined.GridView, contentDescription = stringResource(R.string.explorer_tools_cd))
                                     }
                                     VmDropdownMenu(
                                         expanded = showToolsMenu,
-                                        onDismissRequest = { showToolsMenu = false }
+                                        onDismissRequest = { showToolsMenu = false },
+                                        offset = DpOffset(x = 8.dp, y = (-8).dp)
                                     ) {
                                         VmDropdownMenuItem(
                                             text = stringResource(R.string.action_open_analyzer),
@@ -1195,6 +1205,14 @@ fun ExplorerScreen(
                                             onClick = {
                                                 showToolsMenu = false
                                                 onOpenWifiShare()
+                                            }
+                                        )
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.action_open_ftp_client),
+                                            icon = Icons.Outlined.Cloud,
+                                            onClick = {
+                                                showToolsMenu = false
+                                                onOpenFtpClient()
                                             }
                                         )
                                         HorizontalDivider(color = colors.outline)

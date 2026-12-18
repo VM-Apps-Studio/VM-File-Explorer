@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
@@ -32,19 +33,21 @@ fun VmDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    offset: DpOffset = DpOffset(x = 0.dp, y = 4.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = LocalVmColors.current
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        shape = RoundedCornerShape(20.dp),
+        offset = offset,
+        shape = RoundedCornerShape(16.dp),
         containerColor = colors.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 8.dp,
+        shadowElevation = 6.dp,
         modifier = modifier
-            .widthIn(min = 216.dp)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .widthIn(min = 220.dp, max = 264.dp)
+            .padding(horizontal = 4.dp),
         content = content
     )
 }
