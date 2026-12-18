@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.vm.fileexplorer.core.common.AppResult
 import com.vm.fileexplorer.core.common.UiState
 import com.vm.fileexplorer.data.filesystem.DuplicateGroup
+import com.vm.fileexplorer.data.local.InstantListCache
 import com.vm.fileexplorer.data.repository.FileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,15 +37,20 @@ class DuplicatesViewModel(
     fun scan(pullRefresh: Boolean = false) {
         scanJob?.cancel()
         scanJob = viewModelScope.launch {
+            val cachedDups = InstantListCache.cachedDuplicates
             _uiState.update {
-                if (pullRefresh) it.copy(isRefreshing = true, selectedPaths = emptySet())
-                else it.copy(scanState = UiState.Loading, selectedPaths = emptySet())
+                when {
+                    pullRefresh -> it.copy(isRefreshing = true, selectedPaths = emptySet())
+                    !cachedDups.isNullOrEmpty() -> it.copy(scanState = UiState.Success(cachedDups), selectedPaths = emptySet())
+                    else -> it.copy(scanState = UiState.Loading, selectedPaths = emptySet())
+                }
             }
             var finalState: UiState<List<DuplicateGroup>> = UiState.Empty
             fileRepository.findDuplicatesStream(fileRepository.getPrimaryRootPath()).collect { res ->
                 when (res) {
                     is AppResult.Success -> {
                         if (res.data.isNotEmpty()) {
+                            InstantListCache.cachedDuplicates = res.data
                             finalState = UiState.Success(res.data)
                             _uiState.update {
                                 it.copy(scanState = UiState.Success(res.data))

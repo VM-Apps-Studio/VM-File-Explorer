@@ -125,8 +125,14 @@ object MediaStoreQueryHelper {
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.DATE_MODIFIED
         )
-        val sortOrder = "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+        // Avoid SQLite temp B-tree full-sort stall on MediaStore.Files for non-media categories;
+        // stream rows immediately and sort in memory (<0.5ms).
+        val sortOrder = when (filter) {
+            QuickFilter.DOCUMENT, QuickFilter.APK, QuickFilter.ARCHIVE -> null
+            else -> "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+        }
         val results = ArrayList<FileItem>(minOf(maxResults, 128))
+        var nextEmitAt = 5
         var lastEmitted = 0
         var scannedRows = 0
 
@@ -158,16 +164,31 @@ object MediaStoreQueryHelper {
                     if (!showHidden && item.isHidden) continue
 
                     results.add(item)
-                    if (results.size - lastEmitted >= batchSize) {
+                    if (results.size >= nextEmitAt) {
                         lastEmitted = results.size
-                        emit(results.toList())
+                        nextEmitAt = when {
+                            results.size < 20 -> 20
+                            results.size < 60 -> 60
+                            else -> results.size + 60
+                        }
+                        val snapshot = if (sortOrder == null) {
+                            results.sortedByDescending { it.lastModifiedMs }
+                        } else {
+                            results.toList()
+                        }
+                        emit(snapshot)
                     }
                 }
             }
         }
 
         if (results.isNotEmpty() && results.size != lastEmitted) {
-            emit(results.toList())
+            val finalList = if (sortOrder == null) {
+                results.sortedByDescending { it.lastModifiedMs }
+            } else {
+                results.toList()
+            }
+            emit(finalList)
         }
     }.flowOn(Dispatchers.IO)
 
@@ -183,7 +204,10 @@ object MediaStoreQueryHelper {
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.DATE_MODIFIED
         )
-        val sortOrder = "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+        val sortOrder = when (filter) {
+            QuickFilter.DOCUMENT, QuickFilter.APK, QuickFilter.ARCHIVE -> null
+            else -> "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+        }
         val results = ArrayList<FileItem>(minOf(maxResults, 128))
         var scannedRows = 0
 
@@ -216,7 +240,7 @@ object MediaStoreQueryHelper {
                     results.add(item)
                 }
             }
-            results
+            if (sortOrder == null) results.sortedByDescending { it.lastModifiedMs } else results
         }.getOrNull()
     }
 

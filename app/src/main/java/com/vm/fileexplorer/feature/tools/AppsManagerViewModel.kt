@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import com.vm.fileexplorer.core.common.AppResult
 import com.vm.fileexplorer.core.common.ErrorReason
 import com.vm.fileexplorer.core.common.UiState
+import com.vm.fileexplorer.data.local.InstantListCache
 import com.vm.fileexplorer.data.repository.FileRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,9 +88,13 @@ class AppsManagerViewModel(
     @Suppress("DEPRECATION")
     fun loadApps(pullRefresh: Boolean = false) {
         viewModelScope.launch {
+            val cachedApps = InstantListCache.cachedApps
             _uiState.update {
-                if (pullRefresh) it.copy(isRefreshing = true)
-                else it.copy(appsState = UiState.Loading)
+                when {
+                    pullRefresh -> it.copy(isRefreshing = true)
+                    !cachedApps.isNullOrEmpty() -> it.copy(appsState = UiState.Success(cachedApps))
+                    else -> it.copy(appsState = UiState.Loading)
+                }
             }
             val result = runCatching {
                 val pm = context.packageManager
@@ -150,6 +155,7 @@ class AppsManagerViewModel(
                 }
 
                 val finalSorted = collected.sortedBy { it.appName.lowercase() }
+                InstantListCache.cachedApps = finalSorted
                 _uiState.update {
                     it.copy(
                         isRefreshing = false,

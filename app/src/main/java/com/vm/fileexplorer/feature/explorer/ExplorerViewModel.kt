@@ -29,6 +29,7 @@ import com.vm.fileexplorer.data.filesystem.VaultItem
 import com.vm.fileexplorer.data.local.ThemePreferencesDataStore
 import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.data.filesystem.ZipEngine
+import com.vm.fileexplorer.data.local.InstantListCache
 import com.vm.fileexplorer.data.repository.FileRepository
 import com.vm.fileexplorer.data.repository.PreferencesRepository
 import kotlinx.coroutines.runBlocking
@@ -190,7 +191,11 @@ class ExplorerViewModel(
         loadJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
-                    filesState = if (silent && it.filesState is UiState.Success) it.filesState else UiState.Loading,
+                    filesState = when {
+                        silent && it.filesState is UiState.Success -> it.filesState
+                        !InstantListCache.getList(tab.currentPath).isNullOrEmpty() -> UiState.Success(InstantListCache.getList(tab.currentPath)!!)
+                        else -> UiState.Loading
+                    },
                     selectedPaths = emptySet(),
                     selectionAnchorPath = null
                 )
@@ -253,14 +258,19 @@ class ExplorerViewModel(
 
             val quickFilter = QuickFilter.fromVirtualPath(tab.currentPath)
             if (quickFilter != null) {
+                val cached = InstantListCache.getList(tab.currentPath)
+                if (!cached.isNullOrEmpty()) {
+                    _uiState.update { it.copy(filesState = UiState.Success(cached)) }
+                }
                 var emittedAny = false
                 fileRepository.listQuickFilterStream(quickFilter, state.showHidden).collect { batch ->
                     if (batch.isNotEmpty()) {
                         emittedAny = true
+                        InstantListCache.putList(tab.currentPath, batch)
                         _uiState.update { it.copy(filesState = UiState.Success(batch)) }
                     }
                 }
-                if (!emittedAny) {
+                if (!emittedAny && cached.isNullOrEmpty()) {
                     _uiState.update { it.copy(filesState = UiState.Empty) }
                 }
                 return@launch
@@ -271,6 +281,11 @@ class ExplorerViewModel(
                 QuickFilter.fromVirtualPath(tab.currentPath) == null
 
             if (!isSearchMode && !ZipEngine.isVirtualZipPath(tab.currentPath) && !isVirtualLocation(tab.currentPath)) {
+                val cachedDir = InstantListCache.getList(tab.currentPath)
+                if (!cachedDir.isNullOrEmpty()) {
+                    val orderedCached = applyOrdering(tab.currentPath, cachedDir)
+                    _uiState.update { it.copy(filesState = UiState.Success(orderedCached)) }
+                }
                 fileRepository.listDirectoryStream(
                     path = tab.currentPath,
                     showHidden = state.showHidden,
@@ -280,6 +295,7 @@ class ExplorerViewModel(
                     val batchUi = when (batchResult) {
                         is AppResult.Success -> {
                             val ordered = applyOrdering(tab.currentPath, batchResult.data)
+                            InstantListCache.putList(tab.currentPath, ordered)
                             if (ordered.isEmpty()) UiState.Empty else UiState.Success(ordered)
                         }
                         is AppResult.Failure -> UiState.Error(batchResult.reason, batchResult.detail)
@@ -347,19 +363,29 @@ class ExplorerViewModel(
             }
             val secondaryFilter = QuickFilter.fromVirtualPath(path)
             if (secondaryFilter != null) {
+                val cachedSec = InstantListCache.getList(path)
+                if (!cachedSec.isNullOrEmpty()) {
+                    _uiState.update { it.copy(secondaryFilesState = UiState.Success(cachedSec)) }
+                }
                 var emittedAny = false
                 fileRepository.listQuickFilterStream(secondaryFilter, state.showHidden).collect { batch ->
                     if (batch.isNotEmpty()) {
                         emittedAny = true
+                        InstantListCache.putList(path, batch)
                         _uiState.update { it.copy(secondaryFilesState = UiState.Success(batch)) }
                     }
                 }
-                if (!emittedAny) {
+                if (!emittedAny && cachedSec.isNullOrEmpty()) {
                     _uiState.update { it.copy(secondaryFilesState = UiState.Empty) }
                 }
                 return@launch
             }
             if (!ZipEngine.isVirtualZipPath(path) && !isVirtualLocation(path)) {
+                val cachedSecDir = InstantListCache.getList(path)
+                if (!cachedSecDir.isNullOrEmpty()) {
+                    val orderedCached = applyOrdering(path, cachedSecDir)
+                    _uiState.update { it.copy(secondaryFilesState = UiState.Success(orderedCached)) }
+                }
                 fileRepository.listDirectoryStream(
                     path = path,
                     showHidden = state.showHidden,
@@ -369,6 +395,7 @@ class ExplorerViewModel(
                     val batchUi = when (batchResult) {
                         is AppResult.Success -> {
                             val ordered = applyOrdering(path, batchResult.data)
+                            InstantListCache.putList(path, ordered)
                             if (ordered.isEmpty()) UiState.Empty else UiState.Success(ordered)
                         }
                         is AppResult.Failure -> UiState.Error(batchResult.reason, batchResult.detail)

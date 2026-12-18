@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.vm.fileexplorer.core.common.AppResult
 import com.vm.fileexplorer.core.common.UiState
 import com.vm.fileexplorer.data.filesystem.StorageBreakdown
+import com.vm.fileexplorer.data.local.InstantListCache
 import com.vm.fileexplorer.data.repository.FileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,15 +32,21 @@ class AnalyzerViewModel(
     fun analyze(pullRefresh: Boolean = false) {
         analyzeJob?.cancel()
         analyzeJob = viewModelScope.launch {
+            val cached = InstantListCache.cachedStorageBreakdown
             if (pullRefresh) {
                 _isRefreshing.value = true
+            } else if (cached != null) {
+                _uiState.value = UiState.Success(cached)
             } else {
                 _uiState.value = UiState.Loading
             }
             val root = fileRepository.getPrimaryRootPath()
             fileRepository.analyzeStorageStream(root).collect { res ->
                 _uiState.value = when (res) {
-                    is AppResult.Success -> UiState.Success(res.data)
+                    is AppResult.Success -> {
+                        InstantListCache.cachedStorageBreakdown = res.data
+                        UiState.Success(res.data)
+                    }
                     is AppResult.Failure -> UiState.Error(res.reason, res.detail)
                 }
             }
