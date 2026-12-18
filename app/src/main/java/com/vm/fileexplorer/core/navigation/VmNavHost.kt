@@ -43,6 +43,7 @@ fun VmNavHost(
         modifier = modifier
     ) {
         composable(VmRoutes.EXPLORER) {
+            val context = LocalContext.current
             val viewModel: ExplorerViewModel = viewModel(
                 factory = ExplorerViewModel.factory(
                     fileRepository = container.fileRepository,
