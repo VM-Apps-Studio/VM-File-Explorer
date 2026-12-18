@@ -47,7 +47,8 @@ fun VmNavHost(
                 factory = ExplorerViewModel.factory(
                     fileRepository = container.fileRepository,
                     permissionHelper = container.storagePermissionHelper,
-                    preferencesRepository = container.preferencesRepository
+                    preferencesRepository = container.preferencesRepository,
+                    appContext = context.applicationContext
                 )
             )
             ExplorerScreen(

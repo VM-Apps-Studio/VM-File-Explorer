@@ -11,6 +11,7 @@ import com.vm.fileexplorer.data.filesystem.StorageRoot
 import com.vm.fileexplorer.data.filesystem.TrashItem
 import com.vm.fileexplorer.data.filesystem.VaultItem
 import com.vm.fileexplorer.data.filesystem.ViewMode
+import com.vm.fileexplorer.data.local.StatusTag
 
 enum class ColorItemTypeFilter {
     ALL, FOLDERS, FILES
@@ -68,6 +69,7 @@ sealed interface ExplorerDialog {
     ) : ExplorerDialog
     data class Properties(val item: FileItem, val folderSize: Pair<Long, Int>? = null) : ExplorerDialog
     data class ColorPicker(val paths: List<String>) : ExplorerDialog
+    data class StatusTagPicker(val paths: List<String>) : ExplorerDialog
     data object SortAndView : ExplorerDialog
     data class SetPrivacyPin(val pendingAction: PrivacyPendingAction) : ExplorerDialog
     data class EnterPrivacyPin(val pendingAction: PrivacyPendingAction) : ExplorerDialog
@@ -101,6 +103,7 @@ data class ExplorerUiState(
     val selectionAnchorPath: String? = null,
     val lastVisitedChildByParent: Map<String, String> = emptyMap(),
     val folderColors: Map<String, String> = emptyMap(),
+    val statusTags: Map<String, StatusTag> = emptyMap(),
     val pinnedPaths: Set<String> = emptySet(),
     val customOrdersByParent: Map<String, List<String>> = emptyMap(),
     val virtualGroups: List<VirtualGroup> = emptyList(),

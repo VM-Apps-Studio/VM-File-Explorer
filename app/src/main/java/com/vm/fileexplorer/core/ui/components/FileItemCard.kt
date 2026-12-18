@@ -69,6 +69,7 @@ import com.vm.fileexplorer.core.ui.theme.VmFileExplorerTheme
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.FileCategory
 import com.vm.fileexplorer.data.filesystem.FileItem
+import com.vm.fileexplorer.data.local.StatusTag
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -83,6 +84,7 @@ fun FileListRow(
     isLastVisited: Boolean = false,
     isPinned: Boolean = false,
     customFolderColor: Color? = null,
+    statusTag: StatusTag? = null,
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
@@ -297,13 +299,36 @@ fun FileListRow(
                 } else {
                     "${FileFormatters.formatBytes(item.sizeBytes)} • ${FileFormatters.formatDate(item.lastModifiedMs)}"
                 }
-                Text(
-                    text = meta,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (statusTag != null) {
+                        val tagColor = Color(statusTag.colorHex)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(tagColor.copy(alpha = 0.16f))
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = statusTag.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = tagColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
             if (isPinned) {
                 Icon(
@@ -337,6 +362,7 @@ fun FileGridTile(
     isLastVisited: Boolean = false,
     isPinned: Boolean = false,
     customFolderColor: Color? = null,
+    statusTag: StatusTag? = null,
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
@@ -533,6 +559,24 @@ fun FileGridTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (statusTag != null) {
+                val tagColor = Color(statusTag.colorHex)
+                Spacer(modifier = Modifier.height(3.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(tagColor.copy(alpha = 0.16f))
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        text = statusTag.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = tagColor,
+                        maxLines = 1
+                    )
+                }
+            }
         }
         }
     }

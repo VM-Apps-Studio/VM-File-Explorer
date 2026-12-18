@@ -570,4 +570,11 @@
     <string name="player_repeat_one">एक दोहराएँ</string>
     <string name="player_focus_lock_on">अन्य ऐप्स अनदेखे: चालू</string>
     <string name="player_focus_lock_off">अन्य ऐप्स पर रुकें</string>
+    <string name="explorer_action_tag">टैग / लेबल</string>
+    <string name="status_tag_dialog_title">स्टेटस टैग सेट करें</string>
+    <string name="status_tag_custom_hint">कस्टम टैग</string>
+    <string name="status_tag_color_label">टैग रंग</string>
+    <string name="status_tag_preview_label">प्रीव्यू:</string>
+    <string name="status_tag_apply">लागू करें</string>
+    <string name="status_tag_remove">हटाएँ</string>
 </resources>

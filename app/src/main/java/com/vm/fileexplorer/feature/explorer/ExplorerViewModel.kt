@@ -1,5 +1,6 @@
 package com.vm.fileexplorer.feature.explorer
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -30,6 +31,8 @@ import com.vm.fileexplorer.data.local.ThemePreferencesDataStore
 import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.data.filesystem.ZipEngine
 import com.vm.fileexplorer.data.local.InstantListCache
+import com.vm.fileexplorer.data.local.StatusTag
+import com.vm.fileexplorer.data.local.StatusTagStore
 import com.vm.fileexplorer.data.repository.FileRepository
 import com.vm.fileexplorer.data.repository.PreferencesRepository
 import kotlinx.coroutines.runBlocking
@@ -53,7 +56,8 @@ import java.util.concurrent.atomic.AtomicReference
 class ExplorerViewModel(
     private val fileRepository: FileRepository,
     private val permissionHelper: StoragePermissionHelper,
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    private val appContext: Context? = null
 ) : ViewModel() {
 
     private var nextTabId = 1
@@ -97,6 +101,9 @@ class ExplorerViewModel(
             )
         }
         observeBookmarks()
+        appContext?.let { ctx ->
+            _uiState.update { it.copy(statusTags = StatusTagStore.loadAll(ctx)) }
+        }
         viewModelScope.launch {
             preferencesRepository.themePreferences.collect { prefs ->
                 privacyPinHash = prefs.privacyPinHash
@@ -1077,7 +1084,17 @@ class ExplorerViewModel(
         viewModelScope.launch {
             dismissDialog()
             when (val res = fileRepository.rename(item.path, newName)) {
-                is AppResult.Success -> refreshAllPanes()
+                is AppResult.Success -> {
+                    appContext?.let { ctx ->
+                        val parent = File(item.path).parentFile
+                        if (parent != null) {
+                            val newPath = File(parent, newName).absolutePath
+                            val updated = StatusTagStore.renamePath(ctx, item.path, newPath)
+                            _uiState.update { it.copy(statusTags = updated) }
+                        }
+                    }
+                    refreshAllPanes()
+                }
                 is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
             }
         }
@@ -1580,6 +1597,20 @@ class ExplorerViewModel(
         if (_uiState.value.isDualPane) loadSecondaryPane(silent = silent)
     }
 
+    fun setStatusTags(paths: List<String>, tag: StatusTag?) {
+        if (paths.isEmpty()) return
+        val ctx = appContext ?: return
+        val updated = StatusTagStore.setTags(ctx, paths, tag)
+        _uiState.update { state ->
+            val closePicker = state.activeDialog is ExplorerDialog.StatusTagPicker
+            state.copy(
+                statusTags = updated,
+                activeDialog = if (closePicker) ExplorerDialog.None else state.activeDialog,
+                selectedPaths = if (closePicker) emptySet() else state.selectedPaths
+            )
+        }
+    }
+
     fun setItemColors(paths: List<String>, colorId: String?) {
         if (paths.isEmpty()) return
         viewModelScope.launch {
@@ -1700,11 +1731,12 @@ class ExplorerViewModel(
         fun factory(
             fileRepository: FileRepository,
             permissionHelper: StoragePermissionHelper,
-            preferencesRepository: PreferencesRepository
+            preferencesRepository: PreferencesRepository,
+            appContext: Context? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return ExplorerViewModel(fileRepository, permissionHelper, preferencesRepository) as T
+                return ExplorerViewModel(fileRepository, permissionHelper, preferencesRepository, appContext) as T
             }
         }
     }

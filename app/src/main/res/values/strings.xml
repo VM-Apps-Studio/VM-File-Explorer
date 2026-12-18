@@ -570,4 +570,11 @@
     <string name="player_repeat_one">Repeat One</string>
     <string name="player_focus_lock_on">Ignore other apps: ON</string>
     <string name="player_focus_lock_off">Pause on other apps</string>
+    <string name="explorer_action_tag">Tag / Label</string>
+    <string name="status_tag_dialog_title">Set Status Tag</string>
+    <string name="status_tag_custom_hint">Custom tag</string>
+    <string name="status_tag_color_label">Tag color</string>
+    <string name="status_tag_preview_label">Preview:</string>
+    <string name="status_tag_apply">Apply</string>
+    <string name="status_tag_remove">Remove</string>
 </resources>

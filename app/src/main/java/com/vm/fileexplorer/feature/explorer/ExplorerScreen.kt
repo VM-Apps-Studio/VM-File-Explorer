@@ -72,6 +72,7 @@ import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -200,6 +201,7 @@ import com.vm.fileexplorer.data.filesystem.PrivacyVaultManager
 import com.vm.fileexplorer.data.filesystem.TrashManager
 import com.vm.fileexplorer.data.filesystem.VaultItem
 import com.vm.fileexplorer.data.filesystem.ViewMode
+import com.vm.fileexplorer.data.local.StatusTag
 import com.vm.fileexplorer.data.filesystem.ZipEngine
 import kotlinx.coroutines.launch
 import java.io.File
@@ -949,6 +951,14 @@ fun ExplorerScreen(
                                                 viewModel.showDialog(ExplorerDialog.ColorPicker(state.selectedPaths.toList()))
                                             }
                                         )
+                                        VmDropdownMenuItem(
+                                            text = stringResource(R.string.explorer_action_tag),
+                                            icon = Icons.Outlined.Label,
+                                            onClick = {
+                                                showSelectionMoreMenu = false
+                                                viewModel.showDialog(ExplorerDialog.StatusTagPicker(state.selectedPaths.toList()))
+                                            }
+                                        )
                                         if (singleItem != null && !singleItem.isDirectory) {
                                             VmDropdownMenuItem(
                                                 text = stringResource(R.string.explorer_action_open_with),
@@ -1452,6 +1462,7 @@ fun ExplorerScreen(
                                         lastVisitedPath = state.lastVisitedChildByParent[currentPath],
                                         pinnedPaths = state.pinnedPaths,
                                         folderColors = state.folderColors,
+                                        statusTags = state.statusTags,
                                         emptyMessageRes = if (isColorFolders) R.string.color_folders_empty else R.string.state_empty_folder,
                                         isSearchActive = state.isSearchActive,
                                         onRetry = viewModel::loadActiveTab,
@@ -1501,6 +1512,7 @@ fun ExplorerScreen(
                                             viewMode = state.viewMode,
                                             selectedPaths = emptySet(),
                                             folderColors = state.folderColors,
+                                            statusTags = state.statusTags,
                                             isSearchActive = false,
                                             onRetry = viewModel::loadSecondaryPane,
                                             onItemClick = { item ->
@@ -1522,6 +1534,7 @@ fun ExplorerScreen(
                                 lastVisitedPath = state.lastVisitedChildByParent[currentPath],
                                 pinnedPaths = state.pinnedPaths,
                                 folderColors = state.folderColors,
+                                statusTags = state.statusTags,
                                 virtualGroups = if (!isVirtual && !state.isSearchActive) {
                                     state.virtualGroups.filter { it.parentPath == currentPath }
                                 } else emptyList(),
@@ -1882,6 +1895,15 @@ fun ExplorerScreen(
                 onDismiss = viewModel::dismissDialog
             )
         }
+        is ExplorerDialog.StatusTagPicker -> {
+            val existingTags = dlg.paths.mapNotNull { state.statusTags[it] }
+            StatusTagDialog(
+                initialTag = existingTags.distinct().singleOrNull(),
+                hasExistingTag = existingTags.isNotEmpty(),
+                onDismiss = viewModel::dismissDialog,
+                onApply = { tag -> viewModel.setStatusTags(dlg.paths, tag) }
+            )
+        }
         ExplorerDialog.SortAndView -> SortAndViewBottomSheet(
             viewMode = state.viewMode,
             sortField = state.sortField,
@@ -1928,6 +1950,7 @@ private fun FilePaneBody(
     lastVisitedPath: String? = null,
     pinnedPaths: Set<String> = emptySet(),
     folderColors: Map<String, String> = emptyMap(),
+    statusTags: Map<String, StatusTag> = emptyMap(),
     virtualGroups: List<VirtualGroup> = emptyList(),
     onToggleGroupExpand: (String) -> Unit = {},
     onRenameGroup: (VirtualGroup) -> Unit = {},
@@ -2140,6 +2163,7 @@ private fun FilePaneBody(
                                 isLastVisited = item.path == lastVisitedPath,
                                 isPinned = item.path in pinnedPaths,
                                 customFolderColor = itemColor,
+                                statusTag = statusTags[item.path],
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
                                 modifier = buildPositionModifier(item),
@@ -2205,6 +2229,7 @@ private fun FilePaneBody(
                                             isLastVisited = member.path == lastVisitedPath,
                                             isPinned = member.path in pinnedPaths,
                                             customFolderColor = itemColor,
+                                            statusTag = statusTags[member.path],
                                             compact = viewMode == ViewMode.COMPACT,
                                             onClick = { onItemClick(member) },
                                             onLongClick = { onItemLongClick(member) }
@@ -2227,6 +2252,7 @@ private fun FilePaneBody(
                                 isLastVisited = item.path == lastVisitedPath,
                                 isPinned = item.path in pinnedPaths,
                                 customFolderColor = itemColor,
+                                statusTag = statusTags[item.path],
                                 compact = viewMode == ViewMode.COMPACT,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
