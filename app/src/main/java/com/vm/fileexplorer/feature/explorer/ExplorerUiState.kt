@@ -103,7 +103,7 @@ data class ExplorerUiState(
     val selectionAnchorPath: String? = null,
     val lastVisitedChildByParent: Map<String, String> = emptyMap(),
     val folderColors: Map<String, String> = emptyMap(),
-    val statusTags: Map<String, StatusTag> = emptyMap(),
+    val statusTags: Map<String, List<StatusTag>> = emptyMap(),
     val pinnedPaths: Set<String> = emptySet(),
     val customOrdersByParent: Map<String, List<String>> = emptyMap(),
     val virtualGroups: List<VirtualGroup> = emptyList(),

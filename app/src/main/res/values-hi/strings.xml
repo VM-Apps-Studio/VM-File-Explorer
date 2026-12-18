@@ -577,4 +577,7 @@
     <string name="status_tag_preview_label">प्रीव्यू:</string>
     <string name="status_tag_apply">लागू करें</string>
     <string name="status_tag_remove">हटाएँ</string>
+    <string name="status_tag_add">जोड़ें</string>
+    <string name="status_tag_max_hint">अधिकतम %1$d टैग</string>
+    <string name="status_tag_remove_all">सभी हटाएँ</string>
 </resources>

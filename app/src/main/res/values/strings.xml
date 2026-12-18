@@ -577,4 +577,7 @@
     <string name="status_tag_preview_label">Preview:</string>
     <string name="status_tag_apply">Apply</string>
     <string name="status_tag_remove">Remove</string>
+    <string name="status_tag_add">Add</string>
+    <string name="status_tag_max_hint">Up to %1$d tags</string>
+    <string name="status_tag_remove_all">Clear all</string>
 </resources>

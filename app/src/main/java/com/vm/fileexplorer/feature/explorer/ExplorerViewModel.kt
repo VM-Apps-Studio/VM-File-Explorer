@@ -1597,10 +1597,10 @@ class ExplorerViewModel(
         if (_uiState.value.isDualPane) loadSecondaryPane(silent = silent)
     }
 
-    fun setStatusTags(paths: List<String>, tag: StatusTag?) {
+    fun setStatusTags(paths: List<String>, tags: List<StatusTag>) {
         if (paths.isEmpty()) return
         val ctx = appContext ?: return
-        val updated = StatusTagStore.setTags(ctx, paths, tag)
+        val updated = StatusTagStore.setTags(ctx, paths, tags)
         _uiState.update { state ->
             val closePicker = state.activeDialog is ExplorerDialog.StatusTagPicker
             state.copy(

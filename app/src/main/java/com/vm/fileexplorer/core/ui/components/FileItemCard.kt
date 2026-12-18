@@ -8,6 +8,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -71,7 +73,7 @@ import com.vm.fileexplorer.data.filesystem.FileCategory
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.local.StatusTag
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun FileListRow(
     item: FileItem,
@@ -84,7 +86,7 @@ fun FileListRow(
     isLastVisited: Boolean = false,
     isPinned: Boolean = false,
     customFolderColor: Color? = null,
-    statusTag: StatusTag? = null,
+    statusTags: List<StatusTag> = emptyList(),
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
@@ -299,9 +301,9 @@ fun FileListRow(
                 } else {
                     "${FileFormatters.formatBytes(item.sizeBytes)} • ${FileFormatters.formatDate(item.lastModifiedMs)}"
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         text = meta,
@@ -309,18 +311,19 @@ fun FileListRow(
                         color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
-                    if (statusTag != null) {
-                        val tagColor = Color(statusTag.colorHex)
+                    statusTags.forEach { tag ->
+                        val tagColor = Color(tag.colorHex)
                         Box(
                             modifier = Modifier
+                                .align(Alignment.CenterVertically)
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(tagColor.copy(alpha = 0.16f))
                                 .padding(horizontal = 5.dp, vertical = 1.dp)
                         ) {
                             Text(
-                                text = statusTag.label,
+                                text = tag.label,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = tagColor,
@@ -350,7 +353,7 @@ fun FileListRow(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun FileGridTile(
     item: FileItem,
@@ -362,7 +365,7 @@ fun FileGridTile(
     isLastVisited: Boolean = false,
     isPinned: Boolean = false,
     customFolderColor: Color? = null,
-    statusTag: StatusTag? = null,
+    statusTags: List<StatusTag> = emptyList(),
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
@@ -559,22 +562,29 @@ fun FileGridTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (statusTag != null) {
-                val tagColor = Color(statusTag.colorHex)
+            if (statusTags.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(3.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(tagColor.copy(alpha = 0.16f))
-                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text = statusTag.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = tagColor,
-                        maxLines = 1
-                    )
+                    statusTags.forEach { tag ->
+                        val tagColor = Color(tag.colorHex)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(tagColor.copy(alpha = 0.16f))
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = tag.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = tagColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }

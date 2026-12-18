@@ -1896,12 +1896,14 @@ fun ExplorerScreen(
             )
         }
         is ExplorerDialog.StatusTagPicker -> {
-            val existingTags = dlg.paths.mapNotNull { state.statusTags[it] }
+            val perItemTags = dlg.paths.map { state.statusTags[it].orEmpty() }
+            val commonTags = if (perItemTags.size == 1) perItemTags.first()
+                else perItemTags.firstOrNull { it.isNotEmpty() }.orEmpty()
             StatusTagDialog(
-                initialTag = existingTags.distinct().singleOrNull(),
-                hasExistingTag = existingTags.isNotEmpty(),
+                initialTags = commonTags,
+                hasExistingTags = perItemTags.any { it.isNotEmpty() },
                 onDismiss = viewModel::dismissDialog,
-                onApply = { tag -> viewModel.setStatusTags(dlg.paths, tag) }
+                onApply = { tags -> viewModel.setStatusTags(dlg.paths, tags) }
             )
         }
         ExplorerDialog.SortAndView -> SortAndViewBottomSheet(
@@ -1950,7 +1952,7 @@ private fun FilePaneBody(
     lastVisitedPath: String? = null,
     pinnedPaths: Set<String> = emptySet(),
     folderColors: Map<String, String> = emptyMap(),
-    statusTags: Map<String, StatusTag> = emptyMap(),
+    statusTags: Map<String, List<StatusTag>> = emptyMap(),
     virtualGroups: List<VirtualGroup> = emptyList(),
     onToggleGroupExpand: (String) -> Unit = {},
     onRenameGroup: (VirtualGroup) -> Unit = {},
@@ -2163,7 +2165,7 @@ private fun FilePaneBody(
                                 isLastVisited = item.path == lastVisitedPath,
                                 isPinned = item.path in pinnedPaths,
                                 customFolderColor = itemColor,
-                                statusTag = statusTags[item.path],
+                                statusTags = statusTags[item.path].orEmpty(),
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
                                 modifier = buildPositionModifier(item),
@@ -2229,7 +2231,7 @@ private fun FilePaneBody(
                                             isLastVisited = member.path == lastVisitedPath,
                                             isPinned = member.path in pinnedPaths,
                                             customFolderColor = itemColor,
-                                            statusTag = statusTags[member.path],
+                                            statusTags = statusTags[member.path].orEmpty(),
                                             compact = viewMode == ViewMode.COMPACT,
                                             onClick = { onItemClick(member) },
                                             onLongClick = { onItemLongClick(member) }
@@ -2252,7 +2254,7 @@ private fun FilePaneBody(
                                 isLastVisited = item.path == lastVisitedPath,
                                 isPinned = item.path in pinnedPaths,
                                 customFolderColor = itemColor,
-                                statusTag = statusTags[item.path],
+                                statusTags = statusTags[item.path].orEmpty(),
                                 compact = viewMode == ViewMode.COMPACT,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },

@@ -11,14 +11,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,45 +50,114 @@ import com.vm.fileexplorer.data.local.StatusTagStore
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StatusTagDialog(
-    initialTag: StatusTag?,
-    hasExistingTag: Boolean,
+    initialTags: List<StatusTag>,
+    hasExistingTags: Boolean,
     onDismiss: () -> Unit,
-    onApply: (StatusTag?) -> Unit
+    onApply: (List<StatusTag>) -> Unit
 ) {
     val colors = LocalVmColors.current
-    var label by remember { mutableStateOf(initialTag?.label.orEmpty()) }
-    var selectedColorHex by remember {
-        mutableLongStateOf(initialTag?.colorHex ?: StatusTagStore.colorSwatches.first())
+    val selectedTags = remember {
+        mutableStateListOf<StatusTag>().apply {
+            addAll(initialTags.take(StatusTagStore.MAX_TAGS_PER_ITEM))
+        }
     }
-    val selectedColor = Color(selectedColorHex)
+    var customLabel by remember { mutableStateOf("") }
+    var selectedColorHex by remember {
+        mutableLongStateOf(initialTags.firstOrNull()?.colorHex ?: StatusTagStore.colorSwatches.first())
+    }
+
+    val canAddMore = selectedTags.size < StatusTagStore.MAX_TAGS_PER_ITEM
+
+    fun addOrUpdateCustomTag() {
+        val trimmed = customLabel.trim().take(StatusTagStore.MAX_LABEL_LENGTH)
+        if (trimmed.isEmpty()) return
+        val existingIdx = selectedTags.indexOfFirst { it.label.equals(trimmed, ignoreCase = true) }
+        val newTag = StatusTag(trimmed, selectedColorHex)
+        if (existingIdx >= 0) {
+            selectedTags[existingIdx] = newTag
+            customLabel = ""
+        } else if (selectedTags.size < StatusTagStore.MAX_TAGS_PER_ITEM) {
+            selectedTags.add(newTag)
+            customLabel = ""
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         title = {
-            Text(
-                text = stringResource(R.string.status_tag_dialog_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.textPrimary
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.status_tag_dialog_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = stringResource(R.string.status_tag_max_hint, StatusTagStore.MAX_TAGS_PER_ITEM),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
+            }
         },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Quick preset chips
+                // Selected tags preview (tap to remove)
+                if (selectedTags.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        selectedTags.forEach { tag ->
+                            val tagColor = Color(tag.colorHex)
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(tagColor.copy(alpha = 0.16f))
+                                    .clickable { selectedTags.remove(tag) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = tag.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = tagColor,
+                                    maxLines = 1
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = null,
+                                    tint = tagColor,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Quick preset chips (toggle on/off)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     StatusTagStore.presets.forEach { preset ->
-                        val isSelected = label.equals(preset.label, ignoreCase = true)
+                        val existingIdx = selectedTags.indexOfFirst {
+                            it.label.equals(preset.label, ignoreCase = true)
+                        }
+                        val isSelected = existingIdx >= 0
                         FilterChip(
                             selected = isSelected,
+                            enabled = isSelected || canAddMore,
                             onClick = {
-                                label = preset.label
-                                selectedColorHex = preset.colorHex
+                                if (isSelected) {
+                                    selectedTags.removeAt(existingIdx)
+                                } else if (canAddMore) {
+                                    selectedTags.add(preset)
+                                }
                             },
                             label = {
                                 Text(text = preset.label, maxLines = 1)
@@ -93,21 +166,41 @@ fun StatusTagDialog(
                     }
                 }
 
-                // Custom label input (max 12 chars)
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { next ->
-                        label = next.take(StatusTagStore.MAX_LABEL_LENGTH)
-                    },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.status_tag_custom_hint)) },
-                    supportingText = {
-                        Text("${label.length}/${StatusTagStore.MAX_LABEL_LENGTH}")
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // Custom tag input + Add button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = customLabel,
+                        onValueChange = { next ->
+                            customLabel = next.take(StatusTagStore.MAX_LABEL_LENGTH)
+                        },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.status_tag_custom_hint)) },
+                        supportingText = {
+                            Text("${customLabel.length}/${StatusTagStore.MAX_LABEL_LENGTH}")
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledTonalIconButton(
+                        onClick = { addOrUpdateCustomTag() },
+                        enabled = customLabel.isNotBlank() && (
+                            canAddMore || selectedTags.any {
+                                it.label.equals(customLabel.trim(), ignoreCase = true)
+                            }
+                        ),
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.status_tag_add)
+                        )
+                    }
+                }
 
-                // Manual color swatches
+                // Manual color swatches for new/custom tag
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = stringResource(R.string.status_tag_color_label),
@@ -146,45 +239,15 @@ fun StatusTagDialog(
                         }
                     }
                 }
-
-                // Live badge preview
-                if (label.isNotBlank()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.status_tag_preview_label),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textSecondary
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(selectedColor.copy(alpha = 0.16f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = label.trim(),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = selectedColor,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    val trimmed = label.trim()
-                    if (trimmed.isNotEmpty()) {
-                        onApply(StatusTag(trimmed, selectedColorHex))
-                    } else {
-                        onApply(null)
+                    if (customLabel.isNotBlank()) {
+                        addOrUpdateCustomTag()
                     }
+                    onApply(selectedTags.toList())
                 }
             ) {
                 Text(stringResource(R.string.status_tag_apply))
@@ -192,10 +255,10 @@ fun StatusTagDialog(
         },
         dismissButton = {
             Row {
-                if (hasExistingTag) {
-                    TextButton(onClick = { onApply(null) }) {
+                if (hasExistingTags || selectedTags.isNotEmpty()) {
+                    TextButton(onClick = { onApply(emptyList()) }) {
                         Text(
-                            text = stringResource(R.string.status_tag_remove),
+                            text = stringResource(R.string.status_tag_remove_all),
                             color = colors.error
                         )
                     }
