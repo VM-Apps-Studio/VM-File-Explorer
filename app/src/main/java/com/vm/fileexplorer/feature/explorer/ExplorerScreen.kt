@@ -1515,23 +1515,25 @@ fun ExplorerScreen(
                             }
                             availableTagsInFolder.forEach { tag ->
                                 val key = tag.label.trim().lowercase()
-                                val selected = key in state.selectedTagFilters
-                                val tagColor = Color(tag.colorHex)
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (selected) tagColor.copy(alpha = 0.24f) else tagColor.copy(alpha = 0.10f),
-                                    border = if (selected) BorderStroke(1.dp, tagColor) else null,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .clickable { viewModel.toggleTagFilter(tag.label) }
-                                ) {
-                                    Text(
-                                        text = tag.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = tagColor,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
+                                item(key = "tag_$key") {
+                                    val selected = key in state.selectedTagFilters
+                                    val tagColor = Color(tag.colorHex)
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (selected) tagColor.copy(alpha = 0.24f) else tagColor.copy(alpha = 0.10f),
+                                        border = if (selected) BorderStroke(1.dp, tagColor) else null,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .clickable { viewModel.toggleTagFilter(tag.label) }
+                                    ) {
+                                        Text(
+                                            text = tag.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = tagColor,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
