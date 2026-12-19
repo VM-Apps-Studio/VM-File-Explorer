@@ -60,6 +60,7 @@ fun VmSoftTextField(
     showClearButton: Boolean = !isPassword,
     autoFocus: Boolean = false,
     selectBaseNameOnStart: Boolean = false,
+    selectAllOnStart: Boolean = false,
     shape: Shape = RoundedCornerShape(14.dp),
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default
@@ -70,12 +71,14 @@ fun VmSoftTextField(
     val focusRequester = remember { FocusRequester() }
 
     var tfv by remember {
-        val sel = if (selectBaseNameOnStart && value.isNotEmpty()) {
-            val dot = value.lastIndexOf('.')
-            val end = if (dot > 0) dot else value.length
-            TextRange(0, end)
-        } else {
-            TextRange(value.length)
+        val sel = when {
+            selectAllOnStart && value.isNotEmpty() -> TextRange(0, value.length)
+            selectBaseNameOnStart && value.isNotEmpty() -> {
+                val dot = value.lastIndexOf('.')
+                val end = if (dot > 0) dot else value.length
+                TextRange(0, end)
+            }
+            else -> TextRange(value.length)
         }
         mutableStateOf(TextFieldValue(text = value, selection = sel))
     }

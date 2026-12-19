@@ -580,4 +580,9 @@
     <string name="status_tag_add">Add</string>
     <string name="status_tag_max_hint">Up to %1$d tags</string>
     <string name="status_tag_remove_all">Clear all</string>
+    <string name="clipboard_moving_count">Moving %1$d</string>
+    <string name="clipboard_copying_count">Copying %1$d</string>
+    <string name="clipboard_cancel_cd">Cancel clipboard</string>
+    <string name="status_tag_filter_all">All</string>
+    <string name="explorer_selected_with_size">%1$d selected • %2$s</string>
 </resources>

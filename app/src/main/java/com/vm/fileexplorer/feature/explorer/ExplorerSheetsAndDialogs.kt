@@ -573,6 +573,7 @@ fun SmartRenameDialog(
                     leadingIcon = Icons.Outlined.DriveFileRenameOutline,
                     autoFocus = true,
                     selectBaseNameOnStart = (scope == RenameTargetScope.FULL_NAME && !item.isDirectory),
+                    selectAllOnStart = (scope == RenameTargetScope.NAME || item.isDirectory),
                     modifier = Modifier.fillMaxWidth()
                 )
 

@@ -109,6 +109,7 @@ data class ExplorerUiState(
     val virtualGroups: List<VirtualGroup> = emptyList(),
     val transientMoveNotice: String? = null,
     val selectedColorFilters: Set<String> = emptySet(),
+    val selectedTagFilters: Set<String> = emptySet(),
     val colorTypeFilter: ColorItemTypeFilter = ColorItemTypeFilter.ALL,
     val clipboard: ClipboardState? = null,
     val archivePasswords: Map<String, String> = emptyMap(),

@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
@@ -521,10 +522,25 @@ fun ExplorerScreen(
                                         tint = colors.textPrimary
                                     )
                                 }
+                                val selSizeBytes = remember(state.selectedPaths, state.filesState) {
+                                    val list = (state.filesState as? UiState.Success)?.data.orEmpty()
+                                    list.filter { !it.isDirectory && it.path in state.selectedPaths }
+                                        .sumOf { it.sizeBytes }
+                                }
                                 Text(
-                                    text = stringResource(R.string.explorer_selected_count, state.selectedPaths.size),
+                                    text = if (selSizeBytes > 0L) {
+                                        stringResource(
+                                            R.string.explorer_selected_with_size,
+                                            state.selectedPaths.size,
+                                            FileFormatters.formatBytes(selSizeBytes)
+                                        )
+                                    } else {
+                                        stringResource(R.string.explorer_selected_count, state.selectedPaths.size)
+                                    },
                                     style = MaterialTheme.typography.titleMedium,
                                     color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(onClick = viewModel::selectAll) {
@@ -906,10 +922,17 @@ fun ExplorerScreen(
                                         )
                                     }
                                 }
-                                IconButton(onClick = { viewModel.copySelected(cut = false) }) {
+                                val actionHaptics = LocalHapticFeedback.current
+                                IconButton(onClick = {
+                                    actionHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.copySelected(cut = false)
+                                }) {
                                     Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.explorer_action_copy))
                                 }
-                                IconButton(onClick = { viewModel.copySelected(cut = true) }) {
+                                IconButton(onClick = {
+                                    actionHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.copySelected(cut = true)
+                                }) {
                                     Icon(Icons.Outlined.ContentCut, contentDescription = stringResource(R.string.explorer_action_cut))
                                 }
                                 IconButton(onClick = {
@@ -1381,8 +1404,141 @@ fun ExplorerScreen(
                             }
                         }
                     }
-                    val effectivePrimaryFilesState = remember(state.filesState, currentFolderPath, downloadFilter, isVault, isColorFolders, state.isSearchActive) {
-                        if (!isVault && !isColorFolders && !state.isSearchActive &&
+                    // Explicit clipboard status strip (shows Moving/Copying count + Paste + Cancel)
+                    val activeClip = state.clipboard
+                    if (activeClip != null && (!isVirtual || isRealZipArchive)) {
+                        val clipHaptics = LocalHapticFeedback.current
+                        Surface(
+                            color = colors.primary.copy(alpha = 0.12f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = VmDimens.space3, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (activeClip.isCut) Icons.Outlined.ContentCut else Icons.Outlined.ContentCopy,
+                                    contentDescription = null,
+                                    tint = colors.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (activeClip.isCut) R.string.clipboard_moving_count else R.string.clipboard_copying_count,
+                                        activeClip.paths.size
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    color = colors.primary,
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable {
+                                            clipHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            if (isRealZipArchive) viewModel.addClipboardIntoCurrentZip()
+                                            else viewModel.pasteClipboard()
+                                        }
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.explorer_action_paste),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = viewModel::clearClipboard,
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.clipboard_cancel_cd),
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Dynamic Status Tag filter chips (includes presets AND all custom tags present in folder)
+                    val availableTagsInFolder = remember(state.filesState, state.statusTags, state.selectedTagFilters) {
+                        val items = (state.filesState as? UiState.Success)?.data.orEmpty()
+                        val byKey = LinkedHashMap<String, StatusTag>()
+                        for (it in items) {
+                            state.statusTags[it.path].orEmpty().forEach { tag ->
+                                val key = tag.label.trim().lowercase()
+                                if (key.isNotEmpty() && key !in byKey) {
+                                    byKey[key] = tag
+                                }
+                            }
+                        }
+                        state.selectedTagFilters.forEach { activeKey ->
+                            if (activeKey !in byKey) {
+                                val fallback = state.statusTags.values.flatten()
+                                    .firstOrNull { it.label.trim().lowercase() == activeKey }
+                                if (fallback != null) byKey[activeKey] = fallback
+                            }
+                        }
+                        byKey.values.toList()
+                    }
+                    if (!isVault && !isColorFolders && (availableTagsInFolder.isNotEmpty() || state.selectedTagFilters.isNotEmpty())) {
+                        androidx.compose.foundation.lazy.LazyRow(
+                            contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            item(key = "__tag_all__") {
+                                val allActive = state.selectedTagFilters.isEmpty()
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (allActive) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { viewModel.clearTagFilters() }
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.status_tag_filter_all),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (allActive) colors.primary else colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            availableTagsInFolder.forEach { tag ->
+                                val key = tag.label.trim().lowercase()
+                                val selected = key in state.selectedTagFilters
+                                val tagColor = Color(tag.colorHex)
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (selected) tagColor.copy(alpha = 0.24f) else tagColor.copy(alpha = 0.10f),
+                                    border = if (selected) BorderStroke(1.dp, tagColor) else null,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { viewModel.toggleTagFilter(tag.label) }
+                                ) {
+                                    Text(
+                                        text = tag.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tagColor,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val effectivePrimaryFilesState = remember(state.filesState, currentFolderPath, downloadFilter, isVault, isColorFolders, state.isSearchActive, state.selectedTagFilters, state.statusTags) {
+                        val baseState = if (!isVault && !isColorFolders && !state.isSearchActive &&
                             FolderOrderingHelper.isDownloadFolder(currentFolderPath) &&
                             downloadFilter != DownloadQuickFilter.ALL &&
                             state.filesState is UiState.Success
@@ -1394,6 +1550,16 @@ fun ExplorerScreen(
                             if (filtered.isEmpty()) UiState.Empty else UiState.Success(filtered)
                         } else {
                             state.filesState
+                        }
+                        if (!isVault && !isColorFolders && state.selectedTagFilters.isNotEmpty() && baseState is UiState.Success) {
+                            val byTag = baseState.data.filter { item ->
+                                state.statusTags[item.path].orEmpty().any {
+                                    it.label.trim().lowercase() in state.selectedTagFilters
+                                }
+                            }
+                            if (byTag.isEmpty()) UiState.Empty else UiState.Success(byTag)
+                        } else {
+                            baseState
                         }
                     }
                     PullToRefreshBox(
@@ -1463,6 +1629,7 @@ fun ExplorerScreen(
                                         pinnedPaths = state.pinnedPaths,
                                         folderColors = state.folderColors,
                                         statusTags = state.statusTags,
+                                        cutPaths = state.clipboard?.takeIf { it.isCut }?.paths?.toSet().orEmpty(),
                                         emptyMessageRes = if (isColorFolders) R.string.color_folders_empty else R.string.state_empty_folder,
                                         isSearchActive = state.isSearchActive,
                                         onRetry = viewModel::loadActiveTab,
@@ -1513,6 +1680,7 @@ fun ExplorerScreen(
                                             selectedPaths = emptySet(),
                                             folderColors = state.folderColors,
                                             statusTags = state.statusTags,
+                                            cutPaths = state.clipboard?.takeIf { it.isCut }?.paths?.toSet().orEmpty(),
                                             isSearchActive = false,
                                             onRetry = viewModel::loadSecondaryPane,
                                             onItemClick = { item ->
@@ -1535,6 +1703,7 @@ fun ExplorerScreen(
                                 pinnedPaths = state.pinnedPaths,
                                 folderColors = state.folderColors,
                                 statusTags = state.statusTags,
+                                cutPaths = state.clipboard?.takeIf { it.isCut }?.paths?.toSet().orEmpty(),
                                 virtualGroups = if (!isVirtual && !state.isSearchActive) {
                                     state.virtualGroups.filter { it.parentPath == currentPath }
                                 } else emptyList(),
@@ -1953,6 +2122,7 @@ private fun FilePaneBody(
     pinnedPaths: Set<String> = emptySet(),
     folderColors: Map<String, String> = emptyMap(),
     statusTags: Map<String, List<StatusTag>> = emptyMap(),
+    cutPaths: Set<String> = emptySet(),
     virtualGroups: List<VirtualGroup> = emptyList(),
     onToggleGroupExpand: (String) -> Unit = {},
     onRenameGroup: (VirtualGroup) -> Unit = {},
@@ -2166,6 +2336,7 @@ private fun FilePaneBody(
                                 isPinned = item.path in pinnedPaths,
                                 customFolderColor = itemColor,
                                 statusTags = statusTags[item.path].orEmpty(),
+                                isCut = item.path in cutPaths,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
                                 modifier = buildPositionModifier(item),
@@ -2232,6 +2403,7 @@ private fun FilePaneBody(
                                             isPinned = member.path in pinnedPaths,
                                             customFolderColor = itemColor,
                                             statusTags = statusTags[member.path].orEmpty(),
+                                            isCut = member.path in cutPaths,
                                             compact = viewMode == ViewMode.COMPACT,
                                             onClick = { onItemClick(member) },
                                             onLongClick = { onItemLongClick(member) }
@@ -2255,6 +2427,7 @@ private fun FilePaneBody(
                                 isPinned = item.path in pinnedPaths,
                                 customFolderColor = itemColor,
                                 statusTags = statusTags[item.path].orEmpty(),
+                                isCut = item.path in cutPaths,
                                 compact = viewMode == ViewMode.COMPACT,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },

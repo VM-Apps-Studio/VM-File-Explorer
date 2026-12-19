@@ -87,6 +87,7 @@ fun FileListRow(
     isPinned: Boolean = false,
     customFolderColor: Color? = null,
     statusTags: List<StatusTag> = emptyList(),
+    isCut: Boolean = false,
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
@@ -131,7 +132,7 @@ fun FileListRow(
             .semantics {
                 if (selected) stateDescription = selectedStateDesc
             }
-            .alpha(if (item.isHidden) 0.72f else 1f),
+            .alpha(when { isCut -> 0.45f; item.isHidden -> 0.72f; else -> 1f }),
         shape = VmShapes.medium,
         color = rowBg
     ) {
@@ -366,6 +367,7 @@ fun FileGridTile(
     isPinned: Boolean = false,
     customFolderColor: Color? = null,
     statusTags: List<StatusTag> = emptyList(),
+    isCut: Boolean = false,
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
@@ -387,7 +389,7 @@ fun FileGridTile(
                 onLongClick = if (selected) null else onLongClick
             )
             .then(dragModifier)
-            .alpha(if (item.isHidden) 0.72f else 1f),
+            .alpha(when { isCut -> 0.45f; item.isHidden -> 0.72f; else -> 1f }),
         shape = VmShapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = when {

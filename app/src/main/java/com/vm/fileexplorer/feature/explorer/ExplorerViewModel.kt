@@ -1597,6 +1597,23 @@ class ExplorerViewModel(
         if (_uiState.value.isDualPane) loadSecondaryPane(silent = silent)
     }
 
+    fun toggleTagFilter(label: String) {
+        val key = label.trim().lowercase()
+        if (key.isEmpty()) return
+        _uiState.update { state ->
+            val next = if (key in state.selectedTagFilters) {
+                state.selectedTagFilters - key
+            } else {
+                state.selectedTagFilters + key
+            }
+            state.copy(selectedTagFilters = next)
+        }
+    }
+
+    fun clearTagFilters() {
+        _uiState.update { it.copy(selectedTagFilters = emptySet()) }
+    }
+
     fun setStatusTags(paths: List<String>, tags: List<StatusTag>) {
         if (paths.isEmpty()) return
         val ctx = appContext ?: return
