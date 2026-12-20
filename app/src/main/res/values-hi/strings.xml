@@ -586,4 +586,5 @@
     <string name="status_tag_filter_all">सभी</string>
     <string name="explorer_selected_with_size">%1$d चयनित • %2$s</string>
     <string name="action_undo">वापस लें</string>
+    <string name="doc_filter_text">टेक्स्ट</string>
 </resources>

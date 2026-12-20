@@ -98,6 +98,34 @@ object MediaStoreQueryHelper {
         )
     }
 
+    private val PROJECT_DIR_MARKERS = arrayOf(
+        "/node_modules/", "/.git/", "/.gradle/", "/build/", "/dist/",
+        "/src/", "/res/", "/cache/", "/.cache/", "/android/data/",
+        "/android/obb/", "/__pycache__/", "/.venv/"
+    )
+
+    private fun isProjectOrSystemPath(path: String): Boolean {
+        val lower = path.lowercase(Locale.ROOT)
+        return PROJECT_DIR_MARKERS.any { lower.contains(it) }
+    }
+
+    private fun isLikelyCodeTsFile(path: String, sizeBytes: Long): Boolean {
+        val lower = path.lowercase(Locale.ROOT)
+        if (!lower.endsWith(".ts")) return false
+        if (lower.endsWith(".d.ts") || lower.endsWith(".test.ts") ||
+            lower.endsWith(".spec.ts") || lower.endsWith(".config.ts")
+        ) return true
+        // Real MPEG-TS video clips are typically > 2 MB; TypeScript source files are tiny
+        return sizeBytes < 2L * 1024L * 1024L
+    }
+
+    private fun shouldExcludeFromQuickFilter(filter: QuickFilter, path: String, sizeBytes: Long): Boolean {
+        if (filter == QuickFilter.RECENT) return false
+        if (isProjectOrSystemPath(path)) return true
+        if (filter == QuickFilter.VIDEO && isLikelyCodeTsFile(path, sizeBytes)) return true
+        return false
+    }
+
     private fun matchesExtension(filter: QuickFilter, ext: String): Boolean = when (filter) {
         QuickFilter.DOCUMENT -> ext in DOCUMENT_EXTS
         QuickFilter.APK -> ext == "apk"
@@ -161,6 +189,7 @@ object MediaStoreQueryHelper {
 
                     val sizeBytes = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
                     val dateSec = if (dateCol >= 0) cursor.getLong(dateCol) else 0L
+                    if (shouldExcludeFromQuickFilter(filter, path, sizeBytes)) continue
                     val item = buildFileItemFromCursor(path, sizeBytes, dateSec)
                     if (!showHidden && item.isHidden) continue
 
@@ -237,6 +266,7 @@ object MediaStoreQueryHelper {
 
                     val sizeBytes = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
                     val dateSec = if (dateCol >= 0) cursor.getLong(dateCol) else 0L
+                    if (shouldExcludeFromQuickFilter(filter, path, sizeBytes)) continue
                     val item = buildFileItemFromCursor(path, sizeBytes, dateSec)
                     if (!showHidden && item.isHidden) continue
 

@@ -244,6 +244,7 @@ fun ExplorerScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var downloadFilter by remember { mutableStateOf(DownloadQuickFilter.ALL) }
+    var docTypeFilter by remember { mutableStateOf(0) } // 0=All, 1=PDF, 2=Office, 3=Text
     val activePathForChips = state.activeTab?.currentPath.orEmpty()
     LaunchedEffect(activePathForChips) {
         if (!FolderOrderingHelper.isDownloadFolder(activePathForChips)) {
@@ -1451,6 +1452,45 @@ fun ExplorerScreen(
                             }
                         }
                     }
+                    // Document quick-filter chips (All | PDF | Office Docs | Text)
+                    val activeQuickFilter = QuickFilter.fromVirtualPath(currentFolderPath)
+                    if (activeQuickFilter == QuickFilter.DOCUMENT && !state.isSearchActive) {
+                        val officeExts = remember { setOf("doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "csv", "tsv", "epub") }
+                        val docChipItems = listOf(
+                            0 to stringResource(R.string.download_filter_all),
+                            1 to stringResource(R.string.download_filter_pdf),
+                            2 to stringResource(R.string.download_filter_docs),
+                            3 to stringResource(R.string.doc_filter_text)
+                        )
+                        androidx.compose.foundation.lazy.LazyRow(
+                            contentPadding = PaddingValues(horizontal = VmDimens.space3, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            docChipItems.forEach { (id, label) ->
+                                item(key = "doc_filter_$id") {
+                                    val active = docTypeFilter == id
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (active) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant,
+                                        border = if (active) BorderStroke(1.dp, colors.primary.copy(alpha = 0.5f)) else null,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .clickable { docTypeFilter = id }
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (active) colors.primary else colors.textSecondary,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Explicit clipboard status strip (shows Moving/Copying count + Paste + Cancel)
                     val activeClip = state.clipboard
                     if (activeClip != null && (!isVirtual || isRealZipArchive)) {
@@ -1587,7 +1627,7 @@ fun ExplorerScreen(
                         }
                     }
 
-                    val effectivePrimaryFilesState = remember(state.filesState, currentFolderPath, downloadFilter, isVault, isColorFolders, state.isSearchActive, state.selectedTagFilters, state.statusTags) {
+                    val effectivePrimaryFilesState = remember(state.filesState, currentFolderPath, downloadFilter, docTypeFilter, isVault, isColorFolders, state.isSearchActive, state.selectedTagFilters, state.statusTags) {
                         val baseState = if (!isVault && !isColorFolders && !state.isSearchActive &&
                             FolderOrderingHelper.isDownloadFolder(currentFolderPath) &&
                             downloadFilter != DownloadQuickFilter.ALL &&
@@ -1601,15 +1641,32 @@ fun ExplorerScreen(
                         } else {
                             state.filesState
                         }
-                        if (!isVault && !isColorFolders && state.selectedTagFilters.isNotEmpty() && baseState is UiState.Success) {
-                            val byTag = baseState.data.filter { item ->
+                        val docFiltered = if (QuickFilter.fromVirtualPath(currentFolderPath) == QuickFilter.DOCUMENT &&
+                            docTypeFilter != 0 && baseState is UiState.Success
+                        ) {
+                            val officeExts = setOf("doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "csv", "tsv", "epub")
+                            val filtered = baseState.data.filter { item ->
+                                val ext = item.extension.lowercase()
+                                when (docTypeFilter) {
+                                    1 -> ext == "pdf"
+                                    2 -> ext in officeExts
+                                    3 -> ext == "txt" || ext == "md" || ext == "markdown"
+                                    else -> true
+                                }
+                            }
+                            if (filtered.isEmpty()) UiState.Empty else UiState.Success(filtered)
+                        } else {
+                            baseState
+                        }
+                        if (!isVault && !isColorFolders && state.selectedTagFilters.isNotEmpty() && docFiltered is UiState.Success) {
+                            val byTag = docFiltered.data.filter { item ->
                                 state.statusTags[item.path].orEmpty().any {
                                     it.label.trim().lowercase() in state.selectedTagFilters
                                 }
                             }
                             if (byTag.isEmpty()) UiState.Empty else UiState.Success(byTag)
                         } else {
-                            baseState
+                            docFiltered
                         }
                     }
                     PullToRefreshBox(
@@ -2530,6 +2587,7 @@ private fun FilePaneBody(
                                 customFolderColor = itemColor,
                                 statusTags = statusTags[item.path].orEmpty(),
                                 isCut = item.path in cutPaths,
+                                showParentHint = panePath.startsWith("vm://"),
                                 compact = viewMode == ViewMode.COMPACT,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },

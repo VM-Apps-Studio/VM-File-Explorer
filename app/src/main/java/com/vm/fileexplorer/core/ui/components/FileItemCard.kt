@@ -88,6 +88,7 @@ fun FileListRow(
     customFolderColor: Color? = null,
     statusTags: List<StatusTag> = emptyList(),
     isCut: Boolean = false,
+    showParentHint: Boolean = false,
     dropTargetHighlighted: Boolean = false
 ) {
     val colors = LocalVmColors.current
@@ -296,12 +297,17 @@ fun FileListRow(
                     }
                 }
                 val lockedLabel = stringResource(R.string.folder_locked_badge)
-                val meta = if (item.isDirectory) {
+                val parentHint = remember(item.path, showParentHint) {
+                    if (!showParentHint) ""
+                    else item.path.substringBeforeLast('/', "").substringAfterLast('/', "")
+                }
+                val baseMeta = if (item.isDirectory) {
                     if (item.isLocked) "$lockedLabel • ${FileFormatters.formatDate(item.lastModifiedMs)}"
                     else FileFormatters.formatDate(item.lastModifiedMs)
                 } else {
                     "${FileFormatters.formatBytes(item.sizeBytes)} • ${FileFormatters.formatDate(item.lastModifiedMs)}"
                 }
+                val meta = if (parentHint.isNotEmpty()) "$baseMeta • $parentHint" else baseMeta
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
