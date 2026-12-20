@@ -216,6 +216,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Snackbar
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
