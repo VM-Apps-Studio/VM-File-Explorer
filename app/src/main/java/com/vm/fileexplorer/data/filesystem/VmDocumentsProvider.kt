@@ -60,7 +60,8 @@ class VmDocumentsProvider : DocumentsProvider() {
             add(Root.COLUMN_DOCUMENT_ID, dlDir.absolutePath)
             add(Root.COLUMN_TITLE, dlTitle)
             add(Root.COLUMN_SUMMARY, dlSummary)
-            add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_RECENTS or Root.FLAG_SUPPORTS_SEARCH)
+            // Keep Downloads (VM) as a direct shortcut without duplicating ROOT_ID's Recents/Search results
+            add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY)
             add(Root.COLUMN_MIME_TYPES, "*/*")
             add(Root.COLUMN_AVAILABLE_BYTES, dlDir.freeSpace)
             add(Root.COLUMN_ICON, R.mipmap.ic_launcher)

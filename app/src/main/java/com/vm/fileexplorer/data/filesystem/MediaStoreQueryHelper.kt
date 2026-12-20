@@ -132,6 +132,7 @@ object MediaStoreQueryHelper {
             else -> "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
         }
         val results = ArrayList<FileItem>(minOf(maxResults, 128))
+        val seenPaths = HashSet<String>(minOf(maxResults, 128))
         var nextEmitAt = 5
         var lastEmitted = 0
         var scannedRows = 0
@@ -163,6 +164,7 @@ object MediaStoreQueryHelper {
                     val item = buildFileItemFromCursor(path, sizeBytes, dateSec)
                     if (!showHidden && item.isHidden) continue
 
+                    if (!seenPaths.add(item.path)) continue
                     results.add(item)
                     if (results.size >= nextEmitAt) {
                         lastEmitted = results.size
@@ -209,6 +211,7 @@ object MediaStoreQueryHelper {
             else -> "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
         }
         val results = ArrayList<FileItem>(minOf(maxResults, 128))
+        val seenPaths = HashSet<String>(minOf(maxResults, 128))
         var scannedRows = 0
 
         return runCatching {
@@ -237,6 +240,7 @@ object MediaStoreQueryHelper {
                     val item = buildFileItemFromCursor(path, sizeBytes, dateSec)
                     if (!showHidden && item.isHidden) continue
 
+                    if (!seenPaths.add(item.path)) continue
                     results.add(item)
                 }
             }
@@ -267,6 +271,7 @@ object MediaStoreQueryHelper {
         val selectionArgs = arrayOf("%$trimmed%")
         val sortOrder = "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
         val results = ArrayList<FileItem>(minOf(maxResults, 64))
+        val seenPaths = HashSet<String>(minOf(maxResults, 64))
         var lastEmitted = 0
         var scannedRows = 0
 
@@ -288,6 +293,7 @@ object MediaStoreQueryHelper {
                     if (!showHidden && item.isHidden) continue
                     if (!item.name.lowercase(Locale.ROOT).contains(trimmed)) continue
 
+                    if (!seenPaths.add(item.path)) continue
                     results.add(item)
                     if (results.size - lastEmitted >= batchSize) {
                         lastEmitted = results.size
