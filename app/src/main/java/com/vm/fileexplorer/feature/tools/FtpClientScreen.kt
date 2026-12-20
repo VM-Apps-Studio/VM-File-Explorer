@@ -85,6 +85,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.vm.fileexplorer.core.ui.theme.VmGlass
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -587,6 +589,8 @@ fun FtpClientScreen(
     if (showNewFolderDialog) {
         AlertDialog(
             onDismissRequest = { showNewFolderDialog = false },
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
             title = { Text(stringResource(R.string.dialog_new_folder_title)) },
             text = {
                 VmSoftTextField(
@@ -626,6 +630,8 @@ fun FtpClientScreen(
     pendingDelete?.let { entry ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
             title = { Text(stringResource(R.string.dialog_delete_title)) },
             text = { Text(stringResource(R.string.ftp_delete_confirm_msg, entry.name)) },
             confirmButton = {
@@ -654,6 +660,8 @@ fun FtpClientScreen(
     pendingDeleteServer?.let { server ->
         AlertDialog(
             onDismissRequest = { pendingDeleteServer = null },
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
             title = { Text(stringResource(R.string.dialog_delete_title)) },
             text = { Text(stringResource(R.string.ftp_delete_server_confirm_msg, server.displayTitle)) },
             confirmButton = {

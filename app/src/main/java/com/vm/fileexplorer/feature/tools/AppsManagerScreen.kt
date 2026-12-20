@@ -79,6 +79,8 @@ import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.FileShareHelper
 import kotlinx.coroutines.launch
+import com.vm.fileexplorer.core.ui.theme.VmGlass
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -293,6 +295,8 @@ fun AppsManagerScreen(
     state.pendingLeftover?.let { leftover ->
         AlertDialog(
             onDismissRequest = viewModel::dismissLeftoverDialog,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
             title = { Text(stringResource(R.string.apps_leftover_title)) },
             text = {
                 Text(

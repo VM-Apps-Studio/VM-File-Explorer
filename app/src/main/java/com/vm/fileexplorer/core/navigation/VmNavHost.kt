@@ -28,6 +28,11 @@ import com.vm.fileexplorer.feature.tools.DuplicatesViewModel
 import com.vm.fileexplorer.feature.tools.FtpClientScreen
 import com.vm.fileexplorer.feature.tools.WifiShareScreen
 import com.vm.fileexplorer.feature.viewer.ViewerScreen
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 
 @Composable
 fun VmNavHost(
@@ -40,7 +45,11 @@ fun VmNavHost(
     NavHost(
         navController = navController,
         startDestination = VmRoutes.EXPLORER,
-        modifier = modifier
+        modifier = modifier,
+        enterTransition = { fadeIn(tween(180)) + slideInHorizontally(tween(200)) { it / 16 } },
+        exitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(180)) { -it / 24 } },
+        popEnterTransition = { fadeIn(tween(160)) + slideInHorizontally(tween(180)) { -it / 20 } },
+        popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(180)) { it / 16 } }
     ) {
         composable(VmRoutes.EXPLORER) {
             val context = LocalContext.current

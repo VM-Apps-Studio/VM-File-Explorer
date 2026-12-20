@@ -69,8 +69,13 @@ class ExplorerViewModel(
     private val _uiState = MutableStateFlow(ExplorerUiState())
     val uiState: StateFlow<ExplorerUiState> = _uiState.asStateFlow()
 
+    data class TrashUndoEvent(val message: String, val originalPaths: List<String>)
+
     private val _messages = MutableSharedFlow<String>()
     val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private val _undoEvents = MutableSharedFlow<TrashUndoEvent>()
+    val undoEvents: SharedFlow<TrashUndoEvent> = _undoEvents.asSharedFlow()
 
     init {
         val rootPath = fileRepository.getPrimaryRootPath()
@@ -1286,11 +1291,37 @@ class ExplorerViewModel(
                 is AppResult.Success -> {
                     if (res.data > 0) {
                         optimisticallyRemovePaths(paths)
-                        _messages.emit("${res.data} item(s) moved to Recycle Bin")
+                        _undoEvents.emit(TrashUndoEvent("${res.data} item(s) moved to Recycle Bin", paths))
                     }
                     refreshAllPanes(silent = true)
                 }
                 is AppResult.Failure -> _messages.emit(res.detail ?: ErrorReason.IO_ERROR.name)
+            }
+        }
+    }
+
+    fun undoTrashMove(event: TrashUndoEvent) {
+        if (event.originalPaths.isEmpty()) return
+        viewModelScope.launch {
+            val trashRes = fileRepository.listTrash()
+            if (trashRes !is AppResult.Success) {
+                _messages.emit("Could not restore items")
+                return@launch
+            }
+            val targetSet = event.originalPaths.toSet()
+            val latestByPath = trashRes.data
+                .filter { it.originalPath in targetSet }
+                .sortedByDescending { it.deletedAtMs }
+                .distinctBy { it.originalPath }
+            var restored = 0
+            for (item in latestByPath) {
+                if (fileRepository.restoreTrashItem(item) is AppResult.Success) {
+                    restored++
+                }
+            }
+            if (restored > 0) {
+                refreshAllPanes(silent = true)
+                _messages.emit("$restored item(s) restored")
             }
         }
     }

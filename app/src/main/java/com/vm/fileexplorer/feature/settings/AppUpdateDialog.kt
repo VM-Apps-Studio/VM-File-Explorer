@@ -37,6 +37,8 @@ import com.vm.fileexplorer.data.network.AppUpdateChecker
 import com.vm.fileexplorer.data.network.AppUpdateInfo
 import kotlinx.coroutines.launch
 import java.io.File
+import com.vm.fileexplorer.core.ui.theme.VmGlass
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 private sealed interface UpdateDialogState {
     data object Checking : UpdateDialogState
@@ -85,6 +87,8 @@ fun AppUpdateDialog(
         onDismissRequest = {
             if (uiState !is UpdateDialogState.Downloading) onDismiss()
         },
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(stringResource(R.string.update_dialog_title)) },
         text = {
             when (val s = uiState) {

@@ -60,6 +60,8 @@ import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
+import com.vm.fileexplorer.core.ui.theme.VmGlass
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -259,6 +261,8 @@ fun ComponentGalleryScreen(
     if (showConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showConfirmDialog = false },
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
             title = { Text(stringResource(R.string.gallery_dialog_title)) },
             text = { Text(stringResource(R.string.gallery_dialog_body)) },
             confirmButton = {

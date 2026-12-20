@@ -67,6 +67,8 @@ import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.DuplicateGroup
 import com.vm.fileexplorer.data.filesystem.FileItem
 import kotlinx.coroutines.launch
+import com.vm.fileexplorer.core.ui.theme.VmGlass
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -217,6 +219,8 @@ fun DuplicatesScreen(
     if (showConfirmTrash) {
         AlertDialog(
             onDismissRequest = { showConfirmTrash = false },
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
             title = { Text(stringResource(R.string.duplicates_confirm_title)) },
             text = { Text(stringResource(R.string.duplicates_confirm_msg, state.selectedPaths.size)) },
             confirmButton = {

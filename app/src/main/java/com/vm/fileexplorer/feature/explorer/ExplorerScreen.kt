@@ -136,6 +136,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -210,6 +211,11 @@ import com.vm.fileexplorer.data.local.StatusTag
 import com.vm.fileexplorer.data.filesystem.ZipEngine
 import kotlinx.coroutines.launch
 import java.io.File
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -310,8 +316,21 @@ fun ExplorerScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val undoActionLabel = stringResource(R.string.action_undo)
     LaunchedEffect(Unit) {
         viewModel.messages.collect { msg -> snackbarHostState.showSnackbar(msg) }
+    }
+    LaunchedEffect(undoActionLabel) {
+        viewModel.undoEvents.collect { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = undoActionLabel,
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                viewModel.undoTrashMove(event)
+            }
+        }
     }
 
     val currentPath = state.activeTab?.currentPath ?: ""
@@ -429,7 +448,17 @@ fun ExplorerScreen(
         Scaffold(
             modifier = modifier.fillMaxSize(),
             containerColor = colors.background,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(14.dp),
+                        containerColor = VmGlass.surfaceColor(colors),
+                        contentColor = colors.textPrimary,
+                        actionColor = colors.primary
+                    )
+                }
+            },
             topBar = {
                 Column {
                     if (state.selectedTrashIds.isNotEmpty()) {
@@ -2377,6 +2406,36 @@ private fun FilePaneBody(
                             )
                         }
                     }
+                    val showGridTopBtn by remember { derivedStateOf { gridState.firstVisibleItemIndex >= 12 } }
+                    val gridScope = rememberCoroutineScope()
+                    AnimatedVisibility(
+                        visible = showGridTopBtn,
+                        enter = fadeIn() + scaleIn(initialScale = 0.85f),
+                        exit = fadeOut() + scaleOut(targetScale = 0.85f),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(14.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = VmGlass.surfaceColor(colors),
+                            border = VmGlass.borderStroke(colors),
+                            shadowElevation = 6.dp,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { gridScope.launch { gridState.animateScrollToItem(0) } }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.KeyboardArrowUp,
+                                    contentDescription = null,
+                                    tint = colors.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
                 } else {
                     val itemsByPath = remember(items) { items.associateBy { it.path } }
                     val activeGroups = remember(virtualGroups, itemsByPath) {
@@ -2477,6 +2536,36 @@ private fun FilePaneBody(
                                 dragModifier = buildDragModifier(item),
                                 dropTargetHighlighted = dragActive && hoveredFolderPath == item.path
                             )
+                        }
+                    }
+                    val showListTopBtn by remember { derivedStateOf { listState.firstVisibleItemIndex >= 10 } }
+                    val listScope = rememberCoroutineScope()
+                    AnimatedVisibility(
+                        visible = showListTopBtn,
+                        enter = fadeIn() + scaleIn(initialScale = 0.85f),
+                        exit = fadeOut() + scaleOut(targetScale = 0.85f),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(14.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = VmGlass.surfaceColor(colors),
+                            border = VmGlass.borderStroke(colors),
+                            shadowElevation = 6.dp,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { listScope.launch { listState.animateScrollToItem(0) } }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.KeyboardArrowUp,
+                                    contentDescription = null,
+                                    tint = colors.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                 }

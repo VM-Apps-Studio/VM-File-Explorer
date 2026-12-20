@@ -162,6 +162,30 @@ class LocalFileDataSource(private val context: Context) {
         maxResults: Int = 1500,
         batchSize: Int = 18
     ): Flow<List<FileItem>> = flow {
+        // For RECENT, also scan Download/ & Documents/ directly so newly downloaded APKs/files
+        // appear immediately even if Android MediaStore hasn't indexed them yet.
+        val recentCutoffMs = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000L
+        val directRecentItems: List<FileItem> = if (filter == QuickFilter.RECENT) {
+            val hotDirs = listOf("Download", "Documents")
+            val found = ArrayList<FileItem>()
+            for (name in hotDirs) {
+                val dir = File(rootPath, name)
+                if (!dir.exists() || !dir.isDirectory) continue
+                val children = dir.listFiles() ?: continue
+                for (child in children) {
+                    if (!child.isFile) continue
+                    if (!showHidden && child.isHidden) continue
+                    if (child.length() <= 0L) continue
+                    if (child.lastModified() >= recentCutoffMs) {
+                        found.add(child.toFileItem(includeChildCount = false))
+                    }
+                }
+            }
+            found.sortedByDescending { it.lastModifiedMs }
+        } else {
+            emptyList()
+        }
+
         // Fast path: progressive Android MediaStore SQLite index (first batch ~15-30ms)
         var emittedIndexed = false
         MediaStoreQueryHelper.queryQuickFilterStream(
@@ -173,10 +197,24 @@ class LocalFileDataSource(private val context: Context) {
         ).collect { batch ->
             if (batch.isNotEmpty()) {
                 emittedIndexed = true
-                emit(batch)
+                if (directRecentItems.isNotEmpty()) {
+                    val merged = LinkedHashMap<String, FileItem>(batch.size + directRecentItems.size)
+                    for (it in directRecentItems) merged[it.path] = it
+                    for (it in batch) merged.putIfAbsent(it.path, it)
+                    val sorted = merged.values
+                        .sortedByDescending { it.lastModifiedMs }
+                        .take(maxResults)
+                    emit(sorted)
+                } else {
+                    emit(batch)
+                }
             }
         }
         if (emittedIndexed) {
+            return@flow
+        }
+        if (directRecentItems.isNotEmpty()) {
+            emit(directRecentItems.take(maxResults))
             return@flow
         }
 

@@ -80,6 +80,8 @@ import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmFileExplorerTheme
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import kotlinx.coroutines.launch
+import com.vm.fileexplorer.core.ui.theme.VmGlass
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -429,6 +431,8 @@ fun AppearanceScreen(
                 var pinError by remember { mutableStateOf(false) }
                 AlertDialog(
                     onDismissRequest = { showPinDialog = false },
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
                     title = { Text(stringResource(R.string.applock_set_pin_title)) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
@@ -479,6 +483,8 @@ fun AppearanceScreen(
             if (showResetConfirm) {
                 AlertDialog(
                     onDismissRequest = { showResetConfirm = false },
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
                     title = { Text(stringResource(R.string.settings_reset_confirm_title)) },
                     text = { Text(stringResource(R.string.settings_reset_confirm_body)) },
                     confirmButton = {

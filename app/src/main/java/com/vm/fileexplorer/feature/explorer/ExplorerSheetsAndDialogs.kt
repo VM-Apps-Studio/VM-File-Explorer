@@ -89,6 +89,8 @@ import com.vm.fileexplorer.data.filesystem.RenameCaseMode
 import com.vm.fileexplorer.data.filesystem.SortField
 import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.ViewMode
+import com.vm.fileexplorer.core.ui.theme.VmGlass
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,7 +107,9 @@ fun SortAndViewBottomSheet(
     val colors = LocalVmColors.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.surface
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        scrimColor = VmGlass.scrimColor(),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
             modifier = Modifier
@@ -220,6 +224,8 @@ fun ZipCreateDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(stringResource(R.string.dialog_archive_title), style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
@@ -286,6 +292,8 @@ fun ArchivePasswordDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(stringResource(R.string.dialog_enter_password_title), style = MaterialTheme.typography.titleSmall) },
         text = {
             VmSoftTextField(
@@ -340,6 +348,8 @@ fun FilePropertiesDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(text = stringResource(R.string.properties_title)) },
         text = {
             Column(
@@ -532,6 +542,8 @@ fun SmartRenameDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(stringResource(R.string.dialog_rename_title), style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(
@@ -747,6 +759,8 @@ fun BatchRenameDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(stringResource(R.string.batch_rename_title, items.size), style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(
@@ -1035,6 +1049,8 @@ fun PasteConflictDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(stringResource(R.string.conflict_title), style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
@@ -1125,6 +1141,8 @@ fun SetPrivacyPinDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(stringResource(titleRes), style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
@@ -1197,6 +1215,8 @@ fun EnterPrivacyPinDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(stringResource(R.string.privacy_enter_pin_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {
@@ -1261,6 +1281,8 @@ fun LockedFolderActionsDialog(
     val colors = LocalVmColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(stringResource(R.string.locked_folder_dialog_title)) },
         text = {
             Text(
@@ -1502,6 +1524,8 @@ fun ItemColorPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(LocalVmColors.current),
+        shape = RoundedCornerShape(24.dp),
         title = { Text(text = stringResource(R.string.folder_color_label), style = MaterialTheme.typography.titleMedium) },
         text = {
             ColorSwatchRow(
