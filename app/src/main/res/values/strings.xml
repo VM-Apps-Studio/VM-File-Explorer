@@ -540,6 +540,7 @@
     <string name="update_checking_msg">Checking for the latest version…</string>
     <string name="update_up_to_date_msg">You are already on the latest version (v%1$s).</string>
     <string name="update_available_msg">New version v%1$s is available (current: v%2$s).</string>
+    <string name="update_generic_notes">Includes performance improvements, bug fixes, and refinements.</string>
     <string name="update_downloading_msg">Downloading v%1$s…</string>
     <string name="update_download_install_action">Download &amp; Install</string>
     <string name="update_channel_not_ready_msg">Public release channel is not set up yet. Once published to vm-app-releases, updates will appear here.</string>

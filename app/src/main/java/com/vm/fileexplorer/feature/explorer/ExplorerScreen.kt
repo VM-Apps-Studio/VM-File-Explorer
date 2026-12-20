@@ -1978,6 +1978,8 @@ fun ExplorerScreen(
             var groupName by remember(dlg) { mutableStateOf("") }
             AlertDialog(
                 onDismissRequest = viewModel::dismissDialog,
+                containerColor = VmGlass.surfaceColor(colors),
+                shape = RoundedCornerShape(24.dp),
                 title = { Text(stringResource(R.string.group_create_title)) },
                 text = {
                     VmSoftTextField(
@@ -2064,6 +2066,8 @@ fun ExplorerScreen(
             var backupPassword by remember { mutableStateOf("") }
             AlertDialog(
                 onDismissRequest = viewModel::dismissDialog,
+                containerColor = VmGlass.surfaceColor(colors),
+                shape = RoundedCornerShape(24.dp),
                 title = { Text(stringResource(R.string.vault_backup_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
@@ -2100,6 +2104,8 @@ fun ExplorerScreen(
             var importPassword by remember(dlg.uri) { mutableStateOf("") }
             AlertDialog(
                 onDismissRequest = viewModel::dismissDialog,
+                containerColor = VmGlass.surfaceColor(colors),
+                shape = RoundedCornerShape(24.dp),
                 title = { Text(stringResource(R.string.vault_import_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {

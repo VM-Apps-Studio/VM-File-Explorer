@@ -27,6 +27,33 @@ object AppUpdateChecker {
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 15_000
 
+    private val INTERNAL_FILE_REF_REGEX = Regex(
+        """\b[\w.-]+\.(?:kt|kts|java|xml|gradle|ya?ml|json|pro|md|sh)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val INTERNAL_COMMIT_PREFIX_REGEX = Regex(
+        """^(?:update\s+[\w-]+\s*:|auto[- ]?update\b|bump\s+version\b|merge\s+(?:pull\s+request|branch)\b|chore\s*[:(]|ci\s*[:(]|refactor\s*[:(])""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Filters out raw developer git commit messages and source file lists so end users
+     * only see clean, human-readable release notes in the App Update dialog.
+     */
+    fun formatUserFacingNotes(rawNotes: String): String {
+        val cleaned = rawNotes.trim()
+        if (cleaned.isEmpty()) return ""
+        val meaningfulLines = cleaned.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .filterNot { line ->
+                INTERNAL_COMMIT_PREFIX_REGEX.containsMatchIn(line) ||
+                    INTERNAL_FILE_REF_REGEX.containsMatchIn(line)
+            }
+            .toList()
+        return meaningfulLines.joinToString("\n")
+    }
+
     fun isUpdateAvailable(currentVersionCode: Int, remote: AppUpdateInfo): Boolean =
         remote.versionCode > currentVersionCode && remote.apkUrl.startsWith("https://")
 

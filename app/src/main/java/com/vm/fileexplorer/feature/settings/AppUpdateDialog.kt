@@ -127,13 +127,14 @@ fun AppUpdateDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textPrimary
                         )
-                        if (s.info.notes.isNotBlank()) {
-                            Text(
-                                text = s.info.notes,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
+                        val cleanNotes = remember(s.info.notes) {
+                            AppUpdateChecker.formatUserFacingNotes(s.info.notes)
                         }
+                        Text(
+                            text = cleanNotes.ifBlank { stringResource(R.string.update_generic_notes) },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
                     }
                 }
                 is UpdateDialogState.Downloading -> {
