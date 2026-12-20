@@ -694,9 +694,6 @@ fun ExplorerScreen(
                                         }
                                     }
                                 }
-                                IconButton(onClick = { viewModel.toggleSearch(true) }) {
-                                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.explorer_search_cd))
-                                }
                                 IconButton(onClick = viewModel::toggleDualPane) {
                                     Icon(
                                         imageVector = Icons.Outlined.ViewAgenda,
@@ -752,7 +749,7 @@ fun ExplorerScreen(
                         }
                     }
 
-                    if (state.hasPermission && state.tabs.isNotEmpty()) {
+                    if (state.hasPermission && state.tabs.size > 1) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1151,6 +1148,9 @@ fun ExplorerScreen(
                                 IconButton(onClick = { viewModel.showDialog(ExplorerDialog.SortAndView) }) {
                                     Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.explorer_sort_view_cd))
                                 }
+                                IconButton(onClick = { viewModel.navigateTo(QuickFilter.toVirtualPath(QuickFilter.RECENT)) }) {
+                                    Icon(Icons.Outlined.History, contentDescription = stringResource(R.string.filter_recent))
+                                }
                                 Box {
                                     IconButton(onClick = { showCreateMenu = true }) {
                                         Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.explorer_new_item_cd))
@@ -1187,8 +1187,12 @@ fun ExplorerScreen(
                                         )
                                     }
                                 }
-                                IconButton(onClick = { viewModel.navigateTo(QuickFilter.toVirtualPath(QuickFilter.RECENT)) }) {
-                                    Icon(Icons.Outlined.History, contentDescription = stringResource(R.string.filter_recent))
+                                IconButton(onClick = { viewModel.toggleSearch(true) }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Search,
+                                        contentDescription = stringResource(R.string.explorer_search_cd),
+                                        tint = if (state.isSearchActive) colors.primary else colors.textPrimary
+                                    )
                                 }
                                 if (state.folderColors.isNotEmpty()) {
                                     IconButton(onClick = { viewModel.navigateTo(ExplorerViewModel.COLOR_FOLDERS_VIRTUAL_PATH) }) {
