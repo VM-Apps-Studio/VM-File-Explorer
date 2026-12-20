@@ -217,6 +217,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Snackbar
+import com.vm.fileexplorer.core.ui.components.SmartAutoScrollTitle
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -692,12 +693,10 @@ fun ExplorerScreen(
                                         .weight(1f)
                                         .padding(horizontal = VmDimens.space1)
                                 ) {
-                                    Text(
+                                    SmartAutoScrollTitle(
                                         text = state.activeTab?.title ?: stringResource(R.string.explorer_title),
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = colors.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        color = colors.textPrimary
                                     )
                                     if (itemCount != null) {
                                         Text(

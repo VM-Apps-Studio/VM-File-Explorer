@@ -71,6 +71,7 @@ import com.vm.fileexplorer.core.ui.theme.VmShapes
 import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
+import com.vm.fileexplorer.core.ui.components.SmartAutoScrollTitle
 
 @Composable
 fun AudioPlayerView(
@@ -147,13 +148,11 @@ fun AudioPlayerView(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
+                    SmartAutoScrollTitle(
                         text = displayTitle,
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
+                        modifier = Modifier.fillMaxWidth()
                     )
                     if (svcState.queue.size > 1 && svcState.currentIndex >= 0) {
                         Text(

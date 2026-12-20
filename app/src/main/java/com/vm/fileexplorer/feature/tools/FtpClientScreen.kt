@@ -87,6 +87,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import com.vm.fileexplorer.core.ui.theme.VmGlass
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.vm.fileexplorer.core.ui.components.SmartAutoScrollTitle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -199,12 +200,10 @@ fun FtpClientScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         if (connected) {
-                            Text(
+                            SmartAutoScrollTitle(
                                 text = currentPath,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = colors.textSecondary
                             )
                         }
                     }

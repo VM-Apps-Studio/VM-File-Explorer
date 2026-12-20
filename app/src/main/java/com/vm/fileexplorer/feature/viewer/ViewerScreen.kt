@@ -1070,12 +1070,10 @@ private fun ApkInspectorContent(
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    SmartAutoScrollTitle(
                         text = apk.appName,
                         style = MaterialTheme.typography.titleLarge,
-                        color = colors.textPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        color = colors.textPrimary
                     )
                     Text(
                         text = apk.packageName,
