@@ -143,6 +143,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -185,6 +188,7 @@ import com.vm.fileexplorer.core.ui.components.LoadingStateView
 import com.vm.fileexplorer.core.ui.components.PermissionRequiredView
 import com.vm.fileexplorer.core.ui.components.TextInputDialog
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.VmGlass
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.FileCategory
@@ -369,6 +373,7 @@ fun ExplorerScreen(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        scrimColor = VmGlass.scrimColor(),
         drawerContent = {
             ExplorerDrawerContent(
                 currentPath = state.activeTab?.currentPath,
@@ -588,13 +593,21 @@ fun ExplorerScreen(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
+                                            val searchFocusRequester = remember { FocusRequester() }
+                                            val searchKeyboard = LocalSoftwareKeyboardController.current
+                                            LaunchedEffect(Unit) {
+                                                searchFocusRequester.requestFocus()
+                                                searchKeyboard?.show()
+                                            }
                                             BasicTextField(
                                                 value = state.searchQuery,
                                                 onValueChange = viewModel::onSearchQueryChanged,
                                                 singleLine = true,
                                                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
                                                 cursorBrush = SolidColor(colors.primary),
-                                                modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .focusRequester(searchFocusRequester)
                                             )
                                         }
                                         if (state.searchQuery.isNotEmpty()) {
@@ -1187,7 +1200,7 @@ fun ExplorerScreen(
                                         )
                                     }
                                 }
-                                IconButton(onClick = { viewModel.toggleSearch(true) }) {
+                                IconButton(onClick = { viewModel.toggleSearch(!state.isSearchActive) }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Search,
                                         contentDescription = stringResource(R.string.explorer_search_cd),
@@ -1413,7 +1426,8 @@ fun ExplorerScreen(
                     if (activeClip != null && (!isVirtual || isRealZipArchive)) {
                         val clipHaptics = LocalHapticFeedback.current
                         Surface(
-                            color = colors.primary.copy(alpha = 0.12f),
+                            color = colors.primary.copy(alpha = 0.11f),
+                            border = VmGlass.borderStroke(colors, 0.5f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -1910,6 +1924,8 @@ fun ExplorerScreen(
         )
         is ExplorerDialog.DeleteGroupConfirm -> AlertDialog(
             onDismissRequest = viewModel::dismissDialog,
+            containerColor = VmGlass.surfaceColor(colors),
+            shape = RoundedCornerShape(24.dp),
             title = { Text(stringResource(R.string.group_delete_title, dlg.group.name)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space3)) {

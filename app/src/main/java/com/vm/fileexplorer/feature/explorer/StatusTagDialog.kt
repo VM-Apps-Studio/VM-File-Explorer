@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.VmGlass
 import com.vm.fileexplorer.data.local.StatusTag
 import com.vm.fileexplorer.data.local.StatusTagStore
 
@@ -84,7 +85,8 @@ fun StatusTagDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.surface,
+        containerColor = VmGlass.surfaceColor(colors),
+        shape = RoundedCornerShape(24.dp),
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

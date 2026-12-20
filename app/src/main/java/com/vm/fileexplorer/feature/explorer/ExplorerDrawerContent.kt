@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.vm.fileexplorer.R
 import com.vm.fileexplorer.core.ui.components.FileFormatters
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.VmGlass
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.data.filesystem.BookmarkItem
 import com.vm.fileexplorer.data.filesystem.QuickFilter
@@ -75,7 +76,7 @@ fun ExplorerDrawerContent(
 ) {
     val colors = LocalVmColors.current
     ModalDrawerSheet(
-        drawerContainerColor = colors.surface,
+        drawerContainerColor = VmGlass.surfaceColor(colors, isElevated = false),
         drawerContentColor = colors.textPrimary
     ) {
         Column(

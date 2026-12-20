@@ -42,6 +42,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.core.ui.theme.VmGlass
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 
 private class VmEdgeAlignedPopupPositionProvider(
@@ -109,10 +110,10 @@ fun VmDropdownMenu(
                 .widthIn(min = 224.dp, max = 264.dp)
                 .heightIn(max = 420.dp),
             shape = RoundedCornerShape(16.dp),
-            color = colors.surface,
+            color = VmGlass.surfaceColor(colors),
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
-            border = BorderStroke(0.5.dp, colors.outline.copy(alpha = 0.6f))
+            shadowElevation = 10.dp,
+            border = VmGlass.borderStroke(colors)
         ) {
             Column(
                 modifier = Modifier
