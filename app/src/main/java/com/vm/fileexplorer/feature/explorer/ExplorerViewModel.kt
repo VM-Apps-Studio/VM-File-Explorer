@@ -288,11 +288,15 @@ class ExplorerViewModel(
                 QuickFilter.fromVirtualPath(tab.currentPath) == null
 
             if (!isSearchMode && !ZipEngine.isVirtualZipPath(tab.currentPath) && !isVirtualLocation(tab.currentPath)) {
-                val cachedDir = InstantListCache.getList(tab.currentPath)
-                if (!cachedDir.isNullOrEmpty()) {
-                    val orderedCached = applyOrdering(tab.currentPath, cachedDir)
-                    _uiState.update { it.copy(filesState = UiState.Success(orderedCached)) }
+                val preserveExistingList = silent && _uiState.value.filesState is UiState.Success
+                if (!preserveExistingList) {
+                    val cachedDir = InstantListCache.getList(tab.currentPath)
+                    if (!cachedDir.isNullOrEmpty()) {
+                        val orderedCached = applyOrdering(tab.currentPath, cachedDir)
+                        _uiState.update { it.copy(filesState = UiState.Success(orderedCached)) }
+                    }
                 }
+                var finalBatchUi: UiState<List<FileItem>>? = null
                 fileRepository.listDirectoryStream(
                     path = tab.currentPath,
                     showHidden = state.showHidden,
@@ -302,12 +306,28 @@ class ExplorerViewModel(
                     val batchUi = when (batchResult) {
                         is AppResult.Success -> {
                             val ordered = applyOrdering(tab.currentPath, batchResult.data)
-                            InstantListCache.putList(tab.currentPath, ordered)
+                            if (!preserveExistingList) {
+                                InstantListCache.putList(tab.currentPath, ordered)
+                            }
                             if (ordered.isEmpty()) UiState.Empty else UiState.Success(ordered)
                         }
                         is AppResult.Failure -> UiState.Error(batchResult.reason, batchResult.detail)
                     }
-                    _uiState.update { it.copy(filesState = batchUi) }
+                    if (preserveExistingList) {
+                        // Hold intermediate batches so LazyColumn never shrinks/jumps during silent refresh
+                        finalBatchUi = batchUi
+                    } else {
+                        _uiState.update { it.copy(filesState = batchUi) }
+                    }
+                }
+                if (preserveExistingList && finalBatchUi != null) {
+                    val resolved = finalBatchUi!!
+                    if (resolved is UiState.Success) {
+                        InstantListCache.putList(tab.currentPath, resolved.data)
+                    } else if (resolved is UiState.Empty) {
+                        InstantListCache.putList(tab.currentPath, emptyList())
+                    }
+                    _uiState.update { it.copy(filesState = resolved) }
                 }
                 return@launch
             }
@@ -1044,7 +1064,7 @@ class ExplorerViewModel(
             dismissDialog()
             val resolved = name.trim().ifEmpty { suggestedNewFolderName() }
             when (val res = fileRepository.createFolder(parent, resolved)) {
-                is AppResult.Success -> refreshAllPanes()
+                is AppResult.Success -> refreshAllPanes(silent = true)
                 is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
             }
         }
@@ -1057,7 +1077,7 @@ class ExplorerViewModel(
             dismissDialog()
             val resolved = name.trim().ifEmpty { suggestedNewFileName() }
             when (val res = fileRepository.createFile(parent, resolved)) {
-                is AppResult.Success -> refreshAllPanes()
+                is AppResult.Success -> refreshAllPanes(silent = true)
                 is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
             }
         }
@@ -1076,7 +1096,7 @@ class ExplorerViewModel(
                 }
             }
             clearSelection()
-            refreshAllPanes()
+            refreshAllPanes(silent = true)
         }
     }
 
@@ -1093,7 +1113,7 @@ class ExplorerViewModel(
                             _uiState.update { it.copy(statusTags = updated) }
                         }
                     }
-                    refreshAllPanes()
+                    refreshAllPanes(silent = true)
                 }
                 is AppResult.Failure -> _messages.emit(res.detail ?: res.reason.name)
             }
@@ -1224,6 +1244,13 @@ class ExplorerViewModel(
     private fun optimisticallyRemovePaths(paths: List<String>) {
         if (paths.isEmpty()) return
         val removeSet = paths.toSet()
+        val affectedParents = paths.mapNotNull { File(it).parentFile?.absolutePath }.toSet()
+        affectedParents.forEach { parent ->
+            val cached = InstantListCache.getList(parent)
+            if (!cached.isNullOrEmpty()) {
+                InstantListCache.putList(parent, cached.filterNot { it.path in removeSet })
+            }
+        }
         _uiState.update { state ->
             val nextPrimary = when (val fs = state.filesState) {
                 is UiState.Success -> {
@@ -1482,7 +1509,7 @@ class ExplorerViewModel(
                 is AppResult.Success -> {
                     _uiState.update { it.copy(activeProgress = null) }
                     _messages.emit("${res.data} item(s) restored")
-                    refreshAllPanes()
+                    refreshAllPanes(silent = true)
                 }
                 is AppResult.Failure -> {
                     _uiState.update { it.copy(activeProgress = null) }

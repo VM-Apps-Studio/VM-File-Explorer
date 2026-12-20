@@ -2311,11 +2311,21 @@ private fun FilePaneBody(
                         initialFirstVisibleItemIndex = initialGridScroll.index.coerceAtMost((items.size - 1).coerceAtLeast(0)),
                         initialFirstVisibleItemScrollOffset = initialGridScroll.offset
                     )
+                    DisposableEffect(panePath, gridState) {
+                        onDispose {
+                            ScrollMemory.saveListScroll(
+                                scrollContext,
+                                panePath,
+                                gridState.firstVisibleItemIndex,
+                                gridState.firstVisibleItemScrollOffset
+                            )
+                        }
+                    }
                     LaunchedEffect(panePath, gridState) {
                         snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
                             .distinctUntilChanged()
                             .collectLatest { (idx, off) ->
-                                kotlinx.coroutines.delay(150L)
+                                kotlinx.coroutines.delay(100L)
                                 ScrollMemory.saveListScroll(scrollContext, panePath, idx, off)
                             }
                     }
@@ -2372,11 +2382,21 @@ private fun FilePaneBody(
                         initialFirstVisibleItemIndex = initialListScroll.index.coerceAtMost((items.size - 1).coerceAtLeast(0)),
                         initialFirstVisibleItemScrollOffset = initialListScroll.offset
                     )
+                    DisposableEffect(panePath, listState) {
+                        onDispose {
+                            ScrollMemory.saveListScroll(
+                                scrollContext,
+                                panePath,
+                                listState.firstVisibleItemIndex,
+                                listState.firstVisibleItemScrollOffset
+                            )
+                        }
+                    }
                     LaunchedEffect(panePath, listState) {
                         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
                             .distinctUntilChanged()
                             .collectLatest { (idx, off) ->
-                                kotlinx.coroutines.delay(150L)
+                                kotlinx.coroutines.delay(100L)
                                 ScrollMemory.saveListScroll(scrollContext, panePath, idx, off)
                             }
                     }
