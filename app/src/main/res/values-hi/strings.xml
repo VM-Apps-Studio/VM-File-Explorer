@@ -602,7 +602,7 @@
     <string name="path_share_title">पाथ शेयर करें</string>
     <string name="jump_to_path_title">पाथ पर जाएँ</string>
     <string name="jump_to_path_label">फोल्डर या ZIP पाथ</string>
-    <string name="jump_to_path_placeholder">/storage/emulated/0/Download</string>
+    <string name="jump_to_path_placeholder">जैसे /storage/emulated/0/Download</string>
     <string name="jump_to_path_paste">पेस्ट करें</string>
     <string name="jump_to_path_go">जाएँ</string>
     <string name="jump_to_path_invalid">फोल्डर नहीं मिला या खुल नहीं सका</string>
