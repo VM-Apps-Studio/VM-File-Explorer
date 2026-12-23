@@ -755,8 +755,8 @@ fun ExplorerScreen(
                                                 innerPath.trimEnd('/').substringAfterLast('/')
                                             }
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_copy_zip_path)) },
-                                                leadingIcon = { Icon(Icons.Outlined.FolderZip, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_copy_zip_path),
+                                                icon = Icons.Outlined.FolderZip,
                                                 onClick = {
                                                     showPathMenu = false
                                                     pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -765,8 +765,8 @@ fun ExplorerScreen(
                                                 }
                                             )
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_copy_inner_path)) },
-                                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_copy_inner_path),
+                                                icon = Icons.Outlined.ContentCopy,
                                                 onClick = {
                                                     showPathMenu = false
                                                     pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -775,8 +775,8 @@ fun ExplorerScreen(
                                                 }
                                             )
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_copy_folder_name)) },
-                                                leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_copy_folder_name),
+                                                icon = Icons.Outlined.DriveFileRenameOutline,
                                                 onClick = {
                                                     showPathMenu = false
                                                     pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -786,8 +786,8 @@ fun ExplorerScreen(
                                             )
                                             HorizontalDivider(color = colors.outline)
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_share_path)) },
-                                                leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_share_path),
+                                                icon = Icons.Outlined.Share,
                                                 onClick = {
                                                     showPathMenu = false
                                                     val shared = if (innerPath.isBlank()) zipFilePath else "$zipFilePath ($innerDisplay)"
@@ -795,16 +795,16 @@ fun ExplorerScreen(
                                                 }
                                             )
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_jump_to_path)) },
-                                                leadingIcon = { Icon(Icons.Outlined.KeyboardArrowRight, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_jump_to_path),
+                                                icon = Icons.Outlined.KeyboardArrowRight,
                                                 onClick = {
                                                     showPathMenu = false
                                                     showJumpToPathDialog = true
                                                 }
                                             )
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_folder_properties)) },
-                                                leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_folder_properties),
+                                                icon = Icons.Outlined.Info,
                                                 onClick = {
                                                     showPathMenu = false
                                                     showFolderPropsDialog = true
@@ -814,8 +814,8 @@ fun ExplorerScreen(
                                             val readable = formatReadablePath(currentPath, state.storageRoots)
                                             val folderName = File(currentPath).name.ifBlank { readable }
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_copy_full)) },
-                                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_copy_full),
+                                                icon = Icons.Outlined.ContentCopy,
                                                 onClick = {
                                                     showPathMenu = false
                                                     pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -824,8 +824,8 @@ fun ExplorerScreen(
                                                 }
                                             )
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_copy_readable)) },
-                                                leadingIcon = { Icon(Icons.Outlined.FolderCopy, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_copy_readable),
+                                                icon = Icons.Outlined.FolderCopy,
                                                 onClick = {
                                                     showPathMenu = false
                                                     pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -834,8 +834,8 @@ fun ExplorerScreen(
                                                 }
                                             )
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_copy_folder_name)) },
-                                                leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_copy_folder_name),
+                                                icon = Icons.Outlined.DriveFileRenameOutline,
                                                 onClick = {
                                                     showPathMenu = false
                                                     pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -845,24 +845,24 @@ fun ExplorerScreen(
                                             )
                                             HorizontalDivider(color = colors.outline)
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_share_path)) },
-                                                leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_share_path),
+                                                icon = Icons.Outlined.Share,
                                                 onClick = {
                                                     showPathMenu = false
                                                     sharePathText(context, currentPath, context.getString(R.string.path_share_title))
                                                 }
                                             )
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_jump_to_path)) },
-                                                leadingIcon = { Icon(Icons.Outlined.KeyboardArrowRight, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_jump_to_path),
+                                                icon = Icons.Outlined.KeyboardArrowRight,
                                                 onClick = {
                                                     showPathMenu = false
                                                     showJumpToPathDialog = true
                                                 }
                                             )
                                             VmDropdownMenuItem(
-                                                text = { Text(stringResource(R.string.path_menu_folder_properties)) },
-                                                leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_folder_properties),
+                                                icon = Icons.Outlined.Info,
                                                 onClick = {
                                                     showPathMenu = false
                                                     showFolderPropsDialog = true

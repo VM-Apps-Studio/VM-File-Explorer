@@ -236,8 +236,8 @@ fun FtpClientScreen(
                                     onDismissRequest = { showRemotePathMenu = false }
                                 ) {
                                     VmDropdownMenuItem(
-                                        text = { Text(stringResource(R.string.path_menu_copy_remote)) },
-                                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_copy_remote),
+                                                icon = Icons.Outlined.ContentCopy,
                                         onClick = {
                                             showRemotePathMenu = false
                                             ftpHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -247,8 +247,8 @@ fun FtpClientScreen(
                                         }
                                     )
                                     VmDropdownMenuItem(
-                                        text = { Text(stringResource(R.string.path_menu_share_path)) },
-                                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                                text = stringResource(R.string.path_menu_share_path),
+                                                icon = Icons.Outlined.Share,
                                         onClick = {
                                             showRemotePathMenu = false
                                             val intent = Intent(Intent.ACTION_SEND).apply {
