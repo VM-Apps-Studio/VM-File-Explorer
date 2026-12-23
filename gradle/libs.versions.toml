@@ -11,7 +11,7 @@ appcompat = "1.7.0"
 junit = "4.13.2"
 kotlinxCoroutines = "1.9.0"
 zip4j = "2.11.5"
-commonsCompress = "1.27.1"
+commonsCompress = "1.28.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
