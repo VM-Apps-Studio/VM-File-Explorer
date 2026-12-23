@@ -88,6 +88,17 @@ import java.io.File
 import com.vm.fileexplorer.core.ui.theme.VmGlass
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.vm.fileexplorer.core.ui.components.SmartAutoScrollTitle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.vm.fileexplorer.core.ui.components.VmDropdownMenu
+import com.vm.fileexplorer.core.ui.components.VmDropdownMenuItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,6 +109,8 @@ fun FtpClientScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    var showRemotePathMenu by remember { mutableStateOf(false) }
+    val ftpHaptics = LocalHapticFeedback.current
     val ftpClient = remember { FtpClient() }
     val serversDataStore = remember { FtpServersDataStore(context.applicationContext) }
     val savedServers by serversDataStore.serversFlow.collectAsState(initial = emptyList())
@@ -200,11 +213,55 @@ fun FtpClientScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         if (connected) {
-                            SmartAutoScrollTitle(
-                                text = currentPath,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary
-                            )
+                            Box {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.clickable { showRemotePathMenu = true }
+                                ) {
+                                    SmartAutoScrollTitle(
+                                        text = currentPath,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.ArrowDropDown,
+                                        contentDescription = stringResource(R.string.path_dropdown_cd),
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                VmDropdownMenu(
+                                    expanded = showRemotePathMenu,
+                                    onDismissRequest = { showRemotePathMenu = false }
+                                ) {
+                                    VmDropdownMenuItem(
+                                        text = { Text(stringResource(R.string.path_menu_copy_remote)) },
+                                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                                        onClick = {
+                                            showRemotePathMenu = false
+                                            ftpHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            cm?.setPrimaryClip(ClipData.newPlainText("Remote path", currentPath))
+                                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.path_copied_msg)) }
+                                        }
+                                    )
+                                    VmDropdownMenuItem(
+                                        text = { Text(stringResource(R.string.path_menu_share_path)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                        onClick = {
+                                            showRemotePathMenu = false
+                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, currentPath)
+                                            }
+                                            runCatching {
+                                                context.startActivity(Intent.createChooser(intent, context.getString(R.string.path_share_title)))
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 },

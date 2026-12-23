@@ -218,6 +218,12 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Snackbar
 import com.vm.fileexplorer.core.ui.components.SmartAutoScrollTitle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import com.vm.fileexplorer.data.filesystem.StorageRoot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -343,6 +349,11 @@ fun ExplorerScreen(
     val isColorFolders = currentPath == ExplorerViewModel.COLOR_FOLDERS_VIRTUAL_PATH
     val isInsideZip = ZipEngine.isVirtualZipPath(currentPath)
     val isRealZipArchive = isInsideZip && (ZipEngine.parseVirtualPath(currentPath)?.first?.endsWith(".zip", true) == true)
+    var showPathMenu by remember { mutableStateOf(false) }
+    var showJumpToPathDialog by remember { mutableStateOf(false) }
+    var showFolderPropsDialog by remember { mutableStateOf(false) }
+    val pathHaptics = LocalHapticFeedback.current
+    val canShowPathActions = !isTrash && !isVault && !isFilter && !isColorFolders && currentPath.isNotBlank()
     val isVirtual = isTrash || isVault || isFilter || isInsideZip || isColorFolders
     val canGoUp = viewModel.canNavigateUp()
 
@@ -688,26 +699,176 @@ fun ExplorerScreen(
                                 IconButton(onClick = { scope.launch { drawerState.open() } }) {
                                     TwoLineMenuIcon(tint = colors.textPrimary)
                                 }
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = VmDimens.space1)
-                                ) {
-                                    SmartAutoScrollTitle(
-                                        text = state.activeTab?.title ?: stringResource(R.string.explorer_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = colors.textPrimary
-                                    )
-                                    if (itemCount != null) {
-                                        Text(
-                                            text = stringResource(
-                                                R.string.folder_items_count,
-                                                FileFormatters.formatIndianCount(itemCount)
-                                            ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.textSecondary,
-                                            maxLines = 1
-                                        )
+                                Box(modifier = Modifier.weight(1f)) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .then(
+                                                if (canShowPathActions) {
+                                                    Modifier.clickable { showPathMenu = true }
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .padding(horizontal = VmDimens.space1, vertical = 2.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            SmartAutoScrollTitle(
+                                                text = state.activeTab?.title ?: stringResource(R.string.explorer_title),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = colors.textPrimary,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (canShowPathActions) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.ArrowDropDown,
+                                                    contentDescription = stringResource(R.string.path_dropdown_cd),
+                                                    tint = colors.textSecondary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                        if (itemCount != null) {
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.folder_items_count,
+                                                    FileFormatters.formatIndianCount(itemCount)
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textSecondary,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                    VmDropdownMenu(
+                                        expanded = showPathMenu,
+                                        onDismissRequest = { showPathMenu = false }
+                                    ) {
+                                        val parsedZip = ZipEngine.parseVirtualPath(currentPath)
+                                        if (parsedZip != null) {
+                                            val (zipFilePath, innerPath) = parsedZip
+                                            val innerDisplay = if (innerPath.isBlank()) "/" else "/$innerPath"
+                                            val currentZipName = if (innerPath.isBlank()) {
+                                                File(zipFilePath).name
+                                            } else {
+                                                innerPath.trimEnd('/').substringAfterLast('/')
+                                            }
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_copy_zip_path)) },
+                                                leadingIcon = { Icon(Icons.Outlined.FolderZip, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    copyPathToClipboard(context, "ZIP path", zipFilePath)
+                                                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.path_copied_msg)) }
+                                                }
+                                            )
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_copy_inner_path)) },
+                                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    copyPathToClipboard(context, "Inner path", innerDisplay)
+                                                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.path_copied_msg)) }
+                                                }
+                                            )
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_copy_folder_name)) },
+                                                leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    copyPathToClipboard(context, "Name", currentZipName)
+                                                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.folder_name_copied_msg)) }
+                                                }
+                                            )
+                                            HorizontalDivider(color = colors.outline)
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_share_path)) },
+                                                leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    val shared = if (innerPath.isBlank()) zipFilePath else "$zipFilePath ($innerDisplay)"
+                                                    sharePathText(context, shared, context.getString(R.string.path_share_title))
+                                                }
+                                            )
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_jump_to_path)) },
+                                                leadingIcon = { Icon(Icons.Outlined.KeyboardArrowRight, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    showJumpToPathDialog = true
+                                                }
+                                            )
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_folder_properties)) },
+                                                leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    showFolderPropsDialog = true
+                                                }
+                                            )
+                                        } else {
+                                            val readable = formatReadablePath(currentPath, state.storageRoots)
+                                            val folderName = File(currentPath).name.ifBlank { readable }
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_copy_full)) },
+                                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    copyPathToClipboard(context, "Folder path", currentPath)
+                                                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.path_copied_msg)) }
+                                                }
+                                            )
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_copy_readable)) },
+                                                leadingIcon = { Icon(Icons.Outlined.FolderCopy, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    copyPathToClipboard(context, "Location", readable)
+                                                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.path_copied_msg)) }
+                                                }
+                                            )
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_copy_folder_name)) },
+                                                leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    copyPathToClipboard(context, "Folder name", folderName)
+                                                    scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.folder_name_copied_msg)) }
+                                                }
+                                            )
+                                            HorizontalDivider(color = colors.outline)
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_share_path)) },
+                                                leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    sharePathText(context, currentPath, context.getString(R.string.path_share_title))
+                                                }
+                                            )
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_jump_to_path)) },
+                                                leadingIcon = { Icon(Icons.Outlined.KeyboardArrowRight, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    showJumpToPathDialog = true
+                                                }
+                                            )
+                                            VmDropdownMenuItem(
+                                                text = { Text(stringResource(R.string.path_menu_folder_properties)) },
+                                                leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                                                onClick = {
+                                                    showPathMenu = false
+                                                    showFolderPropsDialog = true
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                                 state.clipboard?.let { clip ->
@@ -889,7 +1050,22 @@ fun ExplorerScreen(
                                     .fillMaxWidth()
                                     .background(colors.surface)
                             ) {
-                                BreadcrumbBar(path = currentPath, onNavigateTo = viewModel::navigateTo)
+                                BreadcrumbBar(
+                                    path = currentPath,
+                                    onNavigateTo = viewModel::navigateTo,
+                                    onLongClickPath = { target ->
+                                        val parsedZip = ZipEngine.parseVirtualPath(target)
+                                        val copyText = if (parsedZip != null) {
+                                            val (zFile, inner) = parsedZip
+                                            if (inner.isBlank()) zFile else "$zFile (/$inner)"
+                                        } else {
+                                            target
+                                        }
+                                        pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        copyPathToClipboard(context, "Folder path", copyText)
+                                        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.path_copied_msg)) }
+                                    }
+                                )
                                 if (isAtRoot && activeRoot != null && activeRoot.totalBytes > 0L) {
                                     val usedPct = (((activeRoot.totalBytes - activeRoot.freeBytes) * 100L) / activeRoot.totalBytes).toInt().coerceIn(0, 100)
                                     Text(
@@ -1921,6 +2097,47 @@ fun ExplorerScreen(
         AppUpdateDialog(onDismiss = { showUpdateDialog = false })
     }
 
+    if (showJumpToPathDialog) {
+        JumpToPathDialog(
+            initialPath = currentPath.takeUnless { ZipEngine.isVirtualZipPath(it) }.orEmpty(),
+            onDismiss = { showJumpToPathDialog = false },
+            onJump = { rawInput ->
+                val trimmed = rawInput.trim().trim('"').trim('\'')
+                val targetFile = if (trimmed.isNotEmpty()) File(trimmed) else null
+                when {
+                    ZipEngine.isVirtualZipPath(trimmed) -> {
+                        showJumpToPathDialog = false
+                        viewModel.navigateTo(trimmed)
+                    }
+                    targetFile != null && targetFile.exists() && targetFile.isDirectory -> {
+                        showJumpToPathDialog = false
+                        viewModel.navigateTo(targetFile.absolutePath)
+                    }
+                    targetFile != null && targetFile.exists() && targetFile.isFile && targetFile.name.endsWith(".zip", true) -> {
+                        showJumpToPathDialog = false
+                        viewModel.navigateTo(ZipEngine.buildVirtualPath(targetFile.absolutePath))
+                    }
+                    else -> {
+                        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.jump_to_path_invalid)) }
+                    }
+                }
+            }
+        )
+    }
+
+    if (showFolderPropsDialog) {
+        FolderPropertiesDialog(
+            currentPath = currentPath,
+            storageRoots = state.storageRoots,
+            onCopy = { label, value ->
+                pathHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                copyPathToClipboard(context, label, value)
+                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.path_copied_msg)) }
+            },
+            onDismiss = { showFolderPropsDialog = false }
+        )
+    }
+
     when (val dlg = state.activeDialog) {
         ExplorerDialog.None -> Unit
         ExplorerDialog.NewFolder -> {
@@ -2890,10 +3107,12 @@ private fun TrashPaneContent(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BreadcrumbBar(
     path: String,
-    onNavigateTo: (String) -> Unit
+    onNavigateTo: (String) -> Unit,
+    onLongClickPath: ((String) -> Unit)? = null
 ) {
     val colors = LocalVmColors.current
     val segments = remember(path) {
@@ -2936,7 +3155,10 @@ private fun BreadcrumbBar(
                 style = MaterialTheme.typography.labelSmall,
                 color = if (idx == segments.lastIndex) colors.primary else colors.textSecondary,
                 modifier = Modifier
-                    .clickable { onNavigateTo(targetPath) }
+                    .combinedClickable(
+                        onClick = { onNavigateTo(targetPath) },
+                        onLongClick = onLongClickPath?.let { handler -> { handler(targetPath) } }
+                    )
                     .padding(horizontal = VmDimens.space1, vertical = VmDimens.space1)
             )
         }
@@ -3472,5 +3694,244 @@ private fun SearchFilterPill(
             color = fg,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
+    }
+}
+
+
+private fun copyPathToClipboard(context: Context, label: String, value: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    cm.setPrimaryClip(ClipData.newPlainText(label, value))
+}
+
+private fun readTextFromClipboard(context: Context): String? {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+    return cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+}
+
+private fun sharePathText(context: Context, text: String, chooserTitle: String) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    runCatching {
+        context.startActivity(Intent.createChooser(intent, chooserTitle))
+    }
+}
+
+private fun formatReadablePath(path: String, roots: List<StorageRoot>): String {
+    val matched = roots.firstOrNull { path.startsWith(it.path) } ?: return path
+    val rel = path.removePrefix(matched.path).trimStart('/')
+    return if (rel.isEmpty()) matched.name else "${matched.name}/$rel"
+}
+
+@Composable
+private fun JumpToPathDialog(
+    initialPath: String,
+    onDismiss: () -> Unit,
+    onJump: (String) -> Unit
+) {
+    val colors = LocalVmColors.current
+    val context = LocalContext.current
+    var input by remember { mutableStateOf(initialPath) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(colors),
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Text(
+                text = stringResource(R.string.jump_to_path_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+                VmSoftTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    placeholder = stringResource(R.string.jump_to_path_placeholder),
+                    leadingIcon = Icons.Outlined.Folder,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                TextButton(
+                    onClick = {
+                        readTextFromClipboard(context)?.let { input = it }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentPaste,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(VmDimens.space1))
+                    Text(stringResource(R.string.jump_to_path_paste))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onJump(input) }) {
+                Text(stringResource(R.string.jump_to_path_go))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+private data class FolderStatsSnapshot(
+    val folderCount: Int,
+    val fileCount: Int,
+    val totalBytes: Long
+)
+
+@Composable
+private fun FolderPropertiesDialog(
+    currentPath: String,
+    storageRoots: List<StorageRoot>,
+    onCopy: (label: String, value: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalVmColors.current
+    val parsedZip = remember(currentPath) { ZipEngine.parseVirtualPath(currentPath) }
+    var stats by remember(currentPath) { mutableStateOf<FolderStatsSnapshot?>(null) }
+
+    LaunchedEffect(currentPath) {
+        stats = withContext(Dispatchers.IO) {
+            if (parsedZip != null) {
+                val zFile = File(parsedZip.first)
+                FolderStatsSnapshot(0, 1, zFile.length())
+            } else {
+                val dir = File(currentPath)
+                val children = dir.listFiles().orEmpty()
+                var folders = 0
+                var files = 0
+                var bytes = 0L
+                children.forEach { child ->
+                    if (child.isDirectory) {
+                        folders++
+                    } else {
+                        files++
+                        bytes += child.length()
+                    }
+                }
+                FolderStatsSnapshot(folders, files, bytes)
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VmGlass.surfaceColor(colors),
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Text(
+                text = stringResource(R.string.folder_props_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+                if (parsedZip != null) {
+                    val (zipFilePath, innerPath) = parsedZip
+                    val innerDisplay = if (innerPath.isBlank()) "/" else "/$innerPath"
+                    PropsRow(
+                        label = stringResource(R.string.folder_props_zip_archive),
+                        value = File(zipFilePath).name,
+                        onCopy = { onCopy("ZIP name", File(zipFilePath).name) }
+                    )
+                    PropsRow(
+                        label = stringResource(R.string.folder_props_full_path),
+                        value = zipFilePath,
+                        onCopy = { onCopy("ZIP path", zipFilePath) }
+                    )
+                    PropsRow(
+                        label = stringResource(R.string.folder_props_inner_path),
+                        value = innerDisplay,
+                        onCopy = { onCopy("Inner path", innerDisplay) }
+                    )
+                } else {
+                    val readable = formatReadablePath(currentPath, storageRoots)
+                    val name = File(currentPath).name.ifBlank { readable }
+                    PropsRow(
+                        label = stringResource(R.string.folder_props_name),
+                        value = name,
+                        onCopy = { onCopy("Folder name", name) }
+                    )
+                    PropsRow(
+                        label = stringResource(R.string.folder_props_full_path),
+                        value = currentPath,
+                        onCopy = { onCopy("Folder path", currentPath) }
+                    )
+                    PropsRow(
+                        label = stringResource(R.string.folder_props_readable_path),
+                        value = readable,
+                        onCopy = { onCopy("Location", readable) }
+                    )
+                    HorizontalDivider(color = colors.outline)
+                    val snap = stats
+                    PropsRow(
+                        label = stringResource(R.string.folder_props_contents),
+                        value = if (snap == null) stringResource(R.string.folder_props_calculating)
+                        else stringResource(R.string.folder_props_contents_value, snap.folderCount, snap.fileCount),
+                        onCopy = null
+                    )
+                    PropsRow(
+                        label = stringResource(R.string.folder_props_total_size),
+                        value = if (snap == null) stringResource(R.string.folder_props_calculating)
+                        else FileFormatters.formatBytes(snap.totalBytes),
+                        onCopy = null
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        }
+    )
+}
+
+@Composable
+private fun PropsRow(
+    label: String,
+    value: String,
+    onCopy: (() -> Unit)?
+) {
+    val colors = LocalVmColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textSecondary
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textPrimary
+            )
+        }
+        if (onCopy != null) {
+            IconButton(
+                onClick = onCopy,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ContentCopy,
+                    contentDescription = stringResource(R.string.path_menu_copy_full),
+                    tint = colors.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
     }
 }
