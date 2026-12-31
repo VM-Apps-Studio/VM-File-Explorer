@@ -565,8 +565,50 @@ fun ExplorerScreen(
                             }
                         }
                     } else if (state.selectedPaths.isNotEmpty()) {
-                        val totalFilesCount = (state.filesState as? UiState.Success)?.data?.size ?: 0
-                        val allFilesSelected = totalFilesCount > 0 && state.selectedPaths.size == totalFilesCount
+                        val visibleFilteredItems = remember(state.filesState, currentFolderPath, downloadFilter, docTypeFilter, isVault, isColorFolders, state.isSearchActive, isFilterAllowed, activeFilter, state.selectedTagFilters, state.statusTags) {
+                            val raw = (state.filesState as? UiState.Success)?.data.orEmpty()
+                            val afterDl = if (!isVault && !isColorFolders && !state.isSearchActive &&
+                                FolderOrderingHelper.isDownloadFolder(currentFolderPath) &&
+                                downloadFilter != DownloadQuickFilter.ALL
+                            ) {
+                                FolderOrderingHelper.filterDownloadItems(raw, downloadFilter)
+                            } else {
+                                raw
+                            }
+                            val afterDoc = if (QuickFilter.fromVirtualPath(currentFolderPath) == QuickFilter.DOCUMENT &&
+                                docTypeFilter != 0
+                            ) {
+                                val officeExts = setOf("doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "csv", "tsv", "epub")
+                                afterDl.filter { item ->
+                                    val ext = item.extension.lowercase()
+                                    when (docTypeFilter) {
+                                        1 -> ext == "pdf"
+                                        2 -> ext in officeExts
+                                        3 -> ext == "txt" || ext == "md" || ext == "markdown"
+                                        else -> true
+                                    }
+                                }
+                            } else {
+                                afterDl
+                            }
+                            val afterTags = if (!isVault && !isColorFolders && state.selectedTagFilters.isNotEmpty()) {
+                                afterDoc.filter { item ->
+                                    state.statusTags[item.path].orEmpty().any {
+                                        it.label.trim().lowercase() in state.selectedTagFilters
+                                    }
+                                }
+                            } else {
+                                afterDoc
+                            }
+                            if (isFilterAllowed && activeFilter.isActive) {
+                                val nowMs = System.currentTimeMillis()
+                                afterTags.filter { activeFilter.matches(it, nowMs) }
+                            } else {
+                                afterTags
+                            }
+                        }
+                        val totalFilesCount = visibleFilteredItems.size
+                        val allFilesSelected = totalFilesCount > 0 && visibleFilteredItems.all { it.path in state.selectedPaths }
                         Surface(
                             color = colors.surfaceVariant,
                             modifier = Modifier.fillMaxWidth()
@@ -607,7 +649,9 @@ fun ExplorerScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                IconButton(onClick = viewModel::selectAll) {
+                                IconButton(onClick = {
+                                    viewModel.selectPaths(visibleFilteredItems.map { it.path }.toSet())
+                                }) {
                                     Icon(
                                         Icons.Outlined.SelectAll,
                                         contentDescription = stringResource(R.string.explorer_select_all),
@@ -628,6 +672,7 @@ fun ExplorerScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .statusBarsPadding()
                                     .height(56.dp)
                                     .padding(horizontal = VmDimens.space1),
                                 verticalAlignment = Alignment.CenterVertically
@@ -2206,6 +2251,7 @@ fun ExplorerScreen(
             onDismiss = { showFilterSheet = false },
             onApply = { spec ->
                 activeFilter = spec
+                viewModel.clearSelection()
                 showFilterSheet = false
             }
         )
