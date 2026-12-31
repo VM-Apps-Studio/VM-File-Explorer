@@ -140,6 +140,7 @@ object FileViewSpecs {
         globalMode: ViewMode,
         sectionModes: Map<String, ViewMode>
     ): ViewMode {
+        sectionModes[path]?.let { return it }
         val scope = scopeKeyFor(path) ?: return globalMode
         return sectionModes[scope] ?: defaultModeForScope(scope) ?: globalMode
     }

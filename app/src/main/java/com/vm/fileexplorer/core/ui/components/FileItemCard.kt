@@ -570,10 +570,10 @@ fun FileGridTile(
                             .background(customFolderColor)
                     )
                 }
-                val gridDisplayName = remember(item.name, item.isDirectory) {
+                val gridDisplayName = remember(item.name, item.isDirectory, spec.isGallery) {
                     smartMiddleEllipsize(
                         name = item.name,
-                        maxChars = 28,
+                        maxChars = if (spec.isGallery) 20 else 22,
                         isDirectory = item.isDirectory
                     )
                 }
@@ -581,7 +581,7 @@ fun FileGridTile(
                     text = gridDisplayName,
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textPrimary,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
                 )

@@ -225,6 +225,11 @@ import com.vm.fileexplorer.data.filesystem.StorageRoot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.vm.fileexplorer.core.ui.components.FileViewSpecs
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.VerticalSplit
+import androidx.compose.material.icons.outlined.ViewHeadline
+import androidx.compose.material.icons.outlined.ViewStream
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -899,13 +904,17 @@ fun ExplorerScreen(
                                         }
                                     }
                                 }
-                                if (isFilter) {
-                                    val filterMode = state.effectiveViewModeFor(currentPath)
+                                if (!isTrash && !isVault) {
+                                    val currentMode = state.effectiveViewModeFor(currentPath)
                                     IconButton(onClick = { viewModel.cycleViewModeFor(currentPath) }) {
                                         Icon(
-                                            imageVector = when (filterMode) {
-                                                ViewMode.GRID_SMALL, ViewMode.GRID_LARGE, ViewMode.GALLERY -> Icons.Outlined.ViewAgenda
-                                                else -> Icons.Outlined.GridView
+                                            imageVector = when (currentMode) {
+                                                ViewMode.COMPACT -> Icons.Outlined.ViewHeadline
+                                                ViewMode.LIST -> Icons.AutoMirrored.Outlined.FormatListBulleted
+                                                ViewMode.DETAILS -> Icons.Outlined.ViewStream
+                                                ViewMode.GRID_SMALL -> Icons.Outlined.Apps
+                                                ViewMode.GRID_LARGE -> Icons.Outlined.GridView
+                                                ViewMode.GALLERY -> Icons.Outlined.PhotoLibrary
                                             },
                                             contentDescription = stringResource(R.string.view_cycle_cd),
                                             tint = colors.textPrimary
@@ -914,7 +923,7 @@ fun ExplorerScreen(
                                 }
                                 IconButton(onClick = viewModel::toggleDualPane) {
                                     Icon(
-                                        imageVector = Icons.Outlined.ViewAgenda,
+                                        imageVector = Icons.Outlined.VerticalSplit,
                                         contentDescription = stringResource(R.string.explorer_dual_pane),
                                         tint = if (state.isDualPane) colors.primary else colors.textPrimary
                                     )
@@ -2422,6 +2431,7 @@ fun ExplorerScreen(
         }
         ExplorerDialog.SortAndView -> {
             val activeScope = FileViewSpecs.scopeKeyFor(currentPath)
+                ?: currentPath.takeIf { !isTrash && !isVault && !isInsideZip && it.isNotBlank() }
             val activeScopeTitle = activeScope?.let { state.activeTab?.title }
             SortAndViewBottomSheet(
                 viewMode = state.effectiveViewModeFor(currentPath),

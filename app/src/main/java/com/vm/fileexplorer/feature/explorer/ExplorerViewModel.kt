@@ -982,10 +982,10 @@ class ExplorerViewModel(
         val current = s.effectiveViewModeFor(path)
         val next = FileViewSpecs.nextMode(current)
         val scope = FileViewSpecs.scopeKeyFor(path)
-        if (scope != null) {
-            setSectionViewMode(scope, next)
-        } else {
-            setViewMode(next)
+        when {
+            s.sectionViewModes.containsKey(path) -> setSectionViewMode(path, next)
+            scope != null -> setSectionViewMode(scope, next)
+            else -> setViewMode(next)
         }
     }
 
