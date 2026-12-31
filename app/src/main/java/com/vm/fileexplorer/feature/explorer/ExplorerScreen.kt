@@ -2813,7 +2813,6 @@ private fun FilePaneBody(
                                             statusTags = statusTags[member.path].orEmpty(),
                                             isCut = member.path in cutPaths,
                                             compact = viewMode == ViewMode.COMPACT,
-                                viewMode = viewMode,
                                             viewMode = viewMode,
                                             onClick = { onItemClick(member) },
                                             onLongClick = { onItemLongClick(member) }
@@ -2840,6 +2839,7 @@ private fun FilePaneBody(
                                 isCut = item.path in cutPaths,
                                 showParentHint = panePath.startsWith("vm://"),
                                 compact = viewMode == ViewMode.COMPACT,
+                                viewMode = viewMode,
                                 onClick = { onItemClick(item) },
                                 onLongClick = { onItemLongClick(item) },
                                 modifier = buildPositionModifier(item),

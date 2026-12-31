@@ -157,9 +157,7 @@ fun FileListRow(
             } else null
 
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(mediaAspect),
+                modifier = Modifier.size(iconFootprint),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
@@ -463,7 +461,9 @@ fun FileGridTile(
                 if (item.isLocked) Icons.Outlined.Lock else folderBadgeIcon(item.name)
             } else null
             Box(
-                modifier = Modifier.size(iconFootprint),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(mediaAspect),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
