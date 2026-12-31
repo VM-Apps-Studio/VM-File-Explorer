@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -46,14 +45,13 @@ import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.CropLandscape
 import androidx.compose.material.icons.outlined.CropPortrait
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FlipToFront
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -141,6 +139,7 @@ fun CanvasCollageDialog(
     var nextId by remember { mutableIntStateOf(1) }
     val layers = remember { mutableStateListOf<CanvasLayerItem>() }
     var selectedId by remember { mutableStateOf<Int?>(null) }
+    var croppingLayerId by remember { mutableStateOf<Int?>(null) }
     var showVGuide by remember { mutableStateOf(false) }
     var showHGuide by remember { mutableStateOf(false) }
 
@@ -230,11 +229,11 @@ fun CanvasCollageDialog(
                         }
                     }
                     Spacer(Modifier.width(6.dp))
-                    Button(
-                        enabled = !saving && layers.isNotEmpty(),
-                        shape = RoundedCornerShape(999.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                        modifier = Modifier.height(34.dp),
+                    VmTonalActionPill(
+                        label = if (exportAsPdf) "PDF" else "JPG",
+                        icon = Icons.Outlined.Save,
+                        enabled = layers.isNotEmpty(),
+                        loading = saving,
                         onClick = {
                             saving = true
                             val snapshot = layers.toList()
@@ -259,22 +258,7 @@ fun CanvasCollageDialog(
                                 if (savedFile != null) onSaved(savedFile) else onError()
                             }
                         }
-                    ) {
-                        if (saving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp,
-                                color = colors.onPrimary
-                            )
-                        } else {
-                            Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(15.dp))
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = if (exportAsPdf) "PDF" else "JPG",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
+                    )
                 }
 
                 // Studio Paper Canvas Stage
@@ -520,6 +504,12 @@ fun CanvasCollageDialog(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             VmEditorActionTile(
+                                icon = Icons.Outlined.Crop,
+                                label = stringResource(R.string.photo_edit_crop_short),
+                                onClick = { croppingLayerId = activeLayer.id },
+                                modifier = Modifier.weight(1f)
+                            )
+                            VmEditorActionTile(
                                 icon = Icons.AutoMirrored.Outlined.RotateRight,
                                 label = stringResource(R.string.photo_edit_short_right),
                                 onClick = {
@@ -683,6 +673,37 @@ fun CanvasCollageDialog(
                 }
             }
         }
+    }
+
+    val cropTarget = layers.firstOrNull { it.id == croppingLayerId }
+    if (cropTarget != null) {
+        VmCropOverlayDialog(
+            previewBitmap = cropTarget.imageBitmap,
+            sourceWidthPx = cropTarget.bitmap.width,
+            sourceHeightPx = cropTarget.bitmap.height,
+            rotationDeg = cropTarget.rotationDeg,
+            onDismiss = { croppingLayerId = null },
+            onApply = { l, t, r, b ->
+                val idx = layers.indexOfFirst { it.id == cropTarget.id }
+                if (idx >= 0) {
+                    val cur = layers[idx]
+                    val oriented = if (cur.rotationDeg % 360 != 0) {
+                        val mtx = Matrix().apply { postRotate(cur.rotationDeg.toFloat()) }
+                        Bitmap.createBitmap(cur.bitmap, 0, 0, cur.bitmap.width, cur.bitmap.height, mtx, true)
+                    } else {
+                        cur.bitmap
+                    }
+                    val cropped = cropBitmapNormalized(oriented, l, t, r, b)
+                    if (oriented !== cur.bitmap && oriented !== cropped) oriented.recycle()
+                    layers[idx] = cur.copy(
+                        bitmap = cropped,
+                        imageBitmap = cropped.asImageBitmap(),
+                        rotationDeg = 0
+                    )
+                }
+                croppingLayerId = null
+            }
+        )
     }
 }
 

@@ -9,16 +9,13 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,7 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.RotateLeft
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CropLandscape
 import androidx.compose.material.icons.outlined.CropPortrait
@@ -52,8 +48,6 @@ import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,17 +66,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -101,7 +90,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private enum class EditTab { TRANSFORM, ADJUST, EXPORT, PRINT }
@@ -390,15 +378,14 @@ fun PhotoQuickEditDialog(
                         Text(stringResource(R.string.photo_edit_reset), style = MaterialTheme.typography.labelLarge)
                     }
                     Spacer(Modifier.width(4.dp))
-                    Button(
-                        enabled = !saving && !showFreeCrop,
-                        shape = RoundedCornerShape(999.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                        modifier = Modifier.height(34.dp),
+                    VmTonalActionPill(
+                        label = if (activeTab == EditTab.PRINT) "${printPageSpec.label} JPG" else stringResource(R.string.photo_edit_save),
+                        icon = Icons.Outlined.Save,
+                        loading = saving,
                         onClick = {
                             if (activeTab == EditTab.PRINT) {
                                 triggerPrintSave(asPdf = false)
-                                return@Button
+                                return@VmTonalActionPill
                             }
                             saving = true
                             val customW = if (useCustomPx) customWText.toIntOrNull()?.coerceIn(16, 6000) else null
@@ -429,26 +416,7 @@ fun PhotoQuickEditDialog(
                                 if (savedFile != null) onSaved(savedFile) else onError()
                             }
                         }
-                    ) {
-                        if (saving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp,
-                                color = colors.onPrimary
-                            )
-                        } else {
-                            Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(15.dp))
-                        }
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = if (activeTab == EditTab.PRINT) {
-                                "${printPageSpec.label} JPG"
-                            } else {
-                                stringResource(R.string.photo_edit_save)
-                            },
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
+                    )
                 }
 
                 // Live Preview Stage
@@ -474,180 +442,6 @@ fun PhotoQuickEditDialog(
                             cols = printCols,
                             showCutBorder = showCutBorder
                         )
-                    } else if (activeTab == EditTab.TRANSFORM && showFreeCrop) {
-                        val imgRatio = (displayPreview.width.toFloat() / displayPreview.height.toFloat().coerceAtLeast(1f)).let {
-                            if (rotationDeg % 180 == 0) it else 1f / it
-                        }
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            // Live crop dimension readout badge
-                            val estW = (workingDims.first * (cropRight - cropLeft)).roundToInt().coerceAtLeast(1)
-                            val estH = (workingDims.second * (cropBottom - cropTop)).roundToInt().coerceAtLeast(1)
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color.White.copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = "$estW × $estH px",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-
-                            // Unclipped crop stage so L-shaped corner handles NEVER get cut off!
-                            BoxWithConstraints(
-                                modifier = Modifier
-                                    .weight(1f, fill = false)
-                                    .aspectRatio(imgRatio)
-                            ) {
-                                val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-                                val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-                                val minSpan = 0.14f
-                                val accentColor = colors.primary
-
-                                Image(
-                                    bitmap = displayPreview,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.FillBounds,
-                                    colorFilter = composeFilter,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer {
-                                            rotationZ = rotationDeg.toFloat()
-                                            scaleX = if (flipH) -1f else 1f
-                                            scaleY = if (flipV) -1f else 1f
-                                        }
-                                )
-
-                                // Single unified gesture surface: corners resize, inside box moves!
-                                ComposeCanvas(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .pointerInput(boxW, boxH) {
-                                            val hitPx = 64f
-                                            detectDragGestures(
-                                                onDragStart = { start ->
-                                                    val lx = cropLeft * boxW
-                                                    val rx = cropRight * boxW
-                                                    val ty = cropTop * boxH
-                                                    val by = cropBottom * boxH
-                                                    activeDragZone = when {
-                                                        abs(start.x - lx) < hitPx && abs(start.y - ty) < hitPx -> DragZone.TL
-                                                        abs(start.x - rx) < hitPx && abs(start.y - ty) < hitPx -> DragZone.TR
-                                                        abs(start.x - lx) < hitPx && abs(start.y - by) < hitPx -> DragZone.BL
-                                                        abs(start.x - rx) < hitPx && abs(start.y - by) < hitPx -> DragZone.BR
-                                                        start.x in lx..rx && start.y in ty..by -> DragZone.MOVE
-                                                        else -> DragZone.NONE
-                                                    }
-                                                },
-                                                onDragEnd = { activeDragZone = DragZone.NONE },
-                                                onDragCancel = { activeDragZone = DragZone.NONE },
-                                                onDrag = { change, drag ->
-                                                    val dx = drag.x / boxW
-                                                    val dy = drag.y / boxH
-                                                    when (activeDragZone) {
-                                                        DragZone.TL -> {
-                                                            change.consume()
-                                                            cropLeft = (cropLeft + dx).coerceIn(0f, cropRight - minSpan)
-                                                            cropTop = (cropTop + dy).coerceIn(0f, cropBottom - minSpan)
-                                                        }
-                                                        DragZone.TR -> {
-                                                            change.consume()
-                                                            cropRight = (cropRight + dx).coerceIn(cropLeft + minSpan, 1f)
-                                                            cropTop = (cropTop + dy).coerceIn(0f, cropBottom - minSpan)
-                                                        }
-                                                        DragZone.BL -> {
-                                                            change.consume()
-                                                            cropLeft = (cropLeft + dx).coerceIn(0f, cropRight - minSpan)
-                                                            cropBottom = (cropBottom + dy).coerceIn(cropTop + minSpan, 1f)
-                                                        }
-                                                        DragZone.BR -> {
-                                                            change.consume()
-                                                            cropRight = (cropRight + dx).coerceIn(cropLeft + minSpan, 1f)
-                                                            cropBottom = (cropBottom + dy).coerceIn(cropTop + minSpan, 1f)
-                                                        }
-                                                        DragZone.MOVE -> {
-                                                            change.consume()
-                                                            val w = cropRight - cropLeft
-                                                            val h = cropBottom - cropTop
-                                                            val nl = (cropLeft + dx).coerceIn(0f, 1f - w)
-                                                            val nt = (cropTop + dy).coerceIn(0f, 1f - h)
-                                                            cropLeft = nl
-                                                            cropTop = nt
-                                                            cropRight = nl + w
-                                                            cropBottom = nt + h
-                                                        }
-                                                        DragZone.NONE -> Unit
-                                                    }
-                                                }
-                                            )
-                                        }
-                                ) {
-                                    val l = cropLeft * size.width
-                                    val t = cropTop * size.height
-                                    val r = cropRight * size.width
-                                    val b = cropBottom * size.height
-                                    val scrim = Color.Black.copy(alpha = 0.56f)
-
-                                    // Outside dim scrim
-                                    drawRect(scrim, Offset.Zero, Size(size.width, t))
-                                    drawRect(scrim, Offset(0f, b), Size(size.width, size.height - b))
-                                    drawRect(scrim, Offset(0f, t), Size(l, b - t))
-                                    drawRect(scrim, Offset(r, t), Size(size.width - r, b - t))
-
-                                    // Crisp hairline border
-                                    drawRect(
-                                        color = Color.White.copy(alpha = 0.9f),
-                                        topLeft = Offset(l, t),
-                                        size = Size(r - l, b - t),
-                                        style = Stroke(width = 2.5f)
-                                    )
-
-                                    // Subtle rule-of-thirds grid
-                                    val gridC = Color.White.copy(alpha = 0.35f)
-                                    val cw = (r - l) / 3f
-                                    val ch = (b - t) / 3f
-                                    drawLine(gridC, Offset(l + cw, t), Offset(l + cw, b), 1.2f)
-                                    drawLine(gridC, Offset(l + cw * 2, t), Offset(l + cw * 2, b), 1.2f)
-                                    drawLine(gridC, Offset(l, t + ch), Offset(r, t + ch), 1.2f)
-                                    drawLine(gridC, Offset(l, t + ch * 2), Offset(r, t + ch * 2), 1.2f)
-
-                                    // Snapseed / Google Photos style crisp L-shaped corner brackets
-                                    val arm = minOf(36f, (r - l) * 0.28f, (b - t) * 0.28f)
-                                    val sw = 7.5f
-                                    val bc = Color.White
-                                    // Top-Left
-                                    drawLine(bc, Offset(l, t), Offset(l + arm, t), sw, StrokeCap.Square)
-                                    drawLine(bc, Offset(l, t), Offset(l, t + arm), sw, StrokeCap.Square)
-                                    // Top-Right
-                                    drawLine(bc, Offset(r - arm, t), Offset(r, t), sw, StrokeCap.Square)
-                                    drawLine(bc, Offset(r, t), Offset(r, t + arm), sw, StrokeCap.Square)
-                                    // Bottom-Left
-                                    drawLine(bc, Offset(l, b), Offset(l + arm, b), sw, StrokeCap.Square)
-                                    drawLine(bc, Offset(l, b - arm), Offset(l, b), sw, StrokeCap.Square)
-                                    // Bottom-Right
-                                    drawLine(bc, Offset(r - arm, b), Offset(r, b), sw, StrokeCap.Square)
-                                    drawLine(bc, Offset(r, b - arm), Offset(r, b), sw, StrokeCap.Square)
-
-                                    // Active corner highlight dot while dragging
-                                    if (activeDragZone != DragZone.NONE && activeDragZone != DragZone.MOVE) {
-                                        val pt = when (activeDragZone) {
-                                            DragZone.TL -> Offset(l, t)
-                                            DragZone.TR -> Offset(r, t)
-                                            DragZone.BL -> Offset(l, b)
-                                            DragZone.BR -> Offset(r, b)
-                                            else -> Offset.Zero
-                                        }
-                                        drawCircle(accentColor.copy(alpha = 0.45f), radius = 18f, center = pt)
-                                    }
-                                }
-                            }
-                        }
                     } else {
                         val cropRatio = cropPreset.ratio
                         val previewMod = Modifier
@@ -697,70 +491,6 @@ fun PhotoQuickEditDialog(
 
                         when (activeTab) {
                             EditTab.TRANSFORM -> {
-                                if (showFreeCrop) {
-                                    // Dedicated clean Crop Action Bar: Cancel | Apply crop (in-memory, zero file saved yet!)
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = colors.surfaceVariant.copy(alpha = 0.55f),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(38.dp)
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .clickable { showFreeCrop = false }
-                                        ) {
-                                            Row(
-                                                horizontalArrangement = Arrangement.Center,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(Icons.Outlined.Close, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                                Spacer(Modifier.width(5.dp))
-                                                Text(stringResource(R.string.photo_edit_crop_cancel), style = MaterialTheme.typography.labelLarge, color = colors.textPrimary)
-                                            }
-                                        }
-                                        Button(
-                                            shape = RoundedCornerShape(999.dp),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(38.dp),
-                                            onClick = { applyFreeCrop() }
-                                        ) {
-                                            Icon(Icons.Outlined.Check, null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(5.dp))
-                                            Text(stringResource(R.string.photo_edit_crop_apply), style = MaterialTheme.typography.labelLarge)
-                                        }
-                                    }
-                                    // Quick ratio helpers inside Free Crop mode
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        listOf(
-                                            null to stringResource(R.string.photo_edit_free_crop),
-                                            1f to "1:1",
-                                            (35f / 45f) to stringResource(R.string.photo_edit_crop_passport),
-                                            3f to stringResource(R.string.photo_edit_crop_sign)
-                                        ).forEach { (r, label) ->
-                                            VmEditorChip(
-                                                label = label,
-                                                selected = false,
-                                                onClick = {
-                                                    if (r == null) {
-                                                        cropLeft = 0.05f; cropTop = 0.05f
-                                                        cropRight = 0.95f; cropBottom = 0.95f
-                                                    } else {
-                                                        fitCropBoxToRatio(r)
-                                                    }
-                                                },
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                        }
-                                    }
-                                } else {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -829,7 +559,6 @@ fun PhotoQuickEditDialog(
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
-                                }
                             }
 
                             EditTab.ADJUST -> {
@@ -1176,6 +905,23 @@ fun PhotoQuickEditDialog(
                 }
             }
         }
+    }
+
+    if (showFreeCrop) {
+        VmCropOverlayDialog(
+            previewBitmap = displayPreview,
+            sourceWidthPx = workingDims.first,
+            sourceHeightPx = workingDims.second,
+            rotationDeg = rotationDeg,
+            flipH = flipH,
+            flipV = flipV,
+            colorFilter = composeFilter,
+            onDismiss = { showFreeCrop = false },
+            onApply = { l, t, r, b ->
+                cropLeft = l; cropTop = t; cropRight = r; cropBottom = b
+                applyFreeCrop()
+            }
+        )
     }
 
     if (showCanvasStudio) {

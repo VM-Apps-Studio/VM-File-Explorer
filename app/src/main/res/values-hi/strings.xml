@@ -690,4 +690,6 @@
 
     <string name="photo_edit_crop_apply">क्रॉप लागू करें</string>
     <string name="photo_edit_crop_cancel">रद्द करें</string>
+
+    <string name="photo_edit_crop_short">क्रॉप</string>
 </resources>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -194,6 +195,60 @@ internal fun VmEditorActionTile(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (active) colors.primary else colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+internal fun VmTonalActionPill(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false
+) {
+    val colors = LocalVmColors.current
+    val tint = if (enabled) colors.primary else colors.textSecondary.copy(alpha = 0.55f)
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = if (enabled) colors.primary.copy(alpha = 0.14f) else colors.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(
+            width = 0.5.dp,
+            color = if (enabled) colors.primary.copy(alpha = 0.48f) else colors.outline.copy(alpha = 0.35f)
+        ),
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(enabled = enabled && !loading, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = tint
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = tint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
