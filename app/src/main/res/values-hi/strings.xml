@@ -667,4 +667,21 @@
     <string name="photo_edit_short_flip_h">आड़ा</string>
     <string name="photo_edit_short_flip_v">खड़ा</string>
     <string name="photo_edit_quality_short">गुणवत्ता</string>
+
+    <string name="photo_edit_tab_print">प्रिंट</string>
+    <string name="photo_edit_crop_passport">पासपोर्ट</string>
+    <string name="photo_edit_crop_sign">हस्ताक्षर</string>
+    <string name="photo_edit_kb_auto">ऑटो</string>
+    <string name="photo_edit_custom_px">कस्टम</string>
+    <string name="photo_edit_print_lines">लाइन</string>
+    <string name="photo_edit_print_cols">संख्या</string>
+    <string name="photo_edit_cut_border">कट बॉर्डर</string>
+    <string name="canvas_title">डॉक्यूमेंट कैनवास</string>
+    <string name="canvas_subtitle">आधार आगे, पीछे व हस्ताक्षर 1 पेज पर जोड़ें</string>
+    <string name="canvas_add_photo">जोड़ें</string>
+    <string name="canvas_empty_hint">आईडी कार्ड, फोटो या हस्ताक्षर जोड़ने के लिए जोड़ें पर टैप करें</string>
+    <string name="canvas_insert_current">मौजूदा फोटो जोड़ें</string>
+    <string name="canvas_front">ऊपर</string>
+    <string name="canvas_center">बीच</string>
+    <string name="canvas_remove">हटाएँ</string>
 </resources>

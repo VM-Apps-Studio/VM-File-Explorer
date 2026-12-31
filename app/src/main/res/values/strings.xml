@@ -667,4 +667,21 @@
     <string name="photo_edit_short_flip_h">Flip H</string>
     <string name="photo_edit_short_flip_v">Flip V</string>
     <string name="photo_edit_quality_short">Quality</string>
+
+    <string name="photo_edit_tab_print">Print</string>
+    <string name="photo_edit_crop_passport">Passport</string>
+    <string name="photo_edit_crop_sign">Sign</string>
+    <string name="photo_edit_kb_auto">Auto</string>
+    <string name="photo_edit_custom_px">Custom</string>
+    <string name="photo_edit_print_lines">Lines</string>
+    <string name="photo_edit_print_cols">Width</string>
+    <string name="photo_edit_cut_border">Cut border</string>
+    <string name="canvas_title">Document canvas</string>
+    <string name="canvas_subtitle">Combine Aadhaar front, back &amp; sign on 1 page</string>
+    <string name="canvas_add_photo">Add</string>
+    <string name="canvas_empty_hint">Tap Add to insert ID cards, photos, or signature</string>
+    <string name="canvas_insert_current">Insert current photo</string>
+    <string name="canvas_front">Front</string>
+    <string name="canvas_center">Center</string>
+    <string name="canvas_remove">Remove</string>
 </resources>

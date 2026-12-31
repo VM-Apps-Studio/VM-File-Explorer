@@ -31,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vm.fileexplorer.R
+import com.vm.fileexplorer.core.ui.components.VmSlimSlider
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
@@ -165,13 +165,14 @@ fun AudioPlayerView(
 
                 Column(modifier = Modifier.fillMaxWidth()) {
                     val fraction = if (durMs > 0) (posMs.toFloat() / durMs.toFloat()).coerceIn(0f, 1f) else 0f
-                    Slider(
+                    VmSlimSlider(
                         value = fraction,
                         onValueChange = { f ->
                             if (durMs > 0) {
                                 AudioPlaybackService.seekTo(context, (f * durMs).toInt())
                             }
                         },
+                        valueRange = 0f..1f,
                         enabled = durMs > 0,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -386,13 +387,14 @@ fun VideoPlayerView(
                     .fillMaxWidth()
                     .padding(horizontal = VmDimens.space4, vertical = VmDimens.space3)
             ) {
-                Slider(
+                VmSlimSlider(
                     value = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f,
                     onValueChange = { frac ->
                         val target = (frac * durationMs).toInt().coerceIn(0, durationMs)
                         positionMs = target
                         runCatching { videoViewRef?.seekTo(target) }
                     },
+                    valueRange = 0f..1f,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
