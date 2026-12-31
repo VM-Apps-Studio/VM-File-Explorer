@@ -56,6 +56,7 @@ import com.vm.fileexplorer.data.filesystem.QuickFilter
 import com.vm.fileexplorer.data.filesystem.StorageRoot
 import com.vm.fileexplorer.data.filesystem.PrivacyVaultManager
 import com.vm.fileexplorer.data.filesystem.TrashManager
+import androidx.compose.material.icons.outlined.FolderZip
 
 @Composable
 fun ExplorerDrawerContent(
@@ -147,7 +148,8 @@ fun ExplorerDrawerContent(
                 Triple(QuickFilter.toVirtualPath(QuickFilter.VIDEO), R.string.cat_videos, Icons.Outlined.VideoFile to Color(0xFF8E24AA)),
                 Triple(QuickFilter.toVirtualPath(QuickFilter.AUDIO), R.string.cat_audio, Icons.Outlined.AudioFile to Color(0xFFF4511E)),
                 Triple(QuickFilter.toVirtualPath(QuickFilter.DOCUMENT), R.string.cat_documents, Icons.Outlined.Description to Color(0xFF1565C0)),
-                Triple(QuickFilter.toVirtualPath(QuickFilter.APK), R.string.cat_apks, Icons.Outlined.Android to Color(0xFF2EBD6B))
+                Triple(QuickFilter.toVirtualPath(QuickFilter.APK), R.string.cat_apks, Icons.Outlined.Android to Color(0xFF2EBD6B)),
+                Triple(QuickFilter.toVirtualPath(QuickFilter.ARCHIVE), R.string.cat_archives, Icons.Outlined.FolderZip to Color(0xFF5D4037))
             )
             quickItems.forEach { (vPath, labelRes, iconAndTint) ->
                 NavigationDrawerItem(

@@ -625,4 +625,5 @@
     <string name="view_scope_all_folders">All folders</string>
     <string name="view_scope_reset">Reset</string>
     <string name="view_cycle_cd">Switch view layout</string>
+    <string name="folder_props_calc_deep">Calculate subfolder size</string>
 </resources>

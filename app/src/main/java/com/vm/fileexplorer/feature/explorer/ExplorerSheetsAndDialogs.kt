@@ -505,7 +505,7 @@ fun FilePropertiesDialog(
                             )
                         }
                     } else {
-                        val h = hashes!!
+                        val h = hashes ?: return@Column
                         HashRow("MD5", h.md5) { clipboard.setText(AnnotatedString(h.md5)) }
                         HashRow("SHA-1", h.sha1) { clipboard.setText(AnnotatedString(h.sha1)) }
                         HashRow("SHA-256", h.sha256) { clipboard.setText(AnnotatedString(h.sha256)) }

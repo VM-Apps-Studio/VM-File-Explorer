@@ -146,7 +146,7 @@ fun FileListRow(
                 .fillMaxWidth()
                 .padding(
                     horizontal = VmDimens.space3,
-                    vertical = if (compact) VmDimens.space2 else VmDimens.space3
+                    vertical = when { rowSpec.isDetails -> 10.dp; compact -> VmDimens.space2; else -> VmDimens.space3 }
                 ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(VmDimens.space3)
@@ -278,7 +278,7 @@ fun FileListRow(
                         text = displayName,
                         style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                         color = colors.textPrimary,
-                        maxLines = 1,
+                        maxLines = if (rowSpec.isDetails) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
@@ -318,6 +318,24 @@ fun FileListRow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    if (rowSpec.isDetails) {
+                        val typeBadge = if (item.isDirectory) "DIR" else item.extension.uppercase().ifBlank { "FILE" }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(colors.primary.copy(alpha = 0.12f))
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = typeBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.primary,
+                                maxLines = 1
+                            )
+                        }
+                    }
                     Text(
                         text = meta,
                         style = MaterialTheme.typography.labelSmall,

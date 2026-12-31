@@ -208,7 +208,8 @@ class ExplorerViewModel(
                 it.copy(
                     filesState = when {
                         silent && it.filesState is UiState.Success -> it.filesState
-                        !InstantListCache.getList(tab.currentPath).isNullOrEmpty() -> UiState.Success(InstantListCache.getList(tab.currentPath)!!)
+                        InstantListCache.getList(tab.currentPath)?.takeIf { it.isNotEmpty() } != null ->
+                            UiState.Success(InstantListCache.getList(tab.currentPath).orEmpty())
                         else -> UiState.Loading
                     },
                     selectedPaths = emptySet(),
@@ -328,8 +329,9 @@ class ExplorerViewModel(
                         _uiState.update { it.copy(filesState = batchUi) }
                     }
                 }
-                if (preserveExistingList && finalBatchUi != null) {
-                    val resolved = finalBatchUi!!
+                val resolvedBatch = finalBatchUi
+                if (preserveExistingList && resolvedBatch != null) {
+                    val resolved = resolvedBatch
                     if (resolved is UiState.Success) {
                         InstantListCache.putList(tab.currentPath, resolved.data)
                     } else if (resolved is UiState.Empty) {

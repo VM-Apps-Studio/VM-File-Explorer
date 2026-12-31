@@ -31,12 +31,38 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 
 object ThumbnailCache {
-    private const val MAX_MEMORY_ENTRIES = 160
+    private const val MAX_MEMORY_KB = 16 * 1024 // 16 MB RAM budget
+    private const val MAX_DISK_BYTES = 64L * 1024L * 1024L // 64 MB disk cap
     private const val DISK_CACHE_DIR = "thumbnails"
+    @Volatile private var diskPrunedThisSession = false
 
-    private val cache = object : LruCache<String, ImageBitmap>(MAX_MEMORY_ENTRIES) {}
+    private val cache = object : LruCache<String, ImageBitmap>(MAX_MEMORY_KB) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int {
+            // Estimate RGB_565 footprint (2 bytes/px) in KB, minimum 1 KB
+            val bytes = value.width.toLong() * value.height.toLong() * 2L
+            return (bytes / 1024L).toInt().coerceAtLeast(1)
+        }
+    }
     internal val decodeSemaphore = Semaphore(3)
     internal val pdfMutex = Mutex()
+
+    internal fun pruneDiskCacheIfNeeded(context: Context) {
+        if (diskPrunedThisSession) return
+        diskPrunedThisSession = true
+        runCatching {
+            val dir = File(context.cacheDir, DISK_CACHE_DIR)
+            if (!dir.exists()) return
+            val files = dir.listFiles()?.filter { it.isFile }.orEmpty()
+            var total = files.sumOf { it.length() }
+            if (total <= MAX_DISK_BYTES) return
+            val target = (MAX_DISK_BYTES * 3L) / 4L
+            files.sortedBy { it.lastModified() }.forEach { f ->
+                if (total <= target) return@forEach
+                val len = f.length()
+                if (f.delete()) total -= len
+            }
+        }
+    }
 
     fun get(key: String): ImageBitmap? = cache.get(key)
 
@@ -104,6 +130,7 @@ fun rememberFileThumbnail(
             ThumbnailCache.get(cacheKey)?.let { return@withContext it }
 
             // L2 Disk cache check (0ms across app restarts)
+            ThumbnailCache.pruneDiskCacheIfNeeded(context)
             val diskFile = ThumbnailCache.diskFileFor(context, cacheKey)
             if (diskFile.exists() && diskFile.length() > 0L) {
                 val diskBmp = runCatching {

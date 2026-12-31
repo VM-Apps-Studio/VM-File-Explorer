@@ -234,7 +234,7 @@ fun ViewerScreen(
                     cat == FileCategory.AUDIO -> ViewerContent.AudioData
                     cat == FileCategory.VIDEO -> ViewerContent.VideoData
                     cat == FileCategory.IMAGE -> {
-                        val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                        val bmp = decodeSampledViewerBitmap(file.absolutePath, maxEdgePx = 2048)
                         if (bmp != null) ViewerContent.ImageData(bmp.asImageBitmap())
                         else ViewerContent.Unsupported
                     }
@@ -680,7 +680,7 @@ fun ViewerScreen(
                             contentPadding = PaddingValues(VmDimens.space3),
                             verticalArrangement = Arrangement.spacedBy(VmDimens.space3)
                         ) {
-                            items(c.pageCount) { pageIndex ->
+                            items(c.pageCount, key = { it }) { pageIndex ->
                                 PdfPageCard(
                                     renderer = renderer,
                                     lock = pdfRenderLock,
@@ -1366,3 +1366,16 @@ private fun HtmlLiveWebView(
         }
     )
 }
+
+
+private fun decodeSampledViewerBitmap(path: String, maxEdgePx: Int): android.graphics.Bitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+    var sample = 1
+    while (bounds.outWidth / sample > maxEdgePx || bounds.outHeight / sample > maxEdgePx) {
+        sample *= 2
+    }
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    BitmapFactory.decodeFile(path, opts)
+}.getOrNull()

@@ -625,4 +625,5 @@
     <string name="view_scope_all_folders">सभी फोल्डर</string>
     <string name="view_scope_reset">रीसेट</string>
     <string name="view_cycle_cd">व्यू लेआउट बदलें</string>
+    <string name="folder_props_calc_deep">सब-फोल्डर सहित कुल साइज़ निकालें</string>
 </resources>
