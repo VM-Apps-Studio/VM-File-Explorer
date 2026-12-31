@@ -363,16 +363,13 @@ fun PhotoQuickEditDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         VmEditorTabStrip(
-                            items = EditTab.entries,
+                            items = listOf(
+                                Triple(EditTab.TRANSFORM, stringResource(R.string.photo_edit_tab_transform), null),
+                                Triple(EditTab.ADJUST, stringResource(R.string.photo_edit_tab_adjust), null),
+                                Triple(EditTab.EXPORT, stringResource(R.string.photo_edit_tab_export), null),
+                                Triple(EditTab.PRINT, stringResource(R.string.photo_edit_tab_print), null)
+                            ),
                             selected = activeTab,
-                            labelOf = {
-                                when (it) {
-                                    EditTab.TRANSFORM -> stringResource(R.string.photo_edit_tab_transform)
-                                    EditTab.ADJUST -> stringResource(R.string.photo_edit_tab_adjust)
-                                    EditTab.EXPORT -> stringResource(R.string.photo_edit_tab_export)
-                                    EditTab.PRINT -> stringResource(R.string.photo_edit_tab_print)
-                                }
-                            },
                             onSelect = { activeTab = it }
                         )
 
