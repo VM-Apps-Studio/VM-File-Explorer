@@ -687,4 +687,7 @@
 
     <string name="photo_edit_free_crop">फ्री क्रॉप</string>
     <string name="canvas_duplicate">कॉपी</string>
+
+    <string name="photo_edit_crop_apply">क्रॉप लागू करें</string>
+    <string name="photo_edit_crop_cancel">रद्द करें</string>
 </resources>

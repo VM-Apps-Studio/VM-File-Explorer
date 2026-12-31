@@ -53,6 +53,19 @@ internal enum class PageSizeSpec(
     }
 }
 
+internal enum class PassportSizeSpec(
+    val label: String,
+    val widthMm: Float,
+    val heightMm: Float
+) {
+    INDIA_35X45("35×45", 35f, 45f),
+    US_2X2("2×2\"", 50.8f, 50.8f),
+    PAN_25X35("25×35", 25f, 35f),
+    STAMP_20X25("20×25", 20f, 25f);
+
+    val aspectRatio: Float get() = widthMm / heightMm
+}
+
 internal enum class ExportFormat(
     val ext: String,
     val mime: String,
@@ -265,43 +278,53 @@ internal object PhotoExportUtils {
     /**
      * Renders an A4 passport print sheet (portrait 210x297 mm) with [rows] lines and [cols] photos/row.
      */
-    fun renderA4PassportSheet(
+    fun renderPhotoPrintSheet(
         source: Bitmap,
+        pageSpec: PageSizeSpec,
+        landscape: Boolean,
+        passportSpec: PassportSizeSpec,
         rows: Int,
         cols: Int,
         showCutBorder: Boolean,
-        outputWidthPx: Int = 2480
+        outputLongPx: Int = 2480
     ): Bitmap {
-        val safeRows = rows.coerceIn(1, 7)
-        val safeCols = cols.coerceIn(2, 6)
-        val pageW = outputWidthPx.coerceIn(480, 2480)
-        val pageH = (pageW * (297f / 210f)).roundToInt()
+        val safeRows = rows.coerceIn(1, 8)
+        val safeCols = cols.coerceIn(1, 8)
+        val (rawW, rawH) = pageSpec.dimensions(landscape)
+        val pageW: Int
+        val pageH: Int
+        if (rawW >= rawH) {
+            pageW = outputLongPx.coerceIn(480, 2480)
+            pageH = (pageW * (rawH / rawW)).roundToInt().coerceAtLeast(300)
+        } else {
+            pageH = outputLongPx.coerceIn(480, 2480)
+            pageW = (pageH * (rawW / rawH)).roundToInt().coerceAtLeast(300)
+        }
 
         val sheet = Bitmap.createBitmap(pageW, pageH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sheet)
         canvas.drawColor(Color.WHITE)
 
-        val marginX = pageW * 0.045f
+        val marginX = pageW * 0.042f
         val marginY = pageH * 0.032f
-        val gap = pageW * 0.018f
+        val gap = min(pageW, pageH) * 0.018f
 
         val availW = pageW - marginX * 2f - gap * (safeCols - 1)
-        val maxCellW = availW / safeCols
-        // Standard passport photo ratio: 35mm x 45mm
-        val passportRatio = 35f / 45f
-        val cellHFromW = maxCellW / passportRatio
-        val availH = pageH - marginY * 2f - gap * 5f // room for up to 6 standard lines cleanly
-        val maxCellH = availH / maxOf(safeRows, 6)
+        val availH = pageH - marginY * 2f - gap * (safeRows - 1)
+        val ratio = passportSpec.aspectRatio
 
-        val cellH: Float
+        val cellWByCols = availW / safeCols
+        val cellHByCols = cellWByCols / ratio
+        val cellHByRows = availH / maxOf(safeRows, if (safeRows <= 4) 5 else safeRows)
         val cellW: Float
-        if (cellHFromW <= maxCellH || safeRows <= 4) {
-            val cappedH = min(cellHFromW, (pageH - marginY * 2f - gap * (safeRows - 1)) / safeRows)
+        val cellH: Float
+        if (cellHByCols <= availH / safeRows) {
+            val cappedH = min(cellHByCols, maxOf(cellHByRows, (availH / safeRows) * 0.96f))
             cellH = cappedH
-            cellW = cellH * passportRatio
+            cellW = cellH * ratio
         } else {
-            cellH = maxCellH
-            cellW = cellH * passportRatio
+            cellH = availH / safeRows
+            cellW = cellH * ratio
         }
 
         val gridW = safeCols * cellW + (safeCols - 1) * gap
@@ -310,26 +333,25 @@ internal object PhotoExportUtils {
 
         val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(190, 196, 204)
+            color = Color.rgb(180, 188, 198)
             style = Paint.Style.STROKE
-            strokeWidth = (pageW / 900f).coerceAtLeast(1f)
+            strokeWidth = (maxOf(pageW, pageH) / 1000f).coerceAtLeast(1f)
         }
 
-        // Compute center-crop Rect inside source to match passport ratio without distortion
         val srcRatio = source.width.toFloat() / source.height.toFloat().coerceAtLeast(1f)
-        val srcRect = if (srcRatio > passportRatio) {
-            val cw = (source.height * passportRatio).roundToInt().coerceIn(1, source.width)
+        val srcRect = if (srcRatio > ratio) {
+            val cw = (source.height * ratio).roundToInt().coerceIn(1, source.width)
             val left = (source.width - cw) / 2
             Rect(left, 0, left + cw, source.height)
         } else {
-            val ch = (source.width / passportRatio).roundToInt().coerceIn(1, source.height)
+            val ch = (source.width / ratio).roundToInt().coerceIn(1, source.height)
             val top = (source.height - ch) / 2
             Rect(0, top, source.width, top + ch)
         }
 
         for (r in 0 until safeRows) {
             val top = startY + r * (cellH + gap)
-            if (top + cellH > pageH - marginY * 0.5f) break
+            if (top + cellH > pageH - marginY * 0.4f) break
             for (c in 0 until safeCols) {
                 val left = startX + c * (cellW + gap)
                 val dst = RectF(left, top, left + cellW, top + cellH)

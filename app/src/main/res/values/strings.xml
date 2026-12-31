@@ -687,4 +687,7 @@
 
     <string name="photo_edit_free_crop">Free crop</string>
     <string name="canvas_duplicate">Copy</string>
+
+    <string name="photo_edit_crop_apply">Apply crop</string>
+    <string name="photo_edit_crop_cancel">Cancel</string>
 </resources>
