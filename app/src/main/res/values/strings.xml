@@ -675,7 +675,7 @@
     <string name="photo_edit_custom_px">Custom</string>
     <string name="photo_edit_print_lines">Lines</string>
     <string name="photo_edit_print_cols">Width</string>
-    <string name="photo_edit_cut_border">Cut border</string>
+    <string name="photo_edit_cut_border">Border</string>
     <string name="canvas_title">Document canvas</string>
     <string name="canvas_subtitle">Combine Aadhaar front, back &amp; sign on 1 page</string>
     <string name="canvas_add_photo">Add</string>
@@ -692,4 +692,14 @@
     <string name="photo_edit_crop_cancel">Cancel</string>
 
     <string name="photo_edit_crop_short">Crop</string>
+
+    <string name="filter_title">Filter</string>
+    <string name="filter_date_section">Date</string>
+    <string name="filter_any">Any</string>
+    <string name="filter_last_days">Last</string>
+    <string name="filter_older_than">Older than</string>
+    <string name="filter_days_unit">days</string>
+    <string name="filter_type_section">File type</string>
+    <string name="filter_size_section">Size</string>
+    <string name="filter_apply">Apply</string>
 </resources>

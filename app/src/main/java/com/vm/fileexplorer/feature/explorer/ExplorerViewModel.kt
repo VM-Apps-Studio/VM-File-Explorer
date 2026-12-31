@@ -896,6 +896,16 @@ class ExplorerViewModel(
         }
     }
 
+    fun selectPaths(paths: Set<String>) {
+        _uiState.update { state ->
+            if (paths.isNotEmpty() && state.selectedPaths == paths) {
+                state.copy(selectedPaths = emptySet(), selectionAnchorPath = null)
+            } else {
+                state.copy(selectedPaths = paths, selectionAnchorPath = paths.lastOrNull())
+            }
+        }
+    }
+
     fun clearSelection() {
         _uiState.update { it.copy(selectedPaths = emptySet(), selectionAnchorPath = null) }
     }

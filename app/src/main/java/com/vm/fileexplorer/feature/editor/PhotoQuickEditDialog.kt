@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -42,7 +43,6 @@ import androidx.compose.material.icons.outlined.CropLandscape
 import androidx.compose.material.icons.outlined.CropPortrait
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Flip
-import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -83,7 +83,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.vm.fileexplorer.R
-import com.vm.fileexplorer.core.ui.components.VmSwitch
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import kotlinx.coroutines.Dispatchers
@@ -750,7 +749,7 @@ fun PhotoQuickEditDialog(
                                                 label = spec.label,
                                                 selected = printPageSpec == spec,
                                                 onClick = { printPageSpec = spec },
-                                                modifier = Modifier.width(60.dp)
+                                                modifier = Modifier.widthIn(min = 56.dp)
                                             )
                                         }
                                     }
@@ -825,20 +824,18 @@ fun PhotoQuickEditDialog(
                                         )
                                     }
                                 }
-                                // 5. Cut border + dynamic PDF export pill
+                                // 5. Border tonal toggle chip + dynamic PDF export pill
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Outlined.GridOn, null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                    Text(
-                                        text = stringResource(R.string.photo_edit_cut_border),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = colors.textPrimary,
+                                    VmEditorChip(
+                                        label = stringResource(R.string.photo_edit_cut_border),
+                                        selected = showCutBorder,
+                                        onClick = { showCutBorder = !showCutBorder },
                                         modifier = Modifier.weight(1f)
                                     )
-                                    VmSwitch(checked = showCutBorder, onCheckedChange = { showCutBorder = it })
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
                                         color = colors.primary.copy(alpha = 0.14f),

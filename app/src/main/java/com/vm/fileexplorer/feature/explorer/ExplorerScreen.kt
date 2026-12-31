@@ -84,6 +84,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.MoreVert
 import com.vm.fileexplorer.core.ui.components.VmSoftTextField
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
@@ -273,6 +274,8 @@ fun ExplorerScreen(
     var showSelectionMoreMenu by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showDocumentCanvas by remember { mutableStateOf(false) }
+    var activeFilter by remember { mutableStateOf(ExplorerFilterSpec()) }
+    var showFilterSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val prefs = context.getSharedPreferences("vm_update_prefs", Context.MODE_PRIVATE)
@@ -363,6 +366,7 @@ fun ExplorerScreen(
     val pathHaptics = LocalHapticFeedback.current
     val canShowPathActions = !isTrash && !isVault && !isFilter && !isColorFolders && currentPath.isNotBlank()
     val isVirtual = isTrash || isVault || isFilter || isInsideZip || isColorFolders
+    val isFilterAllowed = !isTrash && !isVault && !isInsideZip && !isColorFolders
     val canGoUp = viewModel.canNavigateUp()
 
     BackHandler(
@@ -608,6 +612,53 @@ fun ExplorerScreen(
                                         Icons.Outlined.SelectAll,
                                         contentDescription = stringResource(R.string.explorer_select_all),
                                         tint = if (allFilesSelected) colors.primary else colors.textPrimary
+                                    )
+                                }
+                            }
+                        }
+                    } else if (activeFilter.isActive && isFilterAllowed) {
+                        val allItems = (state.filesState as? UiState.Success)?.data.orEmpty()
+                        val nowMs = System.currentTimeMillis()
+                        val matched = allItems.filter { activeFilter.matches(it, nowMs) }
+                        Surface(
+                            color = colors.surface,
+                            tonalElevation = 1.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(56.dp)
+                                    .padding(horizontal = VmDimens.space1),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = { activeFilter = ExplorerFilterSpec() }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.photo_edit_crop_cancel),
+                                        tint = colors.textPrimary
+                                    )
+                                }
+                                Text(
+                                    text = "${activeFilter.summaryLabel()} (${matched.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { showFilterSheet = true }
+                                        .padding(horizontal = 6.dp, vertical = 8.dp)
+                                )
+                                IconButton(
+                                    onClick = {
+                                        viewModel.selectPaths(matched.map { it.path }.toSet())
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.SelectAll,
+                                        contentDescription = stringResource(R.string.explorer_select_all),
+                                        tint = colors.primary
                                     )
                                 }
                             }
@@ -942,6 +993,16 @@ fun ExplorerScreen(
                                         expanded = showOverflowMenu,
                                         onDismissRequest = { showOverflowMenu = false }
                                     ) {
+                                        if (isFilterAllowed) {
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.filter_title),
+                                                icon = Icons.Outlined.FilterList,
+                                                onClick = {
+                                                    showOverflowMenu = false
+                                                    showFilterSheet = true
+                                                }
+                                            )
+                                        }
                                         VmDropdownMenuItem(
                                             text = stringResource(R.string.explorer_new_tab),
                                             icon = Icons.Outlined.Add,
@@ -1425,6 +1486,16 @@ fun ExplorerScreen(
                                                 }
                                             )
                                         }
+                                        if (isFilterAllowed) {
+                                            VmDropdownMenuItem(
+                                                text = stringResource(R.string.filter_title),
+                                                icon = Icons.Outlined.FilterList,
+                                                onClick = {
+                                                    showCreateMenu = false
+                                                    showFilterSheet = true
+                                                }
+                                            )
+                                        }
                                         VmDropdownMenuItem(
                                             text = stringResource(R.string.explorer_new_tab),
                                             icon = Icons.Outlined.Add,
@@ -1831,7 +1902,7 @@ fun ExplorerScreen(
                         }
                     }
 
-                    val effectivePrimaryFilesState = remember(state.filesState, currentFolderPath, downloadFilter, docTypeFilter, isVault, isColorFolders, state.isSearchActive, state.selectedTagFilters, state.statusTags) {
+                    val effectivePrimaryFilesState = remember(state.filesState, currentFolderPath, downloadFilter, docTypeFilter, isVault, isColorFolders, state.isSearchActive, state.selectedTagFilters, state.statusTags, activeFilter, isFilterAllowed) {
                         val baseState = if (!isVault && !isColorFolders && !state.isSearchActive &&
                             FolderOrderingHelper.isDownloadFolder(currentFolderPath) &&
                             downloadFilter != DownloadQuickFilter.ALL &&
@@ -1862,7 +1933,7 @@ fun ExplorerScreen(
                         } else {
                             baseState
                         }
-                        if (!isVault && !isColorFolders && state.selectedTagFilters.isNotEmpty() && docFiltered is UiState.Success) {
+                        val tagFiltered = if (!isVault && !isColorFolders && state.selectedTagFilters.isNotEmpty() && docFiltered is UiState.Success) {
                             val byTag = docFiltered.data.filter { item ->
                                 state.statusTags[item.path].orEmpty().any {
                                     it.label.trim().lowercase() in state.selectedTagFilters
@@ -1871,6 +1942,13 @@ fun ExplorerScreen(
                             if (byTag.isEmpty()) UiState.Empty else UiState.Success(byTag)
                         } else {
                             docFiltered
+                        }
+                        if (isFilterAllowed && activeFilter.isActive && tagFiltered is UiState.Success) {
+                            val nowMs = System.currentTimeMillis()
+                            val customFiltered = tagFiltered.data.filter { activeFilter.matches(it, nowMs) }
+                            if (customFiltered.isEmpty()) UiState.Empty else UiState.Success(customFiltered)
+                        } else {
+                            tagFiltered
                         }
                     }
                     PullToRefreshBox(
@@ -2120,6 +2198,17 @@ fun ExplorerScreen(
                 }
             }
         }
+    }
+
+    if (showFilterSheet && isFilterAllowed) {
+        ExplorerFilterSheet(
+            initial = activeFilter,
+            onDismiss = { showFilterSheet = false },
+            onApply = { spec ->
+                activeFilter = spec
+                showFilterSheet = false
+            }
+        )
     }
 
     if (showDocumentCanvas) {

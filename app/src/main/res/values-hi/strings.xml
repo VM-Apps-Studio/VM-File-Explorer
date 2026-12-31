@@ -675,7 +675,7 @@
     <string name="photo_edit_custom_px">कस्टम</string>
     <string name="photo_edit_print_lines">लाइन</string>
     <string name="photo_edit_print_cols">संख्या</string>
-    <string name="photo_edit_cut_border">कट बॉर्डर</string>
+    <string name="photo_edit_cut_border">बॉर्डर</string>
     <string name="canvas_title">डॉक्यूमेंट कैनवास</string>
     <string name="canvas_subtitle">आधार आगे, पीछे व हस्ताक्षर 1 पेज पर जोड़ें</string>
     <string name="canvas_add_photo">जोड़ें</string>
@@ -692,4 +692,14 @@
     <string name="photo_edit_crop_cancel">रद्द करें</string>
 
     <string name="photo_edit_crop_short">क्रॉप</string>
+
+    <string name="filter_title">फ़िल्टर</string>
+    <string name="filter_date_section">तारीख़</string>
+    <string name="filter_any">सभी</string>
+    <string name="filter_last_days">पिछले</string>
+    <string name="filter_older_than">इससे पुरानी</string>
+    <string name="filter_days_unit">दिन</string>
+    <string name="filter_type_section">फ़ाइल प्रकार</string>
+    <string name="filter_size_section">आकार</string>
+    <string name="filter_apply">लागू करें</string>
 </resources>
