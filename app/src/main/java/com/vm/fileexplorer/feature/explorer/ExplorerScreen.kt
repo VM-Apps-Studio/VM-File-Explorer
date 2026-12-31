@@ -565,17 +565,17 @@ fun ExplorerScreen(
                             }
                         }
                     } else if (state.selectedPaths.isNotEmpty()) {
-                        val visibleFilteredItems = remember(state.filesState, currentFolderPath, downloadFilter, docTypeFilter, isVault, isColorFolders, state.isSearchActive, isFilterAllowed, activeFilter, state.selectedTagFilters, state.statusTags) {
+                        val visibleFilteredItems = remember(state.filesState, currentPath, downloadFilter, docTypeFilter, isVault, isColorFolders, state.isSearchActive, isFilterAllowed, activeFilter, state.selectedTagFilters, state.statusTags) {
                             val raw = (state.filesState as? UiState.Success)?.data.orEmpty()
                             val afterDl = if (!isVault && !isColorFolders && !state.isSearchActive &&
-                                FolderOrderingHelper.isDownloadFolder(currentFolderPath) &&
+                                FolderOrderingHelper.isDownloadFolder(currentPath) &&
                                 downloadFilter != DownloadQuickFilter.ALL
                             ) {
                                 FolderOrderingHelper.filterDownloadItems(raw, downloadFilter)
                             } else {
                                 raw
                             }
-                            val afterDoc = if (QuickFilter.fromVirtualPath(currentFolderPath) == QuickFilter.DOCUMENT &&
+                            val afterDoc = if (QuickFilter.fromVirtualPath(currentPath) == QuickFilter.DOCUMENT &&
                                 docTypeFilter != 0
                             ) {
                                 val officeExts = setOf("doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "csv", "tsv", "epub")
