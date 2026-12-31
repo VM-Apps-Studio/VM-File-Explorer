@@ -684,4 +684,7 @@
     <string name="canvas_front">Front</string>
     <string name="canvas_center">Center</string>
     <string name="canvas_remove">Remove</string>
+
+    <string name="photo_edit_free_crop">Free crop</string>
+    <string name="canvas_duplicate">Copy</string>
 </resources>

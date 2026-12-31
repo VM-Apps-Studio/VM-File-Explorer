@@ -15,6 +15,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas as ComposeCanvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,8 +49,8 @@ import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Flip
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Save
@@ -132,6 +142,11 @@ fun PhotoQuickEditDialog(
     var flipH by remember { mutableStateOf(false) }
     var flipV by remember { mutableStateOf(false) }
     var cropPreset by remember { mutableStateOf(CropPreset.ORIGINAL) }
+    var cropLeft by remember { mutableFloatStateOf(0f) }
+    var cropTop by remember { mutableFloatStateOf(0f) }
+    var cropRight by remember { mutableFloatStateOf(1f) }
+    var cropBottom by remember { mutableFloatStateOf(1f) }
+    var showFreeCrop by remember { mutableStateOf(false) }
 
     var brightness by remember { mutableFloatStateOf(0f) }
     var contrast by remember { mutableFloatStateOf(1f) }
@@ -234,6 +249,7 @@ fun PhotoQuickEditDialog(
                             flipH = false
                             flipV = false
                             cropPreset = CropPreset.ORIGINAL
+                            cropLeft = 0f; cropTop = 0f; cropRight = 1f; cropBottom = 1f; showFreeCrop = false
                             brightness = 0f
                             contrast = 1f
                             saturation = 1f
@@ -275,6 +291,7 @@ fun PhotoQuickEditDialog(
                                         flipH = flipH,
                                         flipV = flipV,
                                         cropRatio = cropPreset.ratio,
+                                        freeCropRect = if (showFreeCrop) floatArrayOf(cropLeft, cropTop, cropRight, cropBottom) else null,
                                         brightness = brightness,
                                         contrast = contrast,
                                         saturation = saturation,
@@ -329,6 +346,112 @@ fun PhotoQuickEditDialog(
                             cols = printCols,
                             showCutBorder = showCutBorder
                         )
+                    } else if (activeTab == EditTab.TRANSFORM && showFreeCrop) {
+                        val imgRatio = (previewBitmap.width.toFloat() / previewBitmap.height.toFloat().coerceAtLeast(1f)).let {
+                            if (rotationDeg % 180 == 0) it else 1f / it
+                        }
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .aspectRatio(imgRatio)
+                                .clip(RoundedCornerShape(8.dp))
+                        ) {
+                            val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+                            val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+                            val density = LocalDensity.current
+
+                            Image(
+                                bitmap = previewBitmap,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                colorFilter = composeFilter,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        rotationZ = rotationDeg.toFloat()
+                                        scaleX = if (flipH) -1f else 1f
+                                        scaleY = if (flipV) -1f else 1f
+                                    }
+                            )
+
+                            // Translucent scrim + rule-of-thirds crop frame
+                            val cropBorderColor = colors.primary
+                            ComposeCanvas(modifier = Modifier.fillMaxSize()) {
+                                val l = cropLeft * size.width
+                                val t = cropTop * size.height
+                                val r = cropRight * size.width
+                                val b = cropBottom * size.height
+                                val scrim = Color.Black.copy(alpha = 0.52f)
+                                drawRect(scrim, Offset.Zero, Size(size.width, t))
+                                drawRect(scrim, Offset(0f, b), Size(size.width, size.height - b))
+                                drawRect(scrim, Offset(0f, t), Size(l, b - t))
+                                drawRect(scrim, Offset(r, t), Size(size.width - r, b - t))
+                                // Border
+                                drawRect(
+                                    color = Color.White,
+                                    topLeft = Offset(l, t),
+                                    size = Size(r - l, b - t),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f)
+                                )
+                                // Subtle thirds grid
+                                val gridC = Color.White.copy(alpha = 0.45f)
+                                val cw = (r - l) / 3f
+                                val ch = (b - t) / 3f
+                                drawLine(gridC, Offset(l + cw, t), Offset(l + cw, b), 1.5f)
+                                drawLine(gridC, Offset(l + cw * 2, t), Offset(l + cw * 2, b), 1.5f)
+                                drawLine(gridC, Offset(l, t + ch), Offset(r, t + ch), 1.5f)
+                                drawLine(gridC, Offset(l, t + ch * 2), Offset(r, t + ch * 2), 1.5f)
+                            }
+
+                            val handleSizeDp = 24.dp
+                            val halfPx = with(density) { (handleSizeDp / 2).toPx() }
+                            val minSpan = 0.14f
+
+                            @Composable
+                            fun CropHandle(
+                                xNorm: Float,
+                                yNorm: Float,
+                                onDragDelta: (Float, Float) -> Unit
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .offset {
+                                            IntOffset(
+                                                (xNorm * boxW - halfPx).roundToInt(),
+                                                (yNorm * boxH - halfPx).roundToInt()
+                                            )
+                                        }
+                                        .size(handleSizeDp)
+                                        .shadow(2.dp, CircleShape)
+                                        .clip(CircleShape)
+                                        .background(cropBorderColor)
+                                        .border(2.dp, Color.White, CircleShape)
+                                        .pointerInput(boxW, boxH) {
+                                            detectDragGestures { change, drag ->
+                                                change.consume()
+                                                onDragDelta(drag.x / boxW, drag.y / boxH)
+                                            }
+                                        }
+                                )
+                            }
+
+                            // 4 corner handles
+                            CropHandle(cropLeft, cropTop) { dx, dy ->
+                                cropLeft = (cropLeft + dx).coerceIn(0f, cropRight - minSpan)
+                                cropTop = (cropTop + dy).coerceIn(0f, cropBottom - minSpan)
+                            }
+                            CropHandle(cropRight, cropTop) { dx, dy ->
+                                cropRight = (cropRight + dx).coerceIn(cropLeft + minSpan, 1f)
+                                cropTop = (cropTop + dy).coerceIn(0f, cropBottom - minSpan)
+                            }
+                            CropHandle(cropLeft, cropBottom) { dx, dy ->
+                                cropLeft = (cropLeft + dx).coerceIn(0f, cropRight - minSpan)
+                                cropBottom = (cropBottom + dy).coerceIn(cropTop + minSpan, 1f)
+                            }
+                            CropHandle(cropRight, cropBottom) { dx, dy ->
+                                cropRight = (cropRight + dx).coerceIn(cropLeft + minSpan, 1f)
+                                cropBottom = (cropBottom + dy).coerceIn(cropTop + minSpan, 1f)
+                            }
+                        }
                     } else {
                         val cropRatio = cropPreset.ratio
                         val previewMod = Modifier
@@ -415,8 +538,8 @@ fun PhotoQuickEditDialog(
                                     listOf(CropPreset.ORIGINAL, CropPreset.SQUARE, CropPreset.PASSPORT).forEach { preset ->
                                         VmEditorChip(
                                             label = stringResource(preset.labelRes),
-                                            selected = cropPreset == preset,
-                                            onClick = { cropPreset = preset },
+                                            selected = !showFreeCrop && cropPreset == preset,
+                                            onClick = { showFreeCrop = false; cropPreset = preset },
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -428,11 +551,27 @@ fun PhotoQuickEditDialog(
                                     listOf(CropPreset.SIGNATURE, CropPreset.RATIO_4_3, CropPreset.RATIO_16_9).forEach { preset ->
                                         VmEditorChip(
                                             label = stringResource(preset.labelRes),
-                                            selected = cropPreset == preset,
-                                            onClick = { cropPreset = preset },
+                                            selected = !showFreeCrop && cropPreset == preset,
+                                            onClick = {
+                                                showFreeCrop = false
+                                                cropPreset = preset
+                                            },
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
+                                    VmEditorChip(
+                                        label = stringResource(R.string.photo_edit_free_crop),
+                                        selected = showFreeCrop,
+                                        onClick = {
+                                            showFreeCrop = !showFreeCrop
+                                            if (showFreeCrop) {
+                                                cropPreset = CropPreset.ORIGINAL
+                                                cropLeft = 0.08f; cropTop = 0.08f
+                                                cropRight = 0.92f; cropBottom = 0.92f
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
 
@@ -547,26 +686,16 @@ fun PhotoQuickEditDialog(
                                             },
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Surface(
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (lockRatio) colors.primary.copy(alpha = 0.14f) else colors.surfaceVariant.copy(alpha = 0.45f),
-                                            border = BorderStroke(
-                                                width = if (lockRatio) 1.dp else 0.5.dp,
-                                                color = if (lockRatio) colors.primary.copy(alpha = 0.55f) else colors.outline.copy(alpha = 0.5f)
-                                            ),
-                                            modifier = Modifier
-                                                .size(38.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .clickable { lockRatio = !lockRatio }
+                                        IconButton(
+                                            onClick = { lockRatio = !lockRatio },
+                                            modifier = Modifier.size(36.dp)
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = if (lockRatio) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                                                    contentDescription = null,
-                                                    tint = if (lockRatio) colors.primary else colors.textSecondary,
-                                                    modifier = Modifier.size(17.dp)
-                                                )
-                                            }
+                                            Icon(
+                                                imageVector = if (lockRatio) Icons.Outlined.Link else Icons.Outlined.LinkOff,
+                                                contentDescription = null,
+                                                tint = if (lockRatio) colors.primary else colors.textSecondary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
                                         }
                                         CompactPxField(
                                             label = "H (px)",
@@ -928,6 +1057,7 @@ private fun renderTransformedBitmap(
     flipH: Boolean,
     flipV: Boolean,
     cropRatio: Float?,
+    freeCropRect: FloatArray? = null,
     brightness: Float,
     contrast: Float,
     saturation: Float
@@ -947,7 +1077,17 @@ private fun renderTransformedBitmap(
     var working = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, mtx, true)
     if (working !== raw) raw.recycle()
 
-    if (cropRatio != null) {
+    if (freeCropRect != null && freeCropRect.size == 4) {
+        val w = working.width
+        val h = working.height
+        val x = (freeCropRect[0].coerceIn(0f, 0.95f) * w).roundToInt()
+        val y = (freeCropRect[1].coerceIn(0f, 0.95f) * h).roundToInt()
+        val cw = ((freeCropRect[2].coerceIn(0.05f, 1f) - freeCropRect[0].coerceIn(0f, 0.95f)) * w).roundToInt().coerceIn(1, w - x)
+        val ch = ((freeCropRect[3].coerceIn(0.05f, 1f) - freeCropRect[1].coerceIn(0f, 0.95f)) * h).roundToInt().coerceIn(1, h - y)
+        val cropped = Bitmap.createBitmap(working, x, y, cw, ch)
+        if (cropped !== working) working.recycle()
+        working = cropped
+    } else if (cropRatio != null) {
         val w = working.width
         val h = working.height
         val curRatio = w.toFloat() / h.toFloat()
@@ -980,6 +1120,7 @@ private fun saveEditedPhoto(
     flipH: Boolean,
     flipV: Boolean,
     cropRatio: Float?,
+    freeCropRect: FloatArray? = null,
     brightness: Float,
     contrast: Float,
     saturation: Float,
@@ -999,6 +1140,7 @@ private fun saveEditedPhoto(
         flipH = flipH,
         flipV = flipV,
         cropRatio = cropRatio,
+        freeCropRect = freeCropRect,
         brightness = brightness,
         contrast = contrast,
         saturation = saturation

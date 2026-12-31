@@ -12,12 +12,14 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,6 +45,9 @@ import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.CropLandscape
+import androidx.compose.material.icons.outlined.CropPortrait
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FlipToFront
 import androidx.compose.material.icons.outlined.OpenInFull
@@ -65,7 +71,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -73,8 +81,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -86,20 +94,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.roundToInt
-
-private enum class CanvasPagePreset(
-    val label: String,
-    val widthRatio: Float,
-    val heightRatio: Float,
-    val pdfWidthPt: Int,
-    val pdfHeightPt: Int
-) {
-    A4_PORTRAIT("A4", 210f, 297f, 595, 842),
-    A4_LANDSCAPE("A4-L", 297f, 210f, 842, 595),
-    CARD_4X6("4×6", 4f, 6f, 288, 432),
-    SQUARE("1:1", 1f, 1f, 595, 595)
-}
 
 private data class CanvasLayerItem(
     val id: Int,
@@ -119,8 +115,9 @@ private data class CanvasLayerItem(
 
 /**
  * Pure-Kotlin Blank Canvas Studio for combining Aadhaar Front + Back + Signature
- * (or any multiple photos) onto one page, with tap-to-select, drag-to-move,
- * aspect-ratio-locked corner resize handle, and JPG / native PDF export (0 MB library).
+ * (or any multiple photos) onto one page, with popular print sizes (A4, A5, Letter, Legal,
+ * 4x6, 5x7, 8x10, 1:1), Portrait/Landscape toggle, center alignment guides, Duplicate layer,
+ * tap-to-select, drag-to-move, aspect-locked corner resize handle, and JPG/native PDF export.
  */
 @Composable
 fun CanvasCollageDialog(
@@ -134,7 +131,8 @@ fun CanvasCollageDialog(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
-    var pagePreset by remember { mutableStateOf(CanvasPagePreset.A4_PORTRAIT) }
+    var pageSpec by remember { mutableStateOf(PageSizeSpec.A4) }
+    var isLandscape by remember { mutableStateOf(false) }
     var exportAsPdf by remember { mutableStateOf(false) }
     var dpi by remember { mutableIntStateOf(300) }
     var targetKb by remember { mutableStateOf<Int?>(null) }
@@ -143,6 +141,8 @@ fun CanvasCollageDialog(
     var nextId by remember { mutableIntStateOf(1) }
     val layers = remember { mutableStateListOf<CanvasLayerItem>() }
     var selectedId by remember { mutableStateOf<Int?>(null) }
+    var showVGuide by remember { mutableStateOf(false) }
+    var showHGuide by remember { mutableStateOf(false) }
 
     fun addBitmap(bmp: Bitmap, yHint: Float = 0.5f) {
         val id = nextId++
@@ -238,7 +238,8 @@ fun CanvasCollageDialog(
                         onClick = {
                             saving = true
                             val snapshot = layers.toList()
-                            val preset = pagePreset
+                            val spec = pageSpec
+                            val land = isLandscape
                             val asPdf = exportAsPdf
                             val exportDpi = dpi
                             val exportTargetKb = targetKb
@@ -247,7 +248,8 @@ fun CanvasCollageDialog(
                                     exportCanvas(
                                         context = context,
                                         layers = snapshot,
-                                        preset = preset,
+                                        spec = spec,
+                                        landscape = land,
                                         asPdf = asPdf,
                                         dpi = exportDpi,
                                         targetKb = exportTargetKb
@@ -284,7 +286,8 @@ fun CanvasCollageDialog(
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    val pageAspect = pagePreset.widthRatio / pagePreset.heightRatio
+                    val (pw, ph) = pageSpec.dimensions(isLandscape)
+                    val pageAspect = pw / ph
                     BoxWithConstraints(
                         modifier = Modifier
                             .aspectRatio(pageAspect)
@@ -367,17 +370,36 @@ fun CanvasCollageDialog(
                                     .pointerInput(layer.id, canvasWPx, canvasHPx) {
                                         detectDragGestures(
                                             onDragStart = { selectedId = layer.id },
+                                            onDragEnd = {
+                                                showVGuide = false
+                                                showHGuide = false
+                                            },
+                                            onDragCancel = {
+                                                showVGuide = false
+                                                showHGuide = false
+                                            },
                                             onDrag = { change, dragAmount ->
                                                 change.consume()
                                                 val idx = layers.indexOfFirst { it.id == layer.id }
                                                 if (idx >= 0) {
                                                     val cur = layers[idx]
-                                                    layers[idx] = cur.copy(
-                                                        centerXNorm = (cur.centerXNorm + dragAmount.x / canvasWPx)
-                                                            .coerceIn(0.08f, 0.92f),
-                                                        centerYNorm = (cur.centerYNorm + dragAmount.y / canvasHPx)
-                                                            .coerceIn(0.06f, 0.94f)
-                                                    )
+                                                    var nx = (cur.centerXNorm + dragAmount.x / canvasWPx)
+                                                        .coerceIn(0.08f, 0.92f)
+                                                    var ny = (cur.centerYNorm + dragAmount.y / canvasHPx)
+                                                        .coerceIn(0.06f, 0.94f)
+                                                    if (abs(nx - 0.5f) < 0.022f) {
+                                                        nx = 0.5f
+                                                        showVGuide = true
+                                                    } else {
+                                                        showVGuide = false
+                                                    }
+                                                    if (abs(ny - 0.5f) < 0.018f) {
+                                                        ny = 0.5f
+                                                        showHGuide = true
+                                                    } else {
+                                                        showHGuide = false
+                                                    }
+                                                    layers[idx] = cur.copy(centerXNorm = nx, centerYNorm = ny)
                                                 }
                                             }
                                         )
@@ -454,6 +476,32 @@ fun CanvasCollageDialog(
                                 }
                             }
                         }
+
+                        // Subtle snapping alignment guide lines while dragging near center
+                        if (showVGuide || showHGuide) {
+                            val guideColor = colors.primary.copy(alpha = 0.75f)
+                            ComposeCanvas(modifier = Modifier.fillMaxSize()) {
+                                val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                                if (showVGuide) {
+                                    drawLine(
+                                        color = guideColor,
+                                        start = Offset(size.width / 2f, 0f),
+                                        end = Offset(size.width / 2f, size.height),
+                                        strokeWidth = 2f,
+                                        pathEffect = dash
+                                    )
+                                }
+                                if (showHGuide) {
+                                    drawLine(
+                                        color = guideColor,
+                                        start = Offset(0f, size.height / 2f),
+                                        end = Offset(size.width, size.height / 2f),
+                                        strokeWidth = 2f,
+                                        pathEffect = dash
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -469,7 +517,7 @@ fun CanvasCollageDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = VmDimens.space3, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             VmEditorActionTile(
                                 icon = Icons.AutoMirrored.Outlined.RotateRight,
@@ -477,6 +525,21 @@ fun CanvasCollageDialog(
                                 onClick = {
                                     val idx = layers.indexOfFirst { it.id == activeLayer.id }
                                     if (idx >= 0) layers[idx] = layers[idx].copy(rotationDeg = (layers[idx].rotationDeg + 90) % 360)
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            VmEditorActionTile(
+                                icon = Icons.Outlined.ContentCopy,
+                                label = stringResource(R.string.canvas_duplicate),
+                                onClick = {
+                                    val cloneId = nextId++
+                                    val copy = activeLayer.copy(
+                                        id = cloneId,
+                                        centerXNorm = (activeLayer.centerXNorm + 0.04f).coerceAtMost(0.90f),
+                                        centerYNorm = (activeLayer.centerYNorm + 0.06f).coerceAtMost(0.90f)
+                                    )
+                                    layers.add(copy)
+                                    selectedId = cloneId
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -526,16 +589,42 @@ fun CanvasCollageDialog(
                             .padding(horizontal = VmDimens.space4, vertical = VmDimens.space3),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CanvasPagePreset.entries.forEach { preset ->
-                                VmEditorChip(
-                                    label = preset.label,
-                                    selected = pagePreset == preset,
-                                    onClick = { pagePreset = preset },
-                                    modifier = Modifier.weight(1f)
-                                )
+                        // Row 1: Scrollable popular page sizes + borderless Portrait/Landscape toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                PageSizeSpec.entries.forEach { spec ->
+                                    VmEditorChip(
+                                        label = spec.label,
+                                        selected = pageSpec == spec,
+                                        onClick = { pageSpec = spec },
+                                        modifier = Modifier.width(62.dp)
+                                    )
+                                }
+                            }
+                            if (!pageSpec.isSquare) {
+                                IconButton(
+                                    onClick = { isLandscape = !isLandscape },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isLandscape) Icons.Outlined.CropLandscape else Icons.Outlined.CropPortrait,
+                                        contentDescription = null,
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                         }
+                        // Row 2: Output format + DPI
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -580,6 +669,16 @@ fun CanvasCollageDialog(
                                 }
                             }
                         }
+                        // Subtle save destination hint
+                        Text(
+                            text = if (exportAsPdf) "Documents/VMFileExplorer" else "Pictures/VMFileExplorer",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
@@ -610,18 +709,14 @@ private fun decodeSafeUriBitmap(context: Context, uri: Uri, maxDim: Int): Bitmap
 private fun exportCanvas(
     context: Context,
     layers: List<CanvasLayerItem>,
-    preset: CanvasPagePreset,
+    spec: PageSizeSpec,
+    landscape: Boolean,
     asPdf: Boolean,
     dpi: Int,
     targetKb: Int?
 ): File? = runCatching {
-    val baseW = when (preset) {
-        CanvasPagePreset.A4_PORTRAIT -> 1654
-        CanvasPagePreset.A4_LANDSCAPE -> 2339
-        CanvasPagePreset.CARD_4X6 -> 1200
-        CanvasPagePreset.SQUARE -> 1600
-    }
-    val pageH = (baseW * (preset.heightRatio / preset.widthRatio)).roundToInt()
+    val (baseW, pageH) = spec.exportPx(landscape)
+    val (pdfW, pdfH) = spec.pdfPoints(landscape)
     val out = Bitmap.createBitmap(baseW, pageH, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     canvas.drawColor(Color.WHITE)
@@ -644,11 +739,12 @@ private fun exportCanvas(
     }
 
     val dir = PhotoExportUtils.getDefaultExportDir(isPdf = asPdf)
+    val slug = spec.name.lowercase()
     val result = if (asPdf) {
-        val outFile = uniqueOutputFile(dir, "vm_document", "sheet", "pdf")
-        PhotoExportUtils.saveBitmapAsPdf(context, out, outFile, preset.pdfWidthPt, preset.pdfHeightPt)
+        val outFile = uniqueOutputFile(dir, "vm_$slug", "sheet", "pdf")
+        PhotoExportUtils.saveBitmapAsPdf(context, out, outFile, pdfW, pdfH)
     } else {
-        val outFile = uniqueOutputFile(dir, "vm_document", "sheet", "jpg")
+        val outFile = uniqueOutputFile(dir, "vm_$slug", "sheet", "jpg")
         val bytes = PhotoExportUtils.compressWithOptions(
             bitmap = out,
             format = ExportFormat.JPG,

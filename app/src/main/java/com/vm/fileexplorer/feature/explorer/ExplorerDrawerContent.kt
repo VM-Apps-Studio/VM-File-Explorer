@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.SystemUpdate
@@ -73,7 +74,8 @@ fun ExplorerDrawerContent(
     onOpenAppearance: () -> Unit,
     onOpenUserGuide: () -> Unit,
     onCheckUpdates: () -> Unit,
-    onOpenGallery: (() -> Unit)?
+    onOpenGallery: (() -> Unit)?,
+    onOpenDocumentCanvas: (() -> Unit)? = null
 ) {
     val colors = LocalVmColors.current
     ModalDrawerSheet(
@@ -226,6 +228,15 @@ fun ExplorerDrawerContent(
                 label = { Text(stringResource(R.string.action_open_ftp_client)) },
                 modifier = Modifier.padding(horizontal = VmDimens.space3)
             )
+            if (onOpenDocumentCanvas != null) {
+                NavigationDrawerItem(
+                    selected = false,
+                    onClick = onOpenDocumentCanvas,
+                    icon = { Icon(Icons.Outlined.DashboardCustomize, contentDescription = null, tint = Color(0xFF00897B)) },
+                    label = { Text(stringResource(R.string.canvas_title)) },
+                    modifier = Modifier.padding(horizontal = VmDimens.space3)
+                )
+            }
             HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = VmDimens.space2))
             DrawerSectionTitle(stringResource(R.string.drawer_privacy_section))
             NavigationDrawerItem(

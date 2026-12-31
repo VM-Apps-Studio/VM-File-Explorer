@@ -189,6 +189,7 @@ import com.vm.fileexplorer.core.ui.components.LoadingStateView
 import com.vm.fileexplorer.core.ui.components.PermissionRequiredView
 import com.vm.fileexplorer.core.ui.components.TextInputDialog
 import com.vm.fileexplorer.core.ui.theme.LocalVmColors
+import com.vm.fileexplorer.feature.editor.CanvasCollageDialog
 import com.vm.fileexplorer.core.ui.theme.VmGlass
 import com.vm.fileexplorer.core.ui.theme.VmDimens
 import com.vm.fileexplorer.core.ui.theme.VmShapes
@@ -271,6 +272,7 @@ fun ExplorerScreen(
     var showToolsMenu by remember { mutableStateOf(false) }
     var showSelectionMoreMenu by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+    var showDocumentCanvas by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val prefs = context.getSharedPreferences("vm_update_prefs", Context.MODE_PRIVATE)
@@ -461,6 +463,10 @@ fun ExplorerScreen(
                         scope.launch { drawerState.close() }
                         nav()
                     }
+                },
+                onOpenDocumentCanvas = {
+                    scope.launch { drawerState.close() }
+                    showDocumentCanvas = true
                 }
             )
         }
@@ -2114,6 +2120,27 @@ fun ExplorerScreen(
                 }
             }
         }
+    }
+
+    if (showDocumentCanvas) {
+        CanvasCollageDialog(
+            initialSourcePath = null,
+            onDismiss = { showDocumentCanvas = false },
+            onSaved = { savedFile ->
+                showDocumentCanvas = false
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.photo_edit_saved, savedFile.name)
+                    )
+                }
+            },
+            onError = {
+                showDocumentCanvas = false
+                scope.launch {
+                    snackbarHostState.showSnackbar(context.getString(R.string.photo_edit_error))
+                }
+            }
+        )
     }
 
     if (showUpdateDialog) {

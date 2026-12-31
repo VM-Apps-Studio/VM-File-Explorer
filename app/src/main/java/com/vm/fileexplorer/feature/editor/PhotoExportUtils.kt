@@ -19,6 +19,40 @@ import java.util.zip.CRC32
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+internal enum class PageSizeSpec(
+    val label: String,
+    val shortW: Float,
+    val shortH: Float,
+    val pdfShortPt: Int,
+    val pdfLongPt: Int,
+    val exportLongPx: Int,
+    val isSquare: Boolean = false
+) {
+    A4("A4", 210f, 297f, 595, 842, 2339),
+    A5("A5", 148f, 210f, 420, 595, 1754),
+    LETTER("Letter", 8.5f, 11f, 612, 792, 2200),
+    LEGAL("Legal", 8.5f, 14f, 612, 1008, 2520),
+    PHOTO_4X6("4×6\"", 4f, 6f, 288, 432, 1800),
+    PHOTO_5X7("5×7\"", 5f, 7f, 360, 504, 2100),
+    PHOTO_8X10("8×10\"", 8f, 10f, 576, 720, 2400),
+    SQUARE("1:1", 1f, 1f, 595, 595, 1800, isSquare = true);
+
+    fun dimensions(landscape: Boolean): Pair<Float, Float> =
+        if (!isSquare && landscape) shortH to shortW else shortW to shortH
+
+    fun pdfPoints(landscape: Boolean): Pair<Int, Int> =
+        if (!isSquare && landscape) pdfLongPt to pdfShortPt else pdfShortPt to pdfLongPt
+
+    fun exportPx(landscape: Boolean): Pair<Int, Int> {
+        val (w, h) = dimensions(landscape)
+        return if (w >= h) {
+            exportLongPx to (exportLongPx * (h / w)).roundToInt().coerceAtLeast(100)
+        } else {
+            (exportLongPx * (w / h)).roundToInt().coerceAtLeast(100) to exportLongPx
+        }
+    }
+}
+
 internal enum class ExportFormat(
     val ext: String,
     val mime: String,
