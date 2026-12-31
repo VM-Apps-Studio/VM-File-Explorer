@@ -91,20 +91,37 @@ import com.vm.fileexplorer.data.filesystem.SortOrder
 import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.core.ui.theme.VmGlass
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.outlined.ViewHeadline
+import androidx.compose.material.icons.outlined.ViewStream
+import androidx.compose.ui.graphics.vector.ImageVector
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SortAndViewBottomSheet(
     viewMode: ViewMode,
+    globalViewMode: ViewMode,
+    scopeKey: String?,
+    scopeTitle: String?,
+    hasSectionOverride: Boolean,
     sortField: SortField,
     sortOrder: SortOrder,
     showHidden: Boolean,
     onViewModeSelected: (ViewMode) -> Unit,
+    onSectionViewModeSelected: (String, ViewMode) -> Unit,
+    onResetSectionViewMode: (String) -> Unit,
     onSortSelected: (SortField, SortOrder) -> Unit,
     onShowHiddenChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = LocalVmColors.current
+    var applyToSection by remember(scopeKey) { mutableStateOf(scopeKey != null) }
+    val activeSelection = if (scopeKey != null && applyToSection) viewMode else globalViewMode
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = VmGlass.surfaceColor(LocalVmColors.current),
@@ -123,24 +140,98 @@ fun SortAndViewBottomSheet(
                 color = colors.textPrimary
             )
 
-            Column {
-                Text(
-                    text = stringResource(R.string.sheet_view_mode),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.textSecondary
+            Column(verticalArrangement = Arrangement.spacedBy(VmDimens.space2)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.sheet_view_mode),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textSecondary
+                    )
+                    if (scopeKey != null && hasSectionOverride) {
+                        Text(
+                            text = stringResource(R.string.view_scope_reset),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onResetSectionViewMode(scopeKey) }
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                if (scopeKey != null && scopeTitle != null) {
+                    VmSegmentedControl(
+                        options = listOf(true, false),
+                        selectedOption = applyToSection,
+                        onOptionSelected = { applyToSection = it },
+                        labelProvider = { isSection ->
+                            if (isSection) stringResource(R.string.view_scope_this_section, scopeTitle)
+                            else stringResource(R.string.view_scope_all_folders)
+                        }
+                    )
+                }
+                val row1 = listOf(
+                    Triple(ViewMode.COMPACT, R.string.view_mode_compact, Icons.Outlined.ViewHeadline),
+                    Triple(ViewMode.LIST, R.string.view_mode_list, Icons.Outlined.ViewAgenda),
+                    Triple(ViewMode.DETAILS, R.string.view_mode_details, Icons.Outlined.ViewStream)
                 )
-                Spacer(modifier = Modifier.height(VmDimens.space2))
-                val modes = listOf(
-                    ViewMode.LIST to R.string.view_mode_list,
-                    ViewMode.COMPACT to R.string.view_mode_compact,
-                    ViewMode.GRID to R.string.view_mode_grid
+                val row2 = listOf(
+                    Triple(ViewMode.GRID_SMALL, R.string.view_mode_grid_small, Icons.Outlined.Apps),
+                    Triple(ViewMode.GRID_LARGE, R.string.view_mode_grid_large, Icons.Outlined.GridView),
+                    Triple(ViewMode.GALLERY, R.string.view_mode_gallery, Icons.Outlined.PhotoLibrary)
                 )
-                VmSegmentedControl(
-                    options = modes,
-                    selectedOption = modes.first { it.first == viewMode },
-                    onOptionSelected = { onViewModeSelected(it.first) },
-                    labelProvider = { stringResource(it.second) }
-                )
+                listOf(row1, row2).forEach { modeRow ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(VmDimens.space2)
+                    ) {
+                        modeRow.forEach { (mode, labelRes, icon) ->
+                            val selected = activeSelection == mode
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) colors.primary.copy(alpha = 0.14f) else colors.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(
+                                    width = if (selected) 1.dp else 0.5.dp,
+                                    color = if (selected) colors.primary.copy(alpha = 0.65f) else colors.outline
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        if (scopeKey != null && applyToSection) {
+                                            onSectionViewModeSelected(scopeKey, mode)
+                                        } else {
+                                            onViewModeSelected(mode)
+                                        }
+                                    }
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = if (selected) colors.primary else colors.textSecondary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(labelRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selected) colors.primary else colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             Column {

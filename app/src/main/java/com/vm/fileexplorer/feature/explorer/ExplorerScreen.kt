@@ -224,6 +224,7 @@ import android.content.Intent
 import com.vm.fileexplorer.data.filesystem.StorageRoot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.vm.fileexplorer.core.ui.components.FileViewSpecs
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -896,6 +897,19 @@ fun ExplorerScreen(
                                                 tint = colors.primary
                                             )
                                         }
+                                    }
+                                }
+                                if (isFilter) {
+                                    val filterMode = state.effectiveViewModeFor(currentPath)
+                                    IconButton(onClick = { viewModel.cycleViewModeFor(currentPath) }) {
+                                        Icon(
+                                            imageVector = when (filterMode) {
+                                                ViewMode.GRID_SMALL, ViewMode.GRID_LARGE, ViewMode.GALLERY -> Icons.Outlined.ViewAgenda
+                                                else -> Icons.Outlined.GridView
+                                            },
+                                            contentDescription = stringResource(R.string.view_cycle_cd),
+                                            tint = colors.textPrimary
+                                        )
                                     }
                                 }
                                 IconButton(onClick = viewModel::toggleDualPane) {
@@ -1905,7 +1919,7 @@ fun ExplorerScreen(
                                     FilePaneBody(
                                         filesState = effectivePrimaryFilesState,
                                         panePath = currentPath,
-                                        viewMode = state.viewMode,
+                                        viewMode = state.effectiveViewModeFor(currentPath),
                                         selectedPaths = state.selectedPaths,
                                         lastVisitedPath = state.lastVisitedChildByParent[currentPath],
                                         pinnedPaths = state.pinnedPaths,
@@ -1958,7 +1972,7 @@ fun ExplorerScreen(
                                         FilePaneBody(
                                             filesState = state.secondaryFilesState,
                                             panePath = state.secondaryPath,
-                                            viewMode = state.viewMode,
+                                            viewMode = state.effectiveViewModeFor(state.secondaryPath),
                                             selectedPaths = emptySet(),
                                             folderColors = state.folderColors,
                                             statusTags = state.statusTags,
@@ -1979,7 +1993,7 @@ fun ExplorerScreen(
                             FilePaneBody(
                                 filesState = effectivePrimaryFilesState,
                                 panePath = currentPath,
-                                viewMode = state.viewMode,
+                                viewMode = state.effectiveViewModeFor(currentPath),
                                 selectedPaths = state.selectedPaths,
                                 lastVisitedPath = state.lastVisitedChildByParent[currentPath],
                                 pinnedPaths = state.pinnedPaths,
@@ -2406,16 +2420,26 @@ fun ExplorerScreen(
                 onApply = { tags -> viewModel.setStatusTags(dlg.paths, tags) }
             )
         }
-        ExplorerDialog.SortAndView -> SortAndViewBottomSheet(
-            viewMode = state.viewMode,
-            sortField = state.sortField,
-            sortOrder = state.sortOrder,
-            showHidden = state.showHidden,
-            onViewModeSelected = viewModel::setViewMode,
-            onSortSelected = viewModel::setSort,
-            onShowHiddenChanged = viewModel::setShowHidden,
-            onDismiss = viewModel::dismissDialog
-        )
+        ExplorerDialog.SortAndView -> {
+            val activeScope = FileViewSpecs.scopeKeyFor(currentPath)
+            val activeScopeTitle = activeScope?.let { state.activeTab?.title }
+            SortAndViewBottomSheet(
+                viewMode = state.effectiveViewModeFor(currentPath),
+                globalViewMode = state.viewMode,
+                scopeKey = activeScope,
+                scopeTitle = activeScopeTitle,
+                hasSectionOverride = activeScope != null && state.sectionViewModes.containsKey(activeScope),
+                sortField = state.sortField,
+                sortOrder = state.sortOrder,
+                showHidden = state.showHidden,
+                onViewModeSelected = viewModel::setViewMode,
+                onSectionViewModeSelected = viewModel::setSectionViewMode,
+                onResetSectionViewMode = viewModel::resetSectionViewMode,
+                onSortSelected = viewModel::setSort,
+                onShowHiddenChanged = viewModel::setShowHidden,
+                onDismiss = viewModel::dismissDialog
+            )
+        }
         is ExplorerDialog.SetPrivacyPin -> SetPrivacyPinDialog(
             pendingAction = dlg.pendingAction,
             onDismiss = viewModel::dismissDialog,
@@ -2521,7 +2545,8 @@ private fun FilePaneBody(
                 val relY = if (rect.height > 0f) (pointerRoot.y - rect.top) / rect.height else 0.5f
 
                 if (targetItem.isDirectory && targetPath !in selectedPaths && onDropToFolder != null) {
-                    val canReorderEdge = onReorderItems != null && viewMode != ViewMode.GRID
+                    val viewSpec = FileViewSpecs.forMode(viewMode)
+                    val canReorderEdge = onReorderItems != null && !viewSpec.isGrid
                     if (canReorderEdge && relY < 0.15f) {
                         hoveredFolderPath = null
                         reorderInsertIndex = targetIdx
@@ -2535,7 +2560,7 @@ private fun FilePaneBody(
                         reorderInsertIndex = null
                         reorderLineY = null
                     }
-                } else if (onReorderItems != null && viewMode != ViewMode.GRID) {
+                } else if (onReorderItems != null && !FileViewSpecs.forMode(viewMode).isGrid) {
                     hoveredFolderPath = null
                     if (relY < 0.50f) {
                         reorderInsertIndex = targetIdx
@@ -2629,7 +2654,8 @@ private fun FilePaneBody(
                     } else Modifier
                 }
 
-                if (viewMode == ViewMode.GRID) {
+                val activeViewSpec = FileViewSpecs.forMode(viewMode)
+                if (activeViewSpec.isGrid) {
                     val scrollContext = LocalContext.current
                     val initialGridScroll = remember(panePath) { ScrollMemory.getListScroll(scrollContext, panePath) }
                     val gridState = rememberLazyGridState(
@@ -2656,7 +2682,7 @@ private fun FilePaneBody(
                     }
                     LazyVerticalGrid(
                         state = gridState,
-                        columns = GridCells.Adaptive(minSize = 112.dp),
+                        columns = GridCells.Adaptive(minSize = activeViewSpec.gridMinSizeDp.dp),
                         contentPadding = PaddingValues(VmDimens.space3),
                         horizontalArrangement = Arrangement.spacedBy(VmDimens.space2),
                         verticalArrangement = Arrangement.spacedBy(VmDimens.space2),
@@ -2682,7 +2708,8 @@ private fun FilePaneBody(
                                 onLongClick = { onItemLongClick(item) },
                                 modifier = buildPositionModifier(item),
                                 dragModifier = buildDragModifier(item),
-                                dropTargetHighlighted = dragActive && hoveredFolderPath == item.path
+                                dropTargetHighlighted = dragActive && hoveredFolderPath == item.path,
+                                viewMode = viewMode
                             )
                         }
                     }
@@ -2786,6 +2813,8 @@ private fun FilePaneBody(
                                             statusTags = statusTags[member.path].orEmpty(),
                                             isCut = member.path in cutPaths,
                                             compact = viewMode == ViewMode.COMPACT,
+                                viewMode = viewMode,
+                                            viewMode = viewMode,
                                             onClick = { onItemClick(member) },
                                             onLongClick = { onItemLongClick(member) }
                                         )

@@ -52,6 +52,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import com.vm.fileexplorer.core.ui.components.FileViewSpecs
 
 class ExplorerViewModel(
     private val fileRepository: FileRepository,
@@ -100,6 +101,7 @@ class ExplorerViewModel(
                 isDualPane = saved.isDualPane,
                 secondaryPath = restoredSecondary,
                 viewMode = saved.viewMode,
+                sectionViewModes = saved.sectionViewModes,
                 sortField = saved.sortField,
                 sortOrder = saved.sortOrder,
                 showHidden = saved.showHidden
@@ -151,6 +153,7 @@ class ExplorerViewModel(
                         tabs = listOf(ExplorerTab(id = nextTabId++, title = tabTitleFor(root), currentPath = root)),
                         activeTabIndex = 0,
                         viewMode = ViewMode.LIST,
+                        sectionViewModes = emptyMap(),
                         sortField = SortField.DATE,
                         sortOrder = SortOrder.DESCENDING,
                         showHidden = false,
@@ -962,6 +965,28 @@ class ExplorerViewModel(
         persistViewSettings()
     }
 
+    fun setSectionViewMode(scopeKey: String, mode: ViewMode) {
+        _uiState.update { it.copy(sectionViewModes = it.sectionViewModes + (scopeKey to mode)) }
+        persistViewSettings()
+    }
+
+    fun resetSectionViewMode(scopeKey: String) {
+        _uiState.update { it.copy(sectionViewModes = it.sectionViewModes - scopeKey) }
+        persistViewSettings()
+    }
+
+    fun cycleViewModeFor(path: String) {
+        val s = _uiState.value
+        val current = s.effectiveViewModeFor(path)
+        val next = FileViewSpecs.nextMode(current)
+        val scope = FileViewSpecs.scopeKeyFor(path)
+        if (scope != null) {
+            setSectionViewMode(scope, next)
+        } else {
+            setViewMode(next)
+        }
+    }
+
     fun setShowHidden(show: Boolean) {
         _uiState.update { it.copy(showHidden = show) }
         persistViewSettings()
@@ -989,7 +1014,8 @@ class ExplorerViewModel(
                 viewMode = s.viewMode,
                 sortField = s.sortField,
                 sortOrder = s.sortOrder,
-                showHidden = s.showHidden
+                showHidden = s.showHidden,
+                sectionViewModes = s.sectionViewModes
             )
         }
     }

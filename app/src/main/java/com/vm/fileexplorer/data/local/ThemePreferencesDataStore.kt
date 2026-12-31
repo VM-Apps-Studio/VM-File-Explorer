@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
 import java.security.MessageDigest
+import com.vm.fileexplorer.core.ui.components.FileViewSpecs
 
 private val Context.themeDataStore: DataStore<Preferences> by preferencesDataStore(name = "vm_theme_prefs")
 
@@ -37,7 +38,8 @@ data class ExplorerViewPrefs(
     val tabPaths: List<String> = emptyList(),
     val activeTabIndex: Int = 0,
     val isDualPane: Boolean = false,
-    val secondaryPath: String = ""
+    val secondaryPath: String = "",
+    val sectionViewModes: Map<String, ViewMode> = emptyMap()
 )
 
 class ThemePreferencesDataStore(private val context: Context) {
@@ -52,6 +54,7 @@ class ThemePreferencesDataStore(private val context: Context) {
         val APP_LOCK_HASH = stringPreferencesKey("app_lock_pin_hash")
         val PRIVACY_PIN_HASH = stringPreferencesKey("privacy_pin_hash")
         val VIEW_MODE = stringPreferencesKey("explorer_view_mode")
+        val SECTION_VIEW_MODES = stringPreferencesKey("explorer_section_view_modes")
         val SORT_FIELD = stringPreferencesKey("explorer_sort_field")
         val SORT_ORDER = stringPreferencesKey("explorer_sort_order")
         val SHOW_HIDDEN = booleanPreferencesKey("explorer_show_hidden")
@@ -119,7 +122,17 @@ class ThemePreferencesDataStore(private val context: Context) {
 
     suspend fun getExplorerViewPrefs(): ExplorerViewPrefs {
         val p = context.themeDataStore.data.first()
-        val viewMode = p[Keys.VIEW_MODE]?.let { runCatching { ViewMode.valueOf(it) }.getOrNull() } ?: ViewMode.LIST
+        val viewMode = FileViewSpecs.parseModeCompat(p[Keys.VIEW_MODE]) ?: ViewMode.LIST
+        val sectionViewModes = p[Keys.SECTION_VIEW_MODES]?.let { raw ->
+            runCatching {
+                val obj = JSONObject(raw)
+                buildMap {
+                    obj.keys().forEach { key ->
+                        FileViewSpecs.parseModeCompat(obj.optString(key))?.let { put(key, it) }
+                    }
+                }
+            }.getOrNull()
+        }.orEmpty()
         val sortField = p[Keys.SORT_FIELD]?.let { runCatching { SortField.valueOf(it) }.getOrNull() } ?: SortField.DATE
         val sortOrder = p[Keys.SORT_ORDER]?.let { runCatching { SortOrder.valueOf(it) }.getOrNull() } ?: SortOrder.DESCENDING
         val showHidden = p[Keys.SHOW_HIDDEN] ?: false
@@ -127,20 +140,24 @@ class ThemePreferencesDataStore(private val context: Context) {
         val activeIdx = p[Keys.ACTIVE_TAB_INDEX] ?: 0
         val isDualPane = p[Keys.DUAL_PANE] ?: false
         val secondaryPath = p[Keys.SECONDARY_PATH].orEmpty()
-        return ExplorerViewPrefs(viewMode, sortField, sortOrder, showHidden, tabPaths, activeIdx, isDualPane, secondaryPath)
+        return ExplorerViewPrefs(viewMode, sortField, sortOrder, showHidden, tabPaths, activeIdx, isDualPane, secondaryPath, sectionViewModes)
     }
 
     suspend fun saveExplorerViewSettings(
         viewMode: ViewMode,
         sortField: SortField,
         sortOrder: SortOrder,
-        showHidden: Boolean
+        showHidden: Boolean,
+        sectionViewModes: Map<String, ViewMode> = emptyMap()
     ) {
         context.themeDataStore.edit {
             it[Keys.VIEW_MODE] = viewMode.name
             it[Keys.SORT_FIELD] = sortField.name
             it[Keys.SORT_ORDER] = sortOrder.name
             it[Keys.SHOW_HIDDEN] = showHidden
+            val json = JSONObject()
+            sectionViewModes.forEach { (k, v) -> json.put(k, v.name) }
+            it[Keys.SECTION_VIEW_MODES] = json.toString()
         }
     }
 

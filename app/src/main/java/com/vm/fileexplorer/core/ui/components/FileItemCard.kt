@@ -72,6 +72,8 @@ import com.vm.fileexplorer.core.ui.theme.VmShapes
 import com.vm.fileexplorer.data.filesystem.FileCategory
 import com.vm.fileexplorer.data.filesystem.FileItem
 import com.vm.fileexplorer.data.local.StatusTag
+import androidx.compose.foundation.layout.aspectRatio
+import com.vm.fileexplorer.data.filesystem.ViewMode
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -83,6 +85,7 @@ fun FileListRow(
     modifier: Modifier = Modifier,
     dragModifier: Modifier = Modifier,
     compact: Boolean = false,
+    viewMode: ViewMode = ViewMode.LIST,
     isLastVisited: Boolean = false,
     isPinned: Boolean = false,
     customFolderColor: Color? = null,
@@ -93,7 +96,8 @@ fun FileListRow(
 ) {
     val colors = LocalVmColors.current
     val context = LocalContext.current
-    val thumbnail by rememberFileThumbnail(item = item, context = context)
+    val rowSpec = FileViewSpecs.forMode(if (compact && viewMode == ViewMode.LIST) ViewMode.COMPACT else viewMode)
+    val thumbnail by rememberFileThumbnail(item = item, context = context, targetPx = rowSpec.thumbnailPx)
     val selectedStateDesc = if (selected) stringResource(R.string.item_selected_cd, item.name) else ""
     val rowBg = when {
         dropTargetHighlighted -> colors.primary.copy(alpha = 0.18f)
@@ -106,7 +110,7 @@ fun FileListRow(
         customFolderColor != null -> customFolderColor
         else -> colors.primary
     }
-    val iconFootprint = if (compact) 30.dp else 36.dp
+    val iconFootprint = rowSpec.listIconDp.dp
 
     Surface(
         modifier = modifier
@@ -153,7 +157,9 @@ fun FileListRow(
             } else null
 
             Box(
-                modifier = Modifier.size(iconFootprint),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(mediaAspect),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
@@ -374,17 +380,24 @@ fun FileGridTile(
     customFolderColor: Color? = null,
     statusTags: List<StatusTag> = emptyList(),
     isCut: Boolean = false,
-    dropTargetHighlighted: Boolean = false
+    dropTargetHighlighted: Boolean = false,
+    viewMode: ViewMode = ViewMode.GRID_SMALL
 ) {
     val colors = LocalVmColors.current
     val context = LocalContext.current
-    val thumbnail by rememberFileThumbnail(item = item, context = context)
+    val spec = FileViewSpecs.forMode(viewMode)
+    val thumbnail by rememberFileThumbnail(item = item, context = context, targetPx = spec.thumbnailPx)
     val folderTint = when {
         item.isLocked -> colors.error
         customFolderColor != null -> customFolderColor
         else -> colors.primary
     }
-    val iconFootprint = 44.dp
+    val iconFootprint = when {
+        spec.isGallery -> 56.dp
+        viewMode == ViewMode.GRID_LARGE -> 56.dp
+        else -> 44.dp
+    }
+    val mediaAspect = spec.mediaAspectRatio(item.category)
 
     Card(
         modifier = modifier
@@ -424,7 +437,7 @@ fun FileGridTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(VmDimens.space3),
+                .padding(spec.gridTilePaddingDp.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val thumbShape = if (item.isDirectory) VmShapes.medium else VmShapes.small
@@ -487,7 +500,7 @@ fun FileGridTile(
                             imageVector = Icons.Filled.Folder,
                             contentDescription = null,
                             tint = folderTint,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(if (viewMode == ViewMode.GRID_SMALL) 36.dp else 52.dp)
                         )
                     }
                 }
@@ -555,21 +568,23 @@ fun FileGridTile(
                     textAlign = TextAlign.Center
                 )
             }
-            Spacer(modifier = Modifier.height(VmDimens.space1))
-            Text(
-                text = if (item.isDirectory) {
-                    if (item.isLocked) stringResource(R.string.folder_locked_badge)
-                    else item.childCount?.let {
-                        stringResource(R.string.folder_items_count, FileFormatters.formatIndianCount(it))
-                    } ?: ""
-                } else {
-                    FileFormatters.formatBytes(item.sizeBytes)
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (spec.showGridSubtitle) {
+                Spacer(modifier = Modifier.height(VmDimens.space1))
+                Text(
+                    text = if (item.isDirectory) {
+                        if (item.isLocked) stringResource(R.string.folder_locked_badge)
+                        else item.childCount?.let {
+                            stringResource(R.string.folder_items_count, FileFormatters.formatIndianCount(it))
+                        } ?: ""
+                    } else {
+                        FileFormatters.formatBytes(item.sizeBytes)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (statusTags.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(3.dp))
                 FlowRow(

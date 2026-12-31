@@ -70,8 +70,15 @@ object ThumbnailCache {
 @Composable
 fun rememberFileThumbnail(
     item: FileItem,
-    context: Context
+    context: Context,
+    targetPx: Int = 144
 ): State<ImageBitmap?> {
+    val bucketPx = when {
+        targetPx <= 160 -> 144
+        targetPx <= 260 -> 224
+        targetPx <= 420 -> 384
+        else -> 480
+    }
     val isPdf = !item.isDirectory && item.extension.equals("pdf", ignoreCase = true)
     val supported = !item.isDirectory &&
         !item.path.startsWith("zip://") &&
@@ -85,7 +92,7 @@ fun rememberFileThumbnail(
                 isPdf
             )
 
-    val cacheKey = "${item.path}:${item.lastModifiedMs}:${item.sizeBytes}"
+    val cacheKey = "${item.path}:${item.lastModifiedMs}:${item.sizeBytes}:$bucketPx"
     return produceState<ImageBitmap?>(
         initialValue = if (supported) ThumbnailCache.get(cacheKey) else null,
         key1 = cacheKey
@@ -116,7 +123,7 @@ fun rememberFileThumbnail(
             ThumbnailCache.decodeSemaphore.withPermit {
                 ThumbnailCache.get(cacheKey)?.let { return@withPermit it }
 
-                val targetPx = 144
+                val targetPx = bucketPx
                 val rawBmp: Bitmap? = when {
                     item.category == FileCategory.IMAGE -> decodeSampledImage(item.path, targetPx)
                     item.category == FileCategory.VIDEO -> decodeVideoThumbnail(item.path, targetPx)

@@ -9,7 +9,7 @@ enum class SortOrder {
 }
 
 enum class ViewMode {
-    LIST, COMPACT, GRID
+    COMPACT, LIST, DETAILS, GRID_SMALL, GRID_LARGE, GALLERY
 }
 
 enum class FileCategory {

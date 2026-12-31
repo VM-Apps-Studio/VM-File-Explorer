@@ -12,6 +12,7 @@ import com.vm.fileexplorer.data.filesystem.TrashItem
 import com.vm.fileexplorer.data.filesystem.VaultItem
 import com.vm.fileexplorer.data.filesystem.ViewMode
 import com.vm.fileexplorer.data.local.StatusTag
+import com.vm.fileexplorer.core.ui.components.FileViewSpecs
 
 enum class ColorItemTypeFilter {
     ALL, FOLDERS, FILES
@@ -119,6 +120,7 @@ data class ExplorerUiState(
     val sortField: SortField = SortField.DATE,
     val sortOrder: SortOrder = SortOrder.DESCENDING,
     val viewMode: ViewMode = ViewMode.LIST,
+    val sectionViewModes: Map<String, ViewMode> = emptyMap(),
     val showHidden: Boolean = false,
     val storageRoots: List<StorageRoot> = emptyList(),
     val bookmarks: List<BookmarkItem> = emptyList(),
@@ -128,4 +130,7 @@ data class ExplorerUiState(
 ) {
     val activeTab: ExplorerTab?
         get() = tabs.getOrNull(activeTabIndex)
+
+    fun effectiveViewModeFor(path: String): ViewMode =
+        FileViewSpecs.resolveMode(path, viewMode, sectionViewModes)
 }

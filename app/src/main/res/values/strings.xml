@@ -617,4 +617,12 @@
     <string name="folder_props_zip_archive">ZIP archive</string>
     <string name="folder_props_inner_path">Inner path</string>
     <string name="path_dropdown_cd">Path options</string>
+    <string name="view_mode_details">Details</string>
+    <string name="view_mode_grid_small">Small grid</string>
+    <string name="view_mode_grid_large">Large grid</string>
+    <string name="view_mode_gallery">Gallery</string>
+    <string name="view_scope_this_section">%1$s</string>
+    <string name="view_scope_all_folders">All folders</string>
+    <string name="view_scope_reset">Reset</string>
+    <string name="view_cycle_cd">Switch view layout</string>
 </resources>

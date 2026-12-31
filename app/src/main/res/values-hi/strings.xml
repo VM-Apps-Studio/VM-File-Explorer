@@ -617,4 +617,12 @@
     <string name="folder_props_zip_archive">ZIP संग्रह</string>
     <string name="folder_props_inner_path">भीतर का पाथ</string>
     <string name="path_dropdown_cd">पाथ विकल्प</string>
+    <string name="view_mode_details">विवरण</string>
+    <string name="view_mode_grid_small">छोटा ग्रिड</string>
+    <string name="view_mode_grid_large">बड़ा ग्रिड</string>
+    <string name="view_mode_gallery">गैलरी</string>
+    <string name="view_scope_this_section">केवल %1$s</string>
+    <string name="view_scope_all_folders">सभी फोल्डर</string>
+    <string name="view_scope_reset">रीसेट</string>
+    <string name="view_cycle_cd">व्यू लेआउट बदलें</string>
 </resources>

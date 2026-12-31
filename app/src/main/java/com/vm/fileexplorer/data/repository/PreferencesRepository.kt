@@ -41,8 +41,13 @@ class PreferencesRepository(private val dataStore: ThemePreferencesDataStore) {
     suspend fun setPinnedPaths(paths: List<String>, pin: Boolean) = dataStore.setPinnedPaths(paths, pin)
     suspend fun setCustomOrder(parentPath: String, orderedPaths: List<String>) = dataStore.setCustomOrder(parentPath, orderedPaths)
     suspend fun getExplorerViewPrefs(): ExplorerViewPrefs = dataStore.getExplorerViewPrefs()
-    suspend fun saveExplorerViewSettings(viewMode: ViewMode, sortField: SortField, sortOrder: SortOrder, showHidden: Boolean) =
-        dataStore.saveExplorerViewSettings(viewMode, sortField, sortOrder, showHidden)
+    suspend fun saveExplorerViewSettings(
+        viewMode: ViewMode,
+        sortField: SortField,
+        sortOrder: SortOrder,
+        showHidden: Boolean,
+        sectionViewModes: Map<String, ViewMode> = emptyMap()
+    ) = dataStore.saveExplorerViewSettings(viewMode, sortField, sortOrder, showHidden, sectionViewModes)
     suspend fun saveExplorerTabs(tabPaths: List<String>, activeTabIndex: Int) =
         dataStore.saveExplorerTabs(tabPaths, activeTabIndex)
     suspend fun saveExplorerDualPane(isDualPane: Boolean, secondaryPath: String) =
