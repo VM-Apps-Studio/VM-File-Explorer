@@ -125,6 +125,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import com.vm.fileexplorer.feature.editor.PhotoQuickEditDialog
+import com.vm.fileexplorer.feature.editor.AudioQuickEditDialog
+import com.vm.fileexplorer.feature.editor.VideoQuickEditDialog
 
 private sealed interface ViewerContent {
     data object Loading : ViewerContent
@@ -187,6 +190,9 @@ fun ViewerScreen(
 
     // Image/PDF zoom state
     var zoomScale by remember(filePath) { mutableFloatStateOf(1f) }
+    var showPhotoEditor by remember(filePath) { mutableStateOf(false) }
+    var showAudioEditor by remember(filePath) { mutableStateOf(false) }
+    var showVideoEditor by remember(filePath) { mutableStateOf(false) }
     var offsetX by remember(filePath) { mutableFloatStateOf(0f) }
     var offsetY by remember(filePath) { mutableFloatStateOf(0f) }
 
@@ -492,6 +498,11 @@ fun ViewerScreen(
                             }
                         }
                         is ViewerContent.ImageData, is ViewerContent.PdfData -> {
+                            if (c is ViewerContent.ImageData) {
+                                IconButton(onClick = { showPhotoEditor = true }) {
+                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.photo_edit_title))
+                                }
+                            }
                             if (zoomScale > 1.05f) {
                                 IconButton(onClick = {
                                     zoomScale = 1f
@@ -509,6 +520,16 @@ fun ViewerScreen(
                             }
                         }
                         else -> {
+                            if (c is ViewerContent.AudioData) {
+                                IconButton(onClick = { showAudioEditor = true }) {
+                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.audio_edit_title))
+                                }
+                            }
+                            if (c is ViewerContent.VideoData) {
+                                IconButton(onClick = { showVideoEditor = true }) {
+                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.video_edit_title))
+                                }
+                            }
                             IconButton(onClick = { FileShareHelper.shareFiles(context, listOf(filePath), shareTitle) }) {
                                 Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.explorer_action_share))
                             }
@@ -561,9 +582,69 @@ fun ViewerScreen(
                 is ViewerContent.DocxData -> DocxPreviewView(preview = c.preview)
                 is ViewerContent.XlsxData -> XlsxPreviewView(preview = c.preview)
                 is ViewerContent.Error -> ErrorStateView(message = c.message, onRetry = onBack)
-                ViewerContent.AudioData -> AudioPlayerView(file = file)
-                ViewerContent.VideoData -> VideoPlayerView(file = file)
+                ViewerContent.AudioData -> {
+                    if (showAudioEditor) {
+                        AudioQuickEditDialog(
+                            sourcePath = filePath,
+                            onDismiss = { showAudioEditor = false },
+                            onSaved = { savedFile ->
+                                showAudioEditor = false
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(R.string.photo_edit_saved, savedFile.name)
+                                    )
+                                }
+                            },
+                            onError = { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        )
+                    }
+                    AudioPlayerView(file = file)
+                }
+                ViewerContent.VideoData -> {
+                    if (showVideoEditor) {
+                        VideoQuickEditDialog(
+                            sourcePath = filePath,
+                            onDismiss = { showVideoEditor = false },
+                            onSaved = { savedFile ->
+                                showVideoEditor = false
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(R.string.photo_edit_saved, savedFile.name)
+                                    )
+                                }
+                            },
+                            onError = { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        )
+                    }
+                    VideoPlayerView(file = file)
+                }
                 is ViewerContent.ImageData -> {
+                    if (showPhotoEditor) {
+                        PhotoQuickEditDialog(
+                            sourcePath = filePath,
+                            previewBitmap = c.bitmap,
+                            onDismiss = { showPhotoEditor = false },
+                            onSaved = { savedFile ->
+                                showPhotoEditor = false
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(R.string.photo_edit_saved, savedFile.name)
+                                    )
+                                }
+                            },
+                            onError = {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(R.string.photo_edit_error)
+                                    )
+                                }
+                            }
+                        )
+                    }
                     var imgBoxSize by remember(filePath) { mutableStateOf(IntSize.Zero) }
                     Box(
                         modifier = Modifier
