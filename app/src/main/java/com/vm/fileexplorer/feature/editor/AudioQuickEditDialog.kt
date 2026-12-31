@@ -36,7 +36,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -183,7 +182,7 @@ fun AudioQuickEditDialog(
                                     Text(stringResource(R.string.media_edit_start), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                                     Text(formatDurationMs(startMs.toLong()), style = MaterialTheme.typography.labelMedium, color = colors.primary)
                                 }
-                                Slider(
+                                VmSlimSlider(
                                     value = startMs,
                                     onValueChange = { startMs = it.coerceAtMost((endMs - 500f).coerceAtLeast(0f)) },
                                     valueRange = 0f..durationMs.toFloat()
@@ -192,7 +191,7 @@ fun AudioQuickEditDialog(
                                     Text(stringResource(R.string.media_edit_end), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                                     Text(formatDurationMs(endMs.toLong()), style = MaterialTheme.typography.labelMedium, color = colors.primary)
                                 }
-                                Slider(
+                                VmSlimSlider(
                                     value = endMs,
                                     onValueChange = { endMs = it.coerceAtLeast((startMs + 500f).coerceAtMost(durationMs.toFloat())) },
                                     valueRange = 0f..durationMs.toFloat()

@@ -662,4 +662,9 @@
     <string name="video_edit_title">त्वरित वीडियो एडिट</string>
     <string name="video_edit_merge_hint">बिना गुणवत्ता घटाए तेज़ जोड़ने के लिए समान रिज़ॉल्यूशन और कोडेक वाली दूसरी MP4 क्लिप चुनें।</string>
     <string name="video_edit_error_mismatch">जोड़ने के लिए दोनों वीडियो क्लिप का रिज़ॉल्यूशन और कोडेक समान होना चाहिए।</string>
+    <string name="photo_edit_short_left">बाएँ</string>
+    <string name="photo_edit_short_right">दाएँ</string>
+    <string name="photo_edit_short_flip_h">आड़ा</string>
+    <string name="photo_edit_short_flip_v">खड़ा</string>
+    <string name="photo_edit_quality_short">गुणवत्ता</string>
 </resources>

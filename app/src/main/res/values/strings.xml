@@ -662,4 +662,9 @@
     <string name="video_edit_title">Quick video edit</string>
     <string name="video_edit_merge_hint">Select a second MP4 clip with the same resolution and codec for fast lossless merge.</string>
     <string name="video_edit_error_mismatch">Both video clips must have the same resolution and codec to merge.</string>
+    <string name="photo_edit_short_left">Left</string>
+    <string name="photo_edit_short_right">Right</string>
+    <string name="photo_edit_short_flip_h">Flip H</string>
+    <string name="photo_edit_short_flip_v">Flip V</string>
+    <string name="photo_edit_quality_short">Quality</string>
 </resources>
