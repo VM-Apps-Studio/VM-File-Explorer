@@ -180,13 +180,20 @@ class ExplorerViewModel(
         }
     }
 
-    fun refreshPermissionAndLoad() {
+    fun refreshPermissionAndLoad(silent: Boolean = false) {
+        val prevGranted = _uiState.value.hasPermission
         val granted = permissionHelper.hasFullStorageAccess()
         _uiState.update { it.copy(hasPermission = granted) }
-        if (granted) {
-            loadStorageRoots()
-            loadActiveTab()
+        if (!granted) return
+        val shouldSilent = silent && prevGranted && _uiState.value.filesState is UiState.Success
+        val isSearch = _uiState.value.isSearchActive
+        val isVault = _uiState.value.activeTab?.currentPath == PrivacyVaultManager.VAULT_VIRTUAL_PATH
+        loadStorageRoots()
+        if (!shouldSilent) {
+            loadActiveTab(silent = false)
             if (_uiState.value.isDualPane) loadSecondaryPane()
+        } else if (!isSearch && !isVault) {
+            refreshAllPanes(silent = true)
         }
     }
 

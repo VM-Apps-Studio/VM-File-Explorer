@@ -328,8 +328,7 @@ fun ExplorerScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshPermissionAndLoad()
-                viewModel.refreshCurrentOnResume()
+                viewModel.refreshPermissionAndLoad(silent = true)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

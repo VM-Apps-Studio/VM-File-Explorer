@@ -42,6 +42,19 @@ fun VmNavHost(
     onPickFiles: ((List<String>) -> Unit)? = null,
     navController: NavHostController = rememberNavController()
 ) {
+    // Prevent popping EXPLORER startDestination (which leaves NavHost blank) and double-pushing screens.
+    fun safePopBack() {
+        if (navController.previousBackStackEntry != null) {
+            navController.popBackStack()
+        }
+    }
+
+    fun safeNavigate(route: String) {
+        navController.navigate(route) {
+            launchSingleTop = true
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = VmRoutes.EXPLORER,
@@ -70,16 +83,16 @@ fun VmNavHost(
                     if (isPickerMode && !item.isDirectory) {
                         onPickFiles?.invoke(listOf(item.path))
                     } else {
-                        navController.navigate(VmRoutes.viewerRoute(item.path))
+                        safeNavigate(VmRoutes.viewerRoute(item.path))
                     }
                 },
-                onOpenAnalyzer = { navController.navigate(VmRoutes.ANALYZER) },
-                onOpenDuplicates = { navController.navigate(VmRoutes.DUPLICATES) },
-                onOpenApps = { navController.navigate(VmRoutes.APPS_MANAGER) },
-                onOpenWifiShare = { navController.navigate(VmRoutes.WIFI_SHARE) },
-                onOpenFtpClient = { navController.navigate(VmRoutes.FTP_CLIENT) },
-                onOpenAppearance = { navController.navigate(VmRoutes.APPEARANCE) },
-                onOpenUserGuide = { navController.navigate(VmRoutes.USER_GUIDE) },
+                onOpenAnalyzer = { safeNavigate(VmRoutes.ANALYZER) },
+                onOpenDuplicates = { safeNavigate(VmRoutes.DUPLICATES) },
+                onOpenApps = { safeNavigate(VmRoutes.APPS_MANAGER) },
+                onOpenWifiShare = { safeNavigate(VmRoutes.WIFI_SHARE) },
+                onOpenFtpClient = { safeNavigate(VmRoutes.FTP_CLIENT) },
+                onOpenAppearance = { safeNavigate(VmRoutes.APPEARANCE) },
+                onOpenUserGuide = { safeNavigate(VmRoutes.USER_GUIDE) },
                 onOpenGallery = null
             )
         }
@@ -91,7 +104,7 @@ fun VmNavHost(
             val filePath = Uri.decode(encodedPath)
             ViewerScreen(
                 filePath = filePath,
-                onBack = { navController.popBackStack() }
+                onBack = { safePopBack() }
             )
         }
         composable(VmRoutes.ANALYZER) {
@@ -101,9 +114,9 @@ fun VmNavHost(
             AnalyzerScreen(
                 viewModel = viewModel,
                 onOpenFile = { item ->
-                    navController.navigate(VmRoutes.viewerRoute(item.path))
+                    safeNavigate(VmRoutes.viewerRoute(item.path))
                 },
-                onBack = { navController.popBackStack() }
+                onBack = { safePopBack() }
             )
         }
         composable(VmRoutes.DUPLICATES) {
@@ -113,9 +126,9 @@ fun VmNavHost(
             DuplicatesScreen(
                 viewModel = viewModel,
                 onOpenFile = { item ->
-                    navController.navigate(VmRoutes.viewerRoute(item.path))
+                    safeNavigate(VmRoutes.viewerRoute(item.path))
                 },
-                onBack = { navController.popBackStack() }
+                onBack = { safePopBack() }
             )
         }
         composable(VmRoutes.APPS_MANAGER) {
@@ -125,18 +138,18 @@ fun VmNavHost(
             )
             AppsManagerScreen(
                 viewModel = viewModel,
-                onBack = { navController.popBackStack() }
+                onBack = { safePopBack() }
             )
         }
         composable(VmRoutes.WIFI_SHARE) {
             WifiShareScreen(
                 rootPath = container.fileRepository.getPrimaryRootPath(),
-                onBack = { navController.popBackStack() }
+                onBack = { safePopBack() }
             )
         }
         composable(VmRoutes.FTP_CLIENT) {
             FtpClientScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { safePopBack() }
             )
         }
         composable(VmRoutes.APPEARANCE) {
@@ -145,18 +158,18 @@ fun VmNavHost(
             )
             AppearanceScreen(
                 viewModel = viewModel,
-                onBack = { navController.popBackStack() }
+                onBack = { safePopBack() }
             )
         }
         composable(VmRoutes.USER_GUIDE) {
             UserGuideScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { safePopBack() }
             )
         }
         if (BuildConfig.DEBUG) {
             composable(VmRoutes.COMPONENT_GALLERY) {
                 ComponentGalleryScreen(
-                    onBack = { navController.popBackStack() }
+                    onBack = { safePopBack() }
                 )
             }
         }
